@@ -156,12 +156,37 @@ else
   echo "FAIL stalemf: the probe read '$got_mf' under MAKEFLAGS=' -- BASE=HEAD', want refs/remotes/origin/main"
   fails=$((fails + 1))
 fi
+# A caller's MAKEFILES (extra makefiles read before the Makefile) and GNUMAKEFLAGS (make 4.x's
+# extra flags, such as -w) must not change what the probe reads either.
+printf 'BASE = makefiles-leak\n' >"$t/leak.mk"
+got_mk=$(MAKEFILES="$t/leak.mk" probe_base)
+if [ "$got_mk" = "refs/remotes/origin/main" ]; then
+  echo "ok   stalemakefiles"
+else
+  echo "FAIL stalemakefiles: the probe read '$got_mk' under MAKEFILES naming a makefile that sets BASE, want refs/remotes/origin/main"
+  fails=$((fails + 1))
+fi
+got_gn=$(GNUMAKEFLAGS=-w probe_base)
+if [ "$got_gn" = "refs/remotes/origin/main" ]; then
+  echo "ok   stalegnumf"
+else
+  echo "FAIL stalegnumf: the probe read '$got_gn' under GNUMAKEFLAGS=-w, want refs/remotes/origin/main"
+  fails=$((fails + 1))
+fi
 # The ci-base recipe passes the Makefile's own BASE on to scripts/ci-base.sh, not a literal ref.
 cibase_line=$(cd "$root" && env -u BASE -u MAKEFLAGS -u MFLAGS -u MAKEOVERRIDES -u MAKELEVEL make -n ci-base 2>&1 | grep -F "sh scripts/ci-base.sh")
 if [ "$cibase_line" = "BASE=refs/remotes/origin/main sh scripts/ci-base.sh" ]; then
   echo "ok   cibaserecipe"
 else
   echo "FAIL cibaserecipe: the ci-base recipe line is '$cibase_line', want BASE=refs/remotes/origin/main sh scripts/ci-base.sh"
+  fails=$((fails + 1))
+fi
+# A BASE given to make reaches the recipe: a hard-coded ref would pass cibaserecipe but not this.
+sentinel_line=$(cd "$root" && env -u BASE -u MAKEFLAGS -u MFLAGS -u MAKEOVERRIDES -u MAKELEVEL make -n ci-base BASE=probe-sentinel 2>&1 | grep -F "sh scripts/ci-base.sh")
+if [ "$sentinel_line" = "BASE=probe-sentinel sh scripts/ci-base.sh" ]; then
+  echo "ok   cibasesentinel"
+else
+  echo "FAIL cibasesentinel: the ci-base recipe line is '$sentinel_line', want BASE=probe-sentinel sh scripts/ci-base.sh"
   fails=$((fails + 1))
 fi
 mkdir -p "$t/bin" && printf '#!/bin/sh\nexit 0\n' >"$t/bin/make" && chmod +x "$t/bin/make"
