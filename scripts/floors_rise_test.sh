@@ -138,7 +138,7 @@ git -C "$t/stale" branch origin/main
 echo '{"example.com/a":{"statements":75.0}}' >"$t/stale/head.json"
 printf 'probe-base:\n\t@echo $(BASE)\n' >"$t/probe.mk"
 probe_base() {
-  (cd "$root" && env -u BASE -u MAKEFLAGS -u MFLAGS -u MAKEOVERRIDES -u MAKELEVEL \
+  (cd "$root" && env -u BASE -u MAKEFLAGS -u MFLAGS -u MAKEOVERRIDES -u MAKELEVEL -u GNUMAKEFLAGS -u MAKEFILES \
     make -s -f Makefile -f "$t/probe.mk" probe-base)
 }
 mkbase=$(probe_base)
@@ -174,7 +174,7 @@ else
   fails=$((fails + 1))
 fi
 # The ci-base recipe passes the Makefile's own BASE on to scripts/ci-base.sh, not a literal ref.
-cibase_line=$(cd "$root" && env -u BASE -u MAKEFLAGS -u MFLAGS -u MAKEOVERRIDES -u MAKELEVEL make -n ci-base 2>&1 | grep -F "sh scripts/ci-base.sh")
+cibase_line=$(cd "$root" && env -u BASE -u MAKEFLAGS -u MFLAGS -u MAKEOVERRIDES -u MAKELEVEL -u GNUMAKEFLAGS -u MAKEFILES make -n ci-base 2>&1 | grep -F "sh scripts/ci-base.sh")
 if [ "$cibase_line" = "BASE=refs/remotes/origin/main sh scripts/ci-base.sh" ]; then
   echo "ok   cibaserecipe"
 else
@@ -182,7 +182,7 @@ else
   fails=$((fails + 1))
 fi
 # A BASE given to make reaches the recipe: a hard-coded ref would pass cibaserecipe but not this.
-sentinel_line=$(cd "$root" && env -u BASE -u MAKEFLAGS -u MFLAGS -u MAKEOVERRIDES -u MAKELEVEL make -n ci-base BASE=probe-sentinel 2>&1 | grep -F "sh scripts/ci-base.sh")
+sentinel_line=$(cd "$root" && env -u BASE -u MAKEFLAGS -u MFLAGS -u MAKEOVERRIDES -u MAKELEVEL -u GNUMAKEFLAGS -u MAKEFILES make -n ci-base BASE=probe-sentinel 2>&1 | grep -F "sh scripts/ci-base.sh")
 if [ "$sentinel_line" = "BASE=probe-sentinel sh scripts/ci-base.sh" ]; then
   echo "ok   cibasesentinel"
 else
