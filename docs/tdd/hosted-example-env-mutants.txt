@@ -18,3 +18,11 @@ FAIL value-other-off: want exit 1, got 0
 FAIL value-other-on: want exit 1, got 0
 hosted_placeholders_test: 2 failure(s)
 exit=1
+
+# fu-yhh-28 (ruling ev-2158)
+# E3: the allowance matches the key by prefix
+#   -    if (key == "YH_DUET_REPLY_PUSH" && (v == "on" || v == "off")) ok = 1
+#   +    if (index(key, "YH_DUET_REPLY_PUSH") == 1 && (v == "on" || v == "off")) ok = 1
+FAIL value-reply-push-longer: want exit 1, got 0
+hosted_placeholders_test: 1 failure(s)
+exit=1
