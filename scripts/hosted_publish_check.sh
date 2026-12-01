@@ -33,7 +33,7 @@
 # check on main and main takes changes only through reviewed pull requests; the pin makes a
 # change visible, it does not stop one a reviewer approves. The line rules stay as a second layer
 # and give a readable message. The Makefile targets the workflow runs are outside this check.
-pinned_sha256=fbf98d89c1811cb0e20e3da6d8362521757b68cc776c8115d4ec080ca3de75fb
+pinned_sha256=b09895638b17db5dbcd38cba0d5c7566797f2421ba7b906366ed1bb7e2278689
 set -u
 [ $# -le 1 ] || { echo "usage: hosted_publish_check.sh [FILE]" >&2; exit 2; }
 file=${1:-$(cd "$(dirname "$0")/.." && pwd)/.github/workflows/hosted-image-publish.yml}

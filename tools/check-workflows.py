@@ -5,6 +5,8 @@ Fails on:
   - a `runs-on` that isn't a GitHub-hosted label (ubuntu-*, macos-*, windows-*). Lists,
     block lists and `${{ matrix.X }}` are resolved; a runner group or any other expression is
     refused, never guessed;
+  - a floating `-latest` runner label (ubuntu-latest, macos-latest-xlarge, any case): pin a
+    named image, so an image change is a reviewed diff;
   - a `pull_request_target` trigger, in any `on:` form;
   - a `uses:` not pinned to a full 40-hex commit SHA (local `./` actions are fine; docker
     images need an `@sha256:` digest).
@@ -21,6 +23,7 @@ import re
 import sys
 
 HOSTED = re.compile(r"^(ubuntu|macos|windows)-[A-Za-z0-9.-]+$")
+FLOATING = re.compile(r"-latest(-|$)", re.IGNORECASE)  # ubuntu-latest, macos-latest-xlarge, ubuntu-LATEST
 PINNED = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
 DIGEST = re.compile(r"^docker://[^@\s]+@sha256:[0-9a-f]{64}$")
 MATRIX_REF = re.compile(r"^\$\{\{\s*matrix\.([A-Za-z0-9_-]+)\s*\}\}$")
@@ -106,6 +109,9 @@ def check_label(label, matrix, report):
         report(f"runs-on {label}: can't resolve this expression; use a GitHub-hosted label")
     elif not HOSTED.match(label):
         report(f"runs-on {label}: not a GitHub-hosted label (ubuntu-*, macos-*, windows-*); self-hosted runners are not allowed")
+    elif FLOATING.search(label):
+        report(f"runs-on {label}: a floating image changes under a green tree; pin a named image "
+               "(this repo pins ubuntu-26.04 and macos-26)")
 
 
 def check(path):
