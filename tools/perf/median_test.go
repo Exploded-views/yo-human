@@ -71,13 +71,17 @@ func TestMedianIgnoresUpToHalfMinusOneOutliers(t *testing.T) {
 	if code != 0 || len(m.ns) != 1 {
 		t.Errorf("exit %d after %d measurements, output %q; want exit 0 after 1 (14 outliers of 31 do not move the median)", code, len(m.ns), out)
 	}
+	m = &medianPlan{samples: mix(16, 15)}
+	if code, out := runMedian(t, medBudgets, m, true); code != 0 {
+		t.Errorf("exit %d, output %q; want exit 0 with 15 slow of 31, the most the median ignores", code, out)
+	}
 }
 
 func TestMedianFailsWhenHalfTheRunsAreSlow(t *testing.T) {
-	m := &medianPlan{samples: mix(16, 15)}
+	m := &medianPlan{samples: mix(15, 16)}
 	code, out := runMedian(t, medBudgets, m, true)
 	if code != 1 || len(m.ns) != 2 {
-		t.Errorf("exit %d after %d measurements, output %q; want exit 1 after 2 (15 slow of 31 put the median at 200ms)", code, len(m.ns), out)
+		t.Errorf("exit %d after %d measurements, output %q; want exit 1 after 2 (16 slow of 31 put the median at 200ms)", code, len(m.ns), out)
 	}
 	if !strings.Contains(out, "x: median 200.0ms > budget 50.0ms (25ms x 2.0 CI headroom); first measurement median 200.0ms") {
 		t.Errorf("output %q lacks the median violation naming both measurements", out)
@@ -142,10 +146,10 @@ func TestAMedianWarmUpThatExitsWrongIsStillAnError(t *testing.T) {
 }
 
 // What a real 2x slowdown does to hosted-selfcheck against the committed budget. A CI runner's typical
-// median for the command is 30 ms (its single runs range 20 to 55 ms); a developer machine's, 18 ms.
+// median for the command is 30 ms (its single runs range 20 to 55 ms); a developer Mac's, 19 ms (18.4 to 20.1 ms over four runs).
 const (
 	ciTypicalMedian    = 30 * time.Millisecond
-	localTypicalMedian = 18 * time.Millisecond
+	localTypicalMedian = 19 * time.Millisecond
 )
 
 func selfcheckBudgets(t *testing.T) Budgets {
@@ -237,7 +241,7 @@ func TestP95ScenarioFailureIsUnchanged(t *testing.T) {
 func TestStepSummaryNamesTheMedian(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "summary.md")
 	t.Setenv("GITHUB_STEP_SUMMARY", file)
-	m := &medianPlan{samples: mix(16, 15)}
+	m := &medianPlan{samples: mix(15, 16)}
 	runMedian(t, medBudgets, m, true)
 	b, err := os.ReadFile(file)
 	if err != nil || !strings.Contains(string(b), "first median 200.0ms, re-measured median 200.0ms, budget 25ms") {
