@@ -1,5 +1,10 @@
 ## Amendment Log
 
+### v1.4.0 — 2026-12-01
+- **Amended Principle II**: CI runs on pinned runner images, never a floating `-latest` label
+- **Rationale**: `ubuntu-latest` and `macos-latest` moved to new images under a green tree, which shifted the perf numbers. A pin makes an image change a reviewed diff. The workflow lint (`tools/check-workflows.py`) enforces it. The owner approved this text and version on 2026-12-01 ("v1.4.0 ok"), relayed by the orchestrator
+- **Impact**: `.github/workflows/*` (ubuntu-26.04, macos-26), `tools/check-workflows.py`, `CONTRIBUTING.md`
+
 ### v1.3.0 — 2026-11-30
 - **Amended Principle IV (single network path, and the hosted/CLI import rule)**: `internal/busclient` is the CLI's `--hosted` commands' one allowed outbound HTTP client, besides the channels; and only the test files of `internal/cli` may import hosted mode (to pin the wire shape against the real bus handler)
 - **Rationale**: scripts, hooks and agent sessions post to the hosted bus and read it back with one `yo-human ... --hosted` command, which needs an HTTP client in the CLI side. The owner chose "bus client A" (a stdlib-only package of its own, over a channel type or a second binary) in ev-2260. The owner approved this text and version on 2026-12-01, relayed by the orchestrator
@@ -122,8 +127,9 @@ through in this family of repos.
 ### II. Quality Gates and Ratchets
 
 All code MUST pass these gates before merge. CI runs them on GitHub-hosted
-`ubuntu-latest` and `macos-latest` (agents run on Linux hosts and macOS
-laptops):
+Linux and macOS runners pinned to a named image (the labels live in
+`.github/workflows/`), never a floating `-latest` label; moving a pin is a
+reviewed PR (agents run on Linux hosts and macOS laptops):
 
 - `gofmt` (no diff)
 - `go vet ./...` and `golangci-lint run` (v2 config in `.golangci.yml`,
@@ -561,4 +567,4 @@ Changes to principles MUST propagate to:
 
 ---
 
-**Version**: 1.3.0 | **Ratified**: 2026-10-25 | **Last Amended**: 2026-11-30
+**Version**: 1.4.0 | **Ratified**: 2026-10-25 | **Last Amended**: 2026-12-01
