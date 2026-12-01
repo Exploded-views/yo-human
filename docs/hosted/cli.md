@@ -28,7 +28,7 @@ yo-human call --hosted answers --args-json '{"since":7}'   # any node tool, by n
 | `answers` | `answers` | `--since N` (0 or more), `--wait S` (0 to 25 seconds) |
 | `item <id>` | `item` | none |
 | `reply` | `reply` | `--thread <id>`, `--body` or `--body-file` (`-` reads stdin), `--severity`, `--urgency` |
-| `call <tool>` | any node tool | `--args-json <object>` or `--args-file <path>`, sent as written; an argument that is not a JSON object exits 64 |
+| `call <tool>` | any node tool | `--args-json <object>` or `--args-file <path>`, sent as written; an argument that is not a JSON object exits 64; `--args-file` must be inside the working directory or the project, else pass `--args-json` inline or with `-` (stdin) |
 
 The flags are the bus's field names with `_` written as `-`. A flag you leave out is not sent. `--action` is the one exception: the bus refuses a post with no action, so `post` sends `none` when `--kind` is not `approval` and you gave no `--action`. `--detail`, `--detail-file`, `--args-json` and `--args-file` follow the notify command's body rules: `-` reads stdin, a file must be a regular file inside the working directory or the project, and the text is at most 16 KiB.
 

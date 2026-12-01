@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Exploded-views/yo-human/internal/busclient"
 	"github.com/Exploded-views/yo-human/internal/hosted/auth"
 	"github.com/Exploded-views/yo-human/internal/hosted/bus"
 	"github.com/Exploded-views/yo-human/internal/hosted/db"
@@ -119,4 +122,23 @@ func TestCrewRefusalsFromTheRealBus(t *testing.T) {
 	s.do("", "send", "--hosted", "--as", "me", "--kind", "info", "--id", "bb-3", "--rev", "1", "--to", "lead", "--needs", "none", "--body", "two\nlines").
 		fails(t, "multi-line body", ExitUsage, "bus invalid")
 	s.do("", "thread", "--hosted", "--id", "zz-9").fails(t, "no such thread", ExitFailed, "bus not_found")
+}
+
+// When the bus refuses a call's arguments, the CLI exits 64 and passes the bus's own valid and fix
+// lines through unchanged, whatever they say. They are compared with what the same bus returns to
+// a direct client, so the test does not depend on the bus's wording.
+func TestCallOfInboxWithAnUnknownArgumentPassesTheBusTextThrough(t *testing.T) {
+	url, token := startRealCrewBus(t)
+	s := newSandbox(t)
+	t.Setenv("YH_BUS_URL", url)
+	t.Setenv("YH_BUS_TOKEN", token)
+	args := map[string]any{"reader": "me", "bogus": 1}
+	c, err := busclient.New(url, token, 5*time.Second)
+	expect(t, err == nil, "client: %v", err)
+	_, err = c.Call(context.Background(), "inbox", args)
+	var be *busclient.Error
+	expect(t, errors.As(err, &be) && be.Code == "invalid" && be.Valid != "" && be.Fix != "", "the bus's refusal = %v", err)
+	r := s.do("", "call", "--hosted", "inbox", "--args-json", `{"reader":"me","bogus":1}`)
+	r.fails(t, "unknown argument", ExitUsage, "bus invalid")
+	mustContain(t, "problem", r.err, "\nvalid: "+be.Valid+"\n", "\nfix: "+be.Fix+"\n")
 }

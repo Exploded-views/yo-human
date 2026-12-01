@@ -47,7 +47,8 @@ the hosted bus (machine commands: one line of JSON on stdout; needs YH_BUS_URL a
   reply --hosted --thread <id> --body <text> [--severity <s>] [--urgency <u>]
                                    reply in an item's thread
   call --hosted <tool> [--args-json <json object> | --args-file <path>]
-                                   call any node tool by name
+                                   call any node tool by name; --args-file must be inside the working
+                                   directory or the project, else pass --args-json inline or with -
   send --hosted --kind <k> [--as <session>] [--id <id>] [--rev <n>] [--to <s>] [--body <text>] [flags]
                                    send a crew message (the bus runs with YH_CREW_TOOLS=on); the session is
                                    --as, else YH_BUS_SESSION; --body-file, --detail and the rest are in -h
