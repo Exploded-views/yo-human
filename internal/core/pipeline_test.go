@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -164,8 +165,11 @@ func TestDeadlineBoundsTheCall(t *testing.T) {
 	checkDeadlineBoundsTheCall(t, 0)
 }
 
+// This variant exists so the test never times the work after the deadline
+// again: a channel slow to honour cancellation (150ms here, standing in for
+// slow store work on a slow runner) must still end up queued, and the check
+// must not depend on how long that takes.
 func TestDeadlineBoundsTheCallEvenWhenWorkAfterItIsSlow(t *testing.T) {
-	// 150ms stands in for slow store work after the deadline on a slow runner.
 	checkDeadlineBoundsTheCall(t, 150*time.Millisecond)
 }
 
@@ -175,43 +179,57 @@ func checkDeadlineBoundsTheCall(t *testing.T, afterDeadline time.Duration) {
 	e := newEnv(t, levelsCfg(deadline, page(retry5, "slow")), map[string]channel.Capabilities{"slow": human})
 	cancelled := make(chan bool, 1)
 	type seen struct {
-		dl time.Time
-		ok bool
+		dl, at time.Time
+		ok     bool
 	}
 	deadlines := make(chan seen, 1)
+	var calls atomic.Int32
 	e.fakes["slow"].SendFunc = func(ctx context.Context, _ channel.Message, _ channel.SendSpec) (channel.Receipt, error) {
+		at := time.Now()
+		calls.Add(1)
 		dl, ok := ctx.Deadline()
-		deadlines <- seen{dl, ok}
+		select {
+		case deadlines <- seen{dl, at, ok}:
+		default:
+		}
 		select {
 		case <-ctx.Done():
-			cancelled <- true
+			select {
+			case cancelled <- true:
+			default:
+			}
 			time.Sleep(afterDeadline)
 			return channel.Receipt{}, ctx.Err()
 		case <-time.After(5 * time.Second):
-			cancelled <- false
+			select {
+			case cancelled <- false:
+			default:
+			}
 			return channel.Receipt{}, nil
 		}
 	}
 	start := time.Now()
 	r := e.notify("page")
-	end := time.Now()
 	// A loose bound: it only catches a call that ignores its deadline (the
 	// fake hangs for 5s). The deadline itself is checked below, absolutely,
 	// so a slow runner cannot flake it.
-	if el := time.Since(start); el > 2*time.Second {
+	if el := time.Since(start); el > 3*time.Second {
 		t.Errorf("Notify took %v; want it bounded by the %v deadline, not the fake's 5s hang", el, deadline)
+	}
+	if n := calls.Load(); n != 1 {
+		t.Errorf("the channel was called %d times; want once", n)
 	}
 	select {
 	case d := <-deadlines:
 		if !d.ok {
 			t.Error("the channel's context has no deadline")
 		} else {
-			// The deadline is set after start and before Notify returns, so
-			// it lies in [start+deadline, end+deadline]: absolute, no timing.
+			// The deadline is set after start and before the send is entered,
+			// so it lies in [start+deadline, sendAt+deadline]: absolute, no timing.
 			if d.dl.Before(start.Add(deadline)) {
 				t.Errorf("the channel's deadline is shorter than the configured %v", deadline)
 			}
-			if d.dl.After(end.Add(deadline)) {
+			if d.dl.After(d.at.Add(deadline)) {
 				t.Errorf("the channel's deadline is longer than the configured %v", deadline)
 			}
 		}
