@@ -29,6 +29,16 @@ func freeAddr(t *testing.T) string {
 	return addr
 }
 
+// freeAddrs is the RED stub: n independent freeAddr calls, which may repeat a port.
+func freeAddrs(t *testing.T, n int) []string {
+	t.Helper()
+	out := make([]string, n)
+	for i := range out {
+		out[i] = freeAddr(t)
+	}
+	return out
+}
+
 // serveEnv is the smallest environment serve starts with: a database in a temp dir and two free
 // loopback ports.
 func serveEnv(t *testing.T, kv ...string) map[string]string {
