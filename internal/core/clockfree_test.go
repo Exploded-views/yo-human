@@ -36,10 +36,22 @@ func TestAWaitingMessageIsDroppedByAResolveWhateverTheClock(t *testing.T) {
 // A message that starts waiting after the resolve is not the resolve's to drop: it is checked and
 // sent, at the same instant too.
 func TestAMessageWaitingAfterAResolveIsSent(t *testing.T) {
+	messageWaitingAfterAResolve(t, 0)
+}
+
+// The same when the flush's incident check is slow, as a loaded runner makes it.
+func TestAMessageWaitingAfterAResolveIsSentByASlowFlush(t *testing.T) {
+	messageWaitingAfterAResolve(t, 300*time.Millisecond)
+}
+
+func messageWaitingAfterAResolve(t *testing.T, slowAdmission time.Duration) {
+	t.Helper()
 	e := newEnv(t, incCfg(0, "a"), one)
 	e.resolve("k", "")
 	_, release := deferred(t, e)
 	release()
+	e.unhurried() // the 200ms deadline only deferred the message; the flush must not race it
+	core.BeforeAdmit(e.p, func() { time.Sleep(slowAdmission) })
 	fr := e.flush()
 	if n := sentCount(e, "a"); n != 1 {
 		t.Errorf("flush = %+v, sent %d; want the message sent once", fr, n)
@@ -69,11 +81,23 @@ func TestAWaitingMessageTheResolveCouldNotListIsDroppedByTime(t *testing.T) {
 // The list survives a reopen: a message the resolve withdrew, checked only after the key opened
 // again, is dropped rather than sent as a louder repeat of the new incident.
 func TestAWithdrawnMessageIsDroppedAfterTheKeyReopens(t *testing.T) {
+	withdrawnMessageAfterTheKeyReopens(t, 0)
+}
+
+// The same when the reopening message's own admission is slow, as a loaded runner makes it.
+func TestAWithdrawnMessageIsDroppedAfterTheKeyReopensOnASlowDisk(t *testing.T) {
+	withdrawnMessageAfterTheKeyReopens(t, 300*time.Millisecond)
+}
+
+func withdrawnMessageAfterTheKeyReopens(t *testing.T, slow time.Duration) {
+	t.Helper()
 	e := newEnv(t, incCfg(0, "a"), one)
 	_, release := deferred(t, e) // a page, waiting
 	release()
+	e.unhurried() // the 200ms deadline only deferred the message; the reopening message must not race it
 	core.BeforeAdmit(e.p, func() {
 		e.resolve("k", "")
+		slowOnce(e, slow)
 		e.say("low", "k", "new") // reopens the key, quieter
 	})
 	fr := e.flush()
