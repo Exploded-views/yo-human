@@ -128,6 +128,14 @@ d=$(fixture value-reply-push-rule)
 echo "  YH_DUET_REPLY_PUSH = 'maybe'" >>"$d/fly.toml"
 check value-reply-push-rule 1 "$d" && expect value-reply-push-rule placeholder-value
 
+# YH_OVERLAY_FORWARD holds 0.0.0.0:8080, keyed by name: any other value, or that value under any
+# other key, is a finding.
+d=$(fixture overlay-forward-ok)
+printf '%s\n' "  YH_OVERLAY_FORWARD = '0.0.0.0:8080'" >>"$d/fly.toml"
+check overlay-forward-ok 0 "$d"
+bad value-overlay-forward fly.toml "  YH_OVERLAY_FORWARD = '10.1.2.3:8080'"
+bad value-overlay-other-key fly.toml "  YH_OTHER = '0.0.0.0:8080'"
+
 # The repo's example has no active YH_BARK_ line: the notify worker starts only with all four, and
 # serve refuses a partial set. The three secret ones cannot sit in fly.toml, so none.
 grep -q '^[[:space:]]*YH_BARK_' "$root/deploy/example/fly.toml"

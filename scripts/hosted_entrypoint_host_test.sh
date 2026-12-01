@@ -176,6 +176,7 @@ if running secrets TUNNEL_TOKEN=$TOKEN YH_GITHUB_CLIENT_SECRET=$GHSEC LITESTREAM
   else
     ok "secrets: the forwarder's environment lacks the secrets"
   fi
+  # PATH and HOME are kept; the host's bash (as sh) sets PWD, SHLVL and _ itself on every exec
   extra=$(sed 's/=.*//' "$O/fwd.env" | grep -v -x -e PATH -e HOME -e PWD -e SHLVL -e _ -e '')
   [ -z "$extra" ] || fail "secrets: the forwarder has unexpected variables: $(echo $extra)"
   grep -q "^YH_GITHUB_CLIENT_SECRET=$GHSEC\$" "$O/serve.env" && ok "secrets: serve keeps the app's secrets" || fail "secrets: serve lost YH_GITHUB_CLIENT_SECRET"

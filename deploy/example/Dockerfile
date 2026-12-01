@@ -28,6 +28,13 @@ FROM litestream/litestream:0.5.17@sha256:4b02b9859a6b6b4087d8b8944e15f7e984bd795
 
 FROM cloudflare/cloudflared:2026.11.1@sha256:e613aadbc2d9511785d2e67a86b0c8ac18dd63a3f9af0d06faf04cbfdcb35f2d AS cloudflared
 
+# The overlay forwarder (entrypoint.sh runs it only when YH_OVERLAY_FORWARD is set). PIN-PENDING:
+# digest from hosted-image.yml, pinned after Opus review. Until then this FROM has a tag and no
+# digest, and `make hosted-deploy-check` fails its digest rule on purpose. The tag and path are
+# unverified from here (no pull on the author's machine): hosted-image.yml checks that the copied
+# binary is a static ELF, and the reviewer reads that line with the printed digest.
+FROM alpine/socat:1.8.0.3 AS socat
+
 FROM busybox:1.37.0-musl@sha256:f6a95d611e0a8780fabdb2aec43e31275b2720dfefa3e41b16835bfc42454478 AS busybox
 RUN mkdir /out && cp /bin/busybox /out/busybox \
     && for applet in sh env sed sleep; do ln -s busybox /out/$applet; done
@@ -36,6 +43,7 @@ FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c
 COPY --from=busybox /out/ /bin/
 COPY --from=litestream /usr/local/bin/litestream /usr/local/bin/litestream
 COPY --from=cloudflared /usr/local/bin/cloudflared /usr/local/bin/cloudflared
+COPY --from=socat /usr/bin/socat /usr/local/bin/socat
 COPY --from=build /out/yo-human-hosted /app/yo-human-hosted
 # /data is owned by 65532 here, but a platform volume mounted over it is usually root-owned, and the
 # server then cannot create its database: the volume must be chowned to 65532 once (setup.md's job).

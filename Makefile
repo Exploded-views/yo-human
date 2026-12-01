@@ -6,7 +6,7 @@ VERSION := $(shell git describe --tags --always --dirty | sed 's/^v//')
 COMMIT  := $(shell git rev-parse --short=12 HEAD)
 LDFLAGS := -s -w -X $(MODULE)/internal/version.Version=$(VERSION) -X $(MODULE)/internal/version.Commit=$(COMMIT)
 
-.PHONY: build smoke test e2e nohooks nodeps lint lint-rules-test release-net-check tools hooks hooks-check hooks-test workflows ci ci-base cover cover-profile floors floors-rise perf secrets secrets-test scripts-test vuln release-check hosted-image hosted-image-test hosted-deploy-check
+.PHONY: build smoke test e2e nohooks nodeps lint lint-rules-test release-net-check tools hooks hooks-check hooks-test workflows ci ci-base cover cover-profile floors floors-rise perf secrets secrets-test scripts-test vuln release-check hosted-image hosted-image-test hosted-entrypoint-host-test hosted-deploy-check
 
 # The release's settings: CGO_ENABLED=0; no GOFLAGS, GOEXPERIMENT, GOAMD64, GOARM64 or go env
 # file from the developer's setup; no go.work.
@@ -158,6 +158,12 @@ hosted-image:
 hosted-image-test: hosted-image
 	sh scripts/hosted_entrypoint_test.sh
 	sh scripts/hosted_image_smoke.sh $(HOSTED_IMAGE)
+	sh scripts/hosted_forward_probe.sh $(HOSTED_IMAGE)
+
+# The entrypoint's forwarder logic on the host's sh with stub binaries: no Docker, about 2 minutes.
+# Not busybox ash, so it is not in `make ci`; hosted-image-test covers ash in CI.
+hosted-entrypoint-host-test:
+	sh scripts/hosted_entrypoint_host_test.sh
 
 # deploy/example/ holds only placeholders and meets Task 12's image and fly.toml rules; then both
 # checks' own tests.

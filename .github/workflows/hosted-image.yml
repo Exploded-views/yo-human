@@ -1,0 +1,46 @@
+name: hosted-image
+
+# Builds the example image and runs the entrypoint's tests in the pinned busybox image (ash), then
+# the forwarder probe against the built image. Docker is on GitHub-hosted runners; nothing is
+# pushed. Only changes that can affect the image run it.
+on:
+  pull_request:
+    paths:
+      - "deploy/example/**"
+      - "scripts/hosted_*"
+      - "cmd/yo-human-hosted/**"
+
+concurrency:
+  group: hosted-image-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The pin for the socat stage is resolved here and printed first, before any step that can
+      # fail, so a reviewer can read it from this run. The Dockerfile carries the tag only until a
+      # follow-up commit pins this digest.
+      - name: Print the socat source digest
+        run: |
+          tag=$(sed -n 's/^FROM \(alpine\/socat:[^ ]*\) AS socat.*$/\1/p' deploy/example/Dockerfile)
+          echo "socat source tag: $tag"
+          docker buildx imagetools inspect "$tag" | sed -n 's/^\(Name\|Digest\):/\1:/p'
+      # The forwarder must be a static ELF, since the final stage is distroless static.
+      - name: The copied socat is statically linked
+        run: |
+          tag=$(sed -n 's/^FROM \(alpine\/socat:[^ ]*\) AS socat.*$/\1/p' deploy/example/Dockerfile)
+          docker pull --quiet "$tag" >/dev/null
+          id=$(docker create "$tag")
+          docker cp "$id:/usr/bin/socat" /tmp/socat
+          docker rm "$id" >/dev/null
+          file /tmp/socat
+          file /tmp/socat | grep -q 'statically linked'
+      - run: make hosted-image-test

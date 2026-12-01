@@ -1,9 +1,9 @@
 #!/bin/sh
 # hosted_deploy_check.sh [DIR]: check the example deploy (default deploy/example/) against Task 12's
 # image and fly.toml bullets. Reports RULE: what is wrong, one line each. Rules: digest,
-# go-version, litestream-version, cloudflared, user, final-base, file-note, entrypoint (the
+# go-version, litestream-version, cloudflared, socat, user, final-base, file-note, entrypoint (the
 # Dockerfile); kill_timeout, auto_stop, min_machines, internal-port, mount, healthz, vm, listen,
-# no-secret, placeholder (fly.toml); replica-path, placeholder (litestream.yml). A missing file
+# no-secret, overlay-forward, placeholder (fly.toml); replica-path, placeholder (litestream.yml). A missing file
 # is reported by name.
 # Exit: 0 all hold, 1 a rule failed, 2 usage or a read error.
 set -u
@@ -56,6 +56,7 @@ if [ -f "$d" ]; then
   stray=$(awk '/^FROM / { for (i = 1; i < NF; i++) if (toupper($i) == "AS") stages[$(i + 1)] = 1 }
     /^COPY / { for (i = 1; i <= NF; i++) if ($i ~ /^--from=/) { n = substr($i, 8); if (!(n in stages)) print NR } }' "$d") || exit 2
   [ -z "$stray" ] || fail digest "a COPY --from does not name an earlier stage (line $(echo $stray))"
+  need "$d" socat '^FROM [^ @]*socat:[0-9][^ ]* AS socat' "the forwarder is not copied from a socat release image by a versioned tag"
   need "$d" file-note '^#.*ELF .*statically linked' "the Dockerfile does not record the file result for the Litestream binary"
   need "$d" entrypoint '^ENTRYPOINT \["/app/entrypoint\.sh"\]$' "ENTRYPOINT is not /app/entrypoint.sh"
 fi
@@ -70,6 +71,9 @@ if [ -f "$f" ]; then
   printf '%s\n' "$ports" | grep -E -q '^ *internal_port = 8080( *#.*)?$' || fail internal-port "the service's internal port must be 8080"
   if [ -n "$(grep -v '^ *#' "$f" | grep 8081 | grep -v YH_LISTEN_MCP)" ]; then
     fail internal-port "8081 (the MCP listener) must not be mapped"
+  fi
+  if [ -n "$(grep -v '^ *#' "$f" | grep YH_OVERLAY_FORWARD)" ]; then
+    fail overlay-forward "the example fly.toml must not set YH_OVERLAY_FORWARD (the overlay forwarder is off on Fly)"
   fi
   need "$f" mount "^ *destination = ['\"]/data['\"]" "the volume must mount at /data"
   need "$f" healthz "^ *path = ['\"]/healthz['\"]" "the check must be GET /healthz"

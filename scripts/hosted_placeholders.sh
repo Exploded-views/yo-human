@@ -6,7 +6,8 @@
 #   home-path          no home-directory path: a macOS or Linux home directory, or ~/...
 #   placeholder-value  app, primary_region, bucket, region and endpoint hold only a <placeholder>, and
 #                      so does every YH_* setting (or one of 127.0.0.1:8081, :8080, /data/bus.db;
-#                      YH_DUET_REPLY_PUSH alone may also hold on or off, by name)
+#                      YH_DUET_REPLY_PUSH alone may also hold on or off, and YH_OVERLAY_FORWARD
+#                      alone 0.0.0.0:8080, by name)
 #   url-host           a URL names only a loopback address, example.com, example.org or a <placeholder>
 # Exit: 0 clean, 1 findings, 2 usage, a missing or empty directory, or a read error.
 set -u
@@ -46,6 +47,7 @@ prog='function report(rule) { printf "%s:%d: %s\n", name, FNR, rule }
     n = gsub(/<[a-z][a-z0-9-]*>/, "", r)
     ok = (v == "127.0.0.1:8081" || v == ":8080" || v == "/data/bus.db" || (n > 0 && (r == "" || r == "https://")))
     if (key == "YH_DUET_REPLY_PUSH" && (v == "on" || v == "off")) ok = 1
+    if (key == "YH_OVERLAY_FORWARD" && v == "0.0.0.0:8080") ok = 1
     if (!ok) report("placeholder-value")
   }
   rest = low

@@ -71,6 +71,12 @@ mutant go-minor go-version Dockerfile 's|^FROM golang:1\.27\.[0-9]*|FROM golang:
 mutant litestream-old litestream-version Dockerfile 's|litestream/litestream:0\.5\.17|litestream/litestream:0.5.16|'
 mutant litestream-latest litestream-version Dockerfile 's|litestream/litestream:0\.5\.17|litestream/litestream:latest|'
 mutant no-cloudflared cloudflared Dockerfile 's|cloudflare/cloudflared|cloudflare/other|'
+mutant no-socat socat Dockerfile 's|alpine/socat:1\.8\.0\.3 AS socat|alpine:latest AS socat|'
+mutant socat-latest socat Dockerfile 's|alpine/socat:1\.8\.0\.3 AS socat|alpine/socat:latest AS socat|'
+appendm overlay-forward-set overlay-forward fly.toml "  YH_OVERLAY_FORWARD = '0.0.0.0:8080'"
+d=$(copy overlay-forward-comment)
+printf '%s\n' "  # YH_OVERLAY_FORWARD is not set here" >>"$d/fly.toml"
+check overlay-forward-comment 0 "$d"
 mutant user-root user Dockerfile 's|^USER .*|USER root|'
 mutant user-zero user Dockerfile 's|^USER .*|USER 0:0|'
 mutant user-named-root user Dockerfile 's|^USER .*|USER 65532:0|'

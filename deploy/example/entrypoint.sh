@@ -1,7 +1,8 @@
 #!/bin/sh
 # The image's entrypoint: restore the database if it is missing, then supervise two children, the
-# tunnel connector (cloudflared) and Litestream, which runs the server. When either exits, the
-# other is stopped and this script exits non-zero.
+# tunnel connector (cloudflared) and Litestream, which runs the server, and a third, the overlay
+# forwarder, only when YH_OVERLAY_FORWARD is set. When any exits, the others are stopped and this
+# script exits non-zero.
 #
 # Each process gets its own environment: the tunnel token is not in the server's or Litestream's
 # restore environment, and cloudflared gets neither the app's secrets nor the replica's keys.
@@ -18,6 +19,47 @@ cf_metrics=127.0.0.1:20241
 if [ -z "${TUNNEL_TOKEN:-}" ]; then
   echo "TUNNEL_TOKEN is required" >&2
   exit 78
+fi
+
+# The overlay forwarder is off unless YH_OVERLAY_FORWARD (host:port) is set: a TCP forwarder from that
+# address to serve's loopback MCP listener (YH_LISTEN_MCP, which serve itself requires to be loopback),
+# for a platform that reaches the container only over an overlay network. The binary is one variable
+# and its argv is built in forward_argv alone, so swapping the forwarder is one Dockerfile stage and
+# that function. -t 60 keeps the reply path open for 60 s after a client half-closes, so a 25 s
+# long-poll still gets its answer. Lowercase names: no tool reads them (see keep_env).
+FORWARD_BIN=${FORWARD_BIN:-/usr/local/bin/socat}
+fwd=${YH_OVERLAY_FORWARD:-}
+fwd_target=${YH_LISTEN_MCP:-127.0.0.1:8081}
+
+# forward_argv: set fwd_a1 to fwd_a4, the forwarder's arguments.
+forward_argv() {
+  fwd_a1=-t
+  fwd_a2=60
+  fwd_a3="TCP-LISTEN:${fwd##*:},bind=${fwd%:*},fork,reuseaddr"
+  fwd_a4="TCP:$fwd_target"
+}
+
+if [ -n "$fwd" ]; then
+  fwd_host=${fwd%:*}
+  fwd_port=${fwd##*:}
+  bad=0
+  case $fwd in *:*) ;; *) bad=1 ;; esac
+  case $fwd_host in "" | *[!A-Za-z0-9.-]*) bad=1 ;; esac
+  case $fwd_port in "" | *[!0-9]*) bad=1 ;; esac
+  [ "${#fwd_port}" -le 5 ] || bad=1
+  if [ "$bad" = 0 ] && { [ "$fwd_port" -lt 1 ] || [ "$fwd_port" -gt 65535 ]; }; then bad=1; fi
+  if [ "$bad" = 1 ]; then
+    echo "YH_OVERLAY_FORWARD must be host:port, with a port from 1 to 65535" >&2
+    exit 78
+  fi
+  if [ "$fwd_port" = "${fwd_target##*:}" ]; then
+    echo "YH_OVERLAY_FORWARD must not use the MCP listener's port" >&2
+    exit 78
+  fi
+  if [ ! -x "$FORWARD_BIN" ]; then
+    echo "the forwarder binary is missing" >&2
+    exit 78
+  fi
 fi
 
 # keep_env PATTERN...: in this shell, unset every variable whose name matches none of the patterns.
@@ -51,6 +93,15 @@ run_cloudflared() {
   exec cloudflared tunnel --no-autoupdate --metrics "$1" run
 }
 
+# The forwarder's environment: PATH and HOME, nothing else. The binary and argv are read before the
+# filter, so an inherited FORWARD_BIN cannot be unset out from under it.
+run_forward() {
+  forward_argv
+  set -- "$FORWARD_BIN" "$fwd_a1" "$fwd_a2" "$fwd_a3" "$fwd_a4"
+  keep_env PATH HOME
+  exec "$@"
+}
+
 # The server's environment: everything but the tunnel token.
 run_serve() {
   unset TUNNEL_TOKEN
@@ -60,8 +111,15 @@ run_serve() {
 # busybox ash has no dependable `wait -n`, so poll: a child that has exited but not been waited for
 # is a zombie, and counts as gone.
 alive() {
-  { read -r stat <"/proc/$1/stat"; } 2>/dev/null || return 1
-  case $stat in *") Z "*) return 1 ;; esac
+  if [ -r /proc/self/stat ]; then
+    { read -r stat <"/proc/$1/stat"; } 2>/dev/null || return 1
+    case $stat in *") Z "*) return 1 ;; esac
+    return 0
+  fi
+  # No /proc (the host test, scripts/hosted_entrypoint_host_test.sh, on macOS): never the image.
+  kill -0 "$1" 2>/dev/null || return 1
+  stat=$(ps -o stat= -p "$1" 2>/dev/null) || return 1
+  case $stat in Z*) return 1 ;; esac
   return 0
 }
 
@@ -92,8 +150,8 @@ wait_gone() {
 # signalled together and whatever still runs 13 s later is KILLed. Without a bound a wedged child
 # (cloudflared's own grace is 30 s) would keep a half-dead machine up.
 stop_children() {
-  kill -TERM "$cf_pid" "$ls_pid" 2>/dev/null
-  wait_gone 13 "$cf_pid" "$ls_pid"
+  kill -TERM "$cf_pid" "$ls_pid" $fw_pid 2>/dev/null
+  wait_gone 13 "$cf_pid" "$ls_pid" $fw_pid
   wait
 }
 
@@ -106,8 +164,8 @@ terminate() {
   wait_gone 12 "$ls_pid"
   wait "$ls_pid"
   status=$?
-  kill -TERM "$cf_pid" 2>/dev/null
-  wait_gone 1 "$cf_pid"
+  kill -TERM "$cf_pid" $fw_pid 2>/dev/null
+  wait_gone 1 "$cf_pid" $fw_pid
   wait
   exit "$status"
 }
@@ -116,17 +174,26 @@ terminate() {
 cf_pid=$!
 (run_serve) &
 ls_pid=$!
-# The trap is set after both forks: a TERM during the restore above ends the shell outright.
+# fw_pid stays empty when the forwarder is off, and is left unquoted where it is listed.
+fw_pid=
+if [ -n "$fwd" ]; then
+  (run_forward) &
+  fw_pid=$!
+fi
+# The trap is set after all forks: a TERM during the restore above ends the shell outright.
 trap terminate TERM INT
 
-while alive "$cf_pid" && alive "$ls_pid"; do
+while alive "$cf_pid" && alive "$ls_pid" && { [ -z "$fw_pid" ] || alive "$fw_pid"; }; do
   sleep 1
 done
 trap - TERM INT
-if alive "$cf_pid"; then
+# Whichever child is gone sets the status.
+if ! alive "$ls_pid"; then
   wait "$ls_pid"
-else
+elif ! alive "$cf_pid"; then
   wait "$cf_pid"
+else
+  wait "$fw_pid"
 fi
 status=$?
 stop_children
