@@ -14,8 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   at version 1 with the crew message tools). Results carry
   `"v": 2` once the bus code that returns them lands; until then they stay `"v": 1`. Also: the MCP
   listener's address row names the overlay forwarder behind the portal; and `escalate` stops a need
-  at time-sensitive (lands with Task 11b). Cloudflare Access replaces OAuth for Duet (the Duet
-  token, prefix `yhq_`, tentative; lands with the portal's token work), and, with the b3 code, the
+  at time-sensitive (lands with Task 11b). Cloudflare Access replaces OAuth for Duet (through the Duet
+  portal token, prefix `yhq_`), and, with the b3 code, the
   bus sets Duet's `untrusted` mark from the credential, and Duet's `post` allows `digest` only, tells
   a need from aware by item kind and refuses an `approval`. The
   hosted-mode spec records P2 A plus B, the P3-B ladder, the overlay exposure, Access and "duet push
@@ -40,6 +40,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `th`. An inbox call looks at no more than 1,000 messages and returns, with a new `resume` field to
   pass as `since` to carry on (a filtered read's `next` is its starting cursor, the safe ack point);
   `thread` returns the true `reply_count`, and by scope no replies.
+- `yo-human send`, `inbox` and `thread` with `--hosted`: the CLI's own commands for the crew
+  message tools, so a session answers on the bus with one Bash line. The session is `--as`, else
+  `YH_BUS_SESSION`. They need a bus with `YH_CREW_TOOLS=on`. See `docs/hosted/cli.md`, "Crew
+  messages".
 
 ## [v0.3.0] - 2026-11-04
 

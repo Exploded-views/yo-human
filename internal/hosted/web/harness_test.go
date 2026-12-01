@@ -31,8 +31,17 @@ type tokenStore struct {
 	access   map[string]bus.Access
 	starters map[string]bus.Starter
 	desks    map[string]bus.Desk
-	err      error // when set, every credential lookup fails with it
+	portal   *bus.DuetPortal // the live portal token's row
+	err      error           // when set, every credential lookup fails with it
 }
+
+func (s *tokenStore) LiveDuetPortal() (bus.DuetPortal, bool, error) {
+	if s.portal == nil {
+		return bus.DuetPortal{}, false, s.err
+	}
+	return *s.portal, true, s.err
+}
+func (s *tokenStore) TouchDuetPortal(string, time.Time) error { return nil }
 
 func (s *tokenStore) NodeByHash(h string) (bus.Node, bool, error) {
 	n, ok := s.nodes[h]
@@ -60,6 +69,7 @@ type harness struct {
 	h                                web.Handlers
 	cfg                              web.Config
 	node, other, duet, starter, desk string // tokens: a node of swarm crew, a node of swarm other, Duet, a desk starter, a desk token
+	portal                           string // the Duet portal token (yhq_)
 	extraHits                        int
 	tokens                           *tokenStore
 }
@@ -109,6 +119,8 @@ func newHarnessOver(t *testing.T, wrap func(*db.DB) bus.Store, edit ...func(*web
 	h.starter, hash = mint(t, auth.PrefixStarter)
 	ts.starters[hash] = bus.Starter{Name: "laptop"}
 	h.tokens = ts
+	h.portal, hash = mint(t, auth.PrefixDuetPortal)
+	ts.portal = &bus.DuetPortal{Name: "portal", Hash: hash}
 	h.desk, hash = mint(t, auth.PrefixDesk)
 	ts.desks[hash] = bus.Desk{Created: time.Now()}
 	h.cfg = web.Config{PublicURL: "https://" + mcpHost, ApproveOrigin: "https://" + approveHost,
