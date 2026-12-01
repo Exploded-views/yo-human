@@ -69,3 +69,108 @@ FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.197s
 FAIL
 exit=1
 
+# RED 3 of 6: the bus rules, against the real db (RED 1 is fixed) and stubs: Send, CrewInbox and Threads return "not implemented"
+$ go test -count=1 -timeout 300s ./internal/hosted/bus/ -run 'TestSend|TestState|TestInbox|TestThread|TestCrew'
+--- FAIL: TestCrewStoreFailureIsInternalAndRollsBack (0.03s)
+    crew_faulty_test.go:169: Send task aa-1: not implemented
+--- FAIL: TestInboxHoldsWhatIsAddressedToTheReader (0.03s)
+    crew_inbox_test.go:18: Send task aa-1: not implemented
+--- FAIL: TestInboxHoldsRepliesInThreadsTheReaderWrote (0.03s)
+    crew_inbox_test.go:35: Send task aa-1: not implemented
+--- FAIL: TestInboxReaderMustBeASessionOfTheCallersCrew (0.03s)
+    crew_inbox_test.go:51: Send task aa-1: not implemented
+--- FAIL: TestInboxFiltersByKindsAndScope (0.03s)
+    crew_inbox_test.go:65: Send task aa-1: not implemented
+--- FAIL: TestInboxReadingNeverMovesTheCursorOnlyAckDoes (0.01s)
+    crew_inbox_test.go:88: Send task aa-1: not implemented
+--- FAIL: TestInboxSinceOverridesTheCursorAndAckNeverLowersIt (0.03s)
+    crew_inbox_test.go:103: Send task aa-1: not implemented
+--- FAIL: TestInboxAckAndSinceMustBeSane (0.02s)
+    crew_inbox_test.go:129: Send task aa-1: not implemented
+--- FAIL: TestInboxPageHoldsAtMostMaxInbox (0.02s)
+    crew_inbox_test.go:153: Send info aa-1: not implemented
+--- FAIL: TestInboxWaitBelowZeroOrAboveMaxIsClamped (5.03s)
+    crew_inbox_test.go:173: the waiter never started its timer
+--- FAIL: TestInboxLongPollWakesOnASendToTheReader (5.02s)
+    crew_inbox_test.go:217: the waiter never started its timer
+--- FAIL: TestInboxLongPollKeepsWaitingThroughOthersMessagesThenTimesOut (5.01s)
+    crew_inbox_test.go:234: the waiter never started its timer
+--- FAIL: TestInboxLongPollIgnoresAnotherCrewsSends (5.01s)
+    crew_inbox_test.go:254: the waiter never started its timer
+--- FAIL: TestInboxLongPollCancelReturnsAtOnce (5.01s)
+    crew_inbox_test.go:272: the waiter never started its timer
+--- FAIL: TestInboxNeverShowsAnotherCrewsMessages (0.01s)
+    crew_inbox_test.go:284: Send task aa-1: not implemented
+--- FAIL: TestSendStoresEveryLongKind (0.01s)
+    crew_send_test.go:15: Send task aa-1: not implemented
+--- FAIL: TestSendRefusesAnythingButANodeCredential (0.01s)
+    crew_send_test.go:26: err = not implemented (*errors.errorString), want a *bus.Error with code forbidden
+--- FAIL: TestSendWriterMustBeRegisteredInTheTokensCrew (0.01s)
+    crew_send_test.go:33: err = not implemented (*errors.errorString), want a *bus.Error with code forbidden
+--- FAIL: TestSendIDPrefixMustBeTheWriters (0.01s)
+    crew_send_test.go:45: err = not implemented (*errors.errorString), want a *bus.Error with code prefix_not_writer
+--- FAIL: TestSendReservedByIsRefused (0.01s)
+    crew_send_test.go:59: err = not implemented (*errors.errorString), want a *bus.Error with code reserved_by
+--- FAIL: TestSendByIsTheWriterUnlessViaIsTheWriter (0.01s)
+    crew_send_test.go:69: Send task aa-1: not implemented
+--- FAIL: TestSendToMustBeASessionOfTheSendersCrew (0.01s)
+    crew_send_test.go:93: CrewInbox {Reader:x Since:0x114fb2ced208 Ack:<nil> Wait:0s Kinds:[] Scope:}: not implemented
+--- FAIL: TestSendRevRules (0.01s)
+    crew_send_test.go:109: Send task aa-1: not implemented
+--- FAIL: TestSendRevCanChangeTheKind (0.01s)
+    crew_send_test.go:132: Send ask aa-1: not implemented
+--- FAIL: TestSendShortKindsAreKeyedByWriterKindAndRe (0.01s)
+    crew_send_test.go:142: Send task aa-1: not implemented
+--- FAIL: TestSendShortKindKeyIncludesTheKind (0.01s)
+    crew_send_test.go:171: Send task aa-1: not implemented
+--- FAIL: TestSendRequiredFields (0.01s)
+    crew_send_test.go:205: Send task aa-1: not implemented
+--- FAIL: TestSendRefusesTheKindsAndFieldsOutsideSlice1 (0.01s)
+    crew_send_test.go:222: err = not implemented (*errors.errorString), want a *bus.Error with code invalid
+--- FAIL: TestSendReAndSupMustNameAVisibleMessage (0.01s)
+    crew_send_test.go:228: Send task aa-1: not implemented
+--- FAIL: TestSendTextLimits (0.01s)
+    crew_send_test.go:258: Send info aa-1: not implemented
+--- FAIL: TestSendFieldShapes (0.01s)
+    crew_send_test.go:288: err = not implemented (*errors.errorString), want a *bus.Error with code invalid
+--- FAIL: TestSendWakesTheCrewsReaders (0.01s)
+    crew_send_test.go:308: send: err=not implemented woken=0, want one commit notice
+--- FAIL: TestStateAckAndNackCountOnlyFromTo (0.01s)
+    crew_state_test.go:22: Send task aa-1: not implemented
+--- FAIL: TestStateDoneCountsOnlyFromTo (0.01s)
+    crew_state_test.go:36: Send task aa-1: not implemented
+--- FAIL: TestStateSenderWhoIsAlsoTheToCanClose (0.01s)
+    crew_state_test.go:51: Send task aa-1: not implemented
+--- FAIL: TestStateSenderClosesOnlyByRevokeOrHigherRev (0.01s)
+    crew_state_test.go:59: Send task aa-1: not implemented
+--- FAIL: TestStateIsTerminalOnceDoneOrRevoked (0.01s)
+    crew_state_test.go:72: Send task aa-1: not implemented
+--- FAIL: TestStateAckedStaysAckedOnAnotherAckAndBlockedChangesNothing (0.01s)
+    crew_state_test.go:89: Send task aa-1: not implemented
+--- FAIL: TestStateCountsOnlyTheCurrentRev (0.01s)
+    crew_state_test.go:103: Send task aa-1: not implemented
+--- FAIL: TestStateIsAttributedToByNotWriter (0.01s)
+    crew_state_test.go:123: Send task aa-1: not implemented
+--- FAIL: TestStateIsStoredNotRecomputed (0.01s)
+    crew_state_test.go:140: Send task aa-1: not implemented
+--- FAIL: TestStateSupersededIsStoredOnTheOldRev (0.01s)
+    crew_state_test.go:149: Send task aa-1: not implemented
+--- FAIL: TestThreadByIDHoldsTheRootItsRepliesAndItsState (0.01s)
+    crew_thread_test.go:12: Send task aa-1: not implemented
+--- FAIL: TestThreadShowsTheLatestRevAndRepliesToEveryRev (0.01s)
+    crew_thread_test.go:26: Send task aa-1: not implemented
+--- FAIL: TestThreadByScopeListsTheRootsNewestFirst (0.01s)
+    crew_thread_test.go:42: Send info aa-1: not implemented
+--- FAIL: TestThreadByScopeUsesTheLatestRevsScope (0.01s)
+    crew_thread_test.go:58: Send info aa-1: not implemented
+--- FAIL: TestThreadNeedsExactlyOneOfIDAndScope (0.01s)
+    crew_thread_test.go:70: Send task aa-1: not implemented
+--- FAIL: TestThreadPageLimits (0.01s)
+    crew_thread_test.go:86: Send info aa-1: not implemented
+--- FAIL: TestCrewMessagesNeverCrossCrews (0.01s)
+    crew_visibility_test.go:14: Send task aa-1: not implemented
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	25.837s
+FAIL
+exit=1
+
