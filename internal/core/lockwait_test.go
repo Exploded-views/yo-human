@@ -59,17 +59,40 @@ func within(t *testing.T, f func()) {
 // the queue for its incident check. It returns the result and the lock's release.
 func deferred(t *testing.T, e *env) (core.Result, func()) {
 	t.Helper()
-	e.cfg.Deadline = 200 * time.Millisecond
-	release := holdLock(t, e)
+	return deferredMessage(t, e, channel.Message{Level: "page", Title: "t", DedupKey: "k"})
+}
+
+// deferredMessage is deferred for the message m.
+func deferredMessage(t *testing.T, e *env, m channel.Message) (core.Result, func()) {
+	t.Helper()
+	was := e.cfg.Deadline
+	e.cfg.Deadline = 200 * time.Millisecond // only for the held-lock wait; release puts back what it replaced
+	unlock := holdLock(t, e)
+	release := func() {
+		unlock()
+		e.cfg.Deadline = was
+	}
 	var r core.Result
 	var err error
 	within(t, func() {
-		r, err = e.p.Notify(context.Background(), channel.Message{Level: "page", Title: "t", DedupKey: "k"})
+		r, err = e.p.Notify(context.Background(), m)
 	})
 	if err != nil {
 		t.Fatalf("Notify: %v", err)
 	}
 	return r, release
+}
+
+// deferred shortens the deadline only for the held-lock wait: once its release has run, the calls
+// that follow have the deadline the env had before.
+func TestDeferredReleaseRestoresTheDeadlineItReplaced(t *testing.T) {
+	e := newEnv(t, incCfg(0, "a"), one)
+	want := e.cfg.Deadline
+	_, release := deferred(t, e)
+	release()
+	if e.cfg.Deadline != want {
+		t.Errorf("deadline after release = %v; want the %v deferred replaced", e.cfg.Deadline, want)
+	}
 }
 
 // A keyed notify cannot check its incident while another process holds the lock past the deadline.
