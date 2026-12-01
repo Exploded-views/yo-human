@@ -151,11 +151,17 @@ func readText(r io.Reader, source string) (string, error) {
 
 // bodyOf resolves --body (a literal, or - for stdin) and --body-file.
 func (e *env) bodyOf(body, file string, bodySet, fileSet bool) (string, error) {
+	return e.bodyFrom(body, file, "--body-file", bodySet, fileSet)
+}
+
+// bodyFrom is bodyOf for a file flag of the given name, which the refusal of a file outside the
+// project repeats with the alternatives that fit it.
+func (e *env) bodyFrom(body, file, fileFlag string, bodySet, fileSet bool) (string, error) {
 	switch {
 	case bodySet && fileSet:
 		return "", problem.Usagef("--body and --body-file were both given", "one of them", "pass the body one way")
 	case fileSet:
-		f, err := e.openBody(file)
+		f, err := e.openBody(file, fileFlag)
 		if err != nil {
 			return "", err
 		}
