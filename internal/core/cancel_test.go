@@ -28,6 +28,13 @@ func phoneAt(server string) config.ChannelInstance {
 // leaves the phone with a send it will deliver later unless it is cancelled.
 func scheduledEnv(t *testing.T) *env {
 	t.Helper()
+	return scheduledEnvAfter(t, 0)
+}
+
+// scheduledEnvAfter is scheduledEnv with its first notify taking slow longer between its enqueue and
+// its send (a slow disk on a slow runner).
+func scheduledEnvAfter(t *testing.T, slow time.Duration) *env {
+	t.Helper()
 	lv := page(retry5, "phone")
 	lv.HoldInQuietHours = true
 	cfg := levelsCfg(time.Second, lv)
@@ -37,10 +44,28 @@ func scheduledEnv(t *testing.T) *env {
 	e.fakes["phone"].SendFunc = func(_ context.Context, _ channel.Message, sp channel.SendSpec) (channel.Receipt, error) {
 		return channel.Receipt{Instance: sp.Instance, ProviderID: "sched-1", Scheduled: !sp.DeliverAt.IsZero()}, nil
 	}
+	core.AfterEnqueue(e.p, func() { time.Sleep(slow) })
+	// The setup is not what a test is for, and the deadline runs in real time: a slow runner must not
+	// cut the provider's send off, leaving the incident with nothing scheduled to cancel.
+	was := cfg.Deadline
+	cfg.Deadline = time.Minute
+	defer func() { cfg.Deadline = was }()
 	r, err := e.p.Notify(context.Background(), channel.Message{Level: "page", Title: "disk", DedupKey: "disk"})
 	if err != nil || r.Status != core.StatusHeld {
 		t.Fatalf("Notify = %+v, %v; want held with the provider holding the send", r, err)
 	}
+	core.AfterEnqueue(e.p, nil)
+	if len(e.fakes["phone"].Sent) != 1 {
+		t.Fatalf("the phone saw %d sends; want the one the provider holds (held is the status of a send still queued, too)", len(e.fakes["phone"].Sent))
+	}
+	return e
+}
+
+// unhurried gives the calls that follow a deadline no runner can exhaust. It is for a test whose
+// subject is what a resolve does with a cancel, not how long a call may take: the deadline runs in
+// real time, and a slow runner that spends it leaves a cancel half done.
+func (e *env) unhurried() *env {
+	e.cfg.Deadline = time.Minute
 	return e
 }
 
@@ -272,7 +297,7 @@ func TestAQueuedCancelThatFailsTransientlyIsRetried(t *testing.T) {
 }
 
 func TestResolveSaysSoWhenTheCancelCannotBeQueued(t *testing.T) {
-	e := scheduledEnv(t)
+	e := scheduledEnv(t).unhurried()
 	lock(t, filepath.Join(e.dir, "queue"))
 	r, err := e.with(e.cfg, map[string]channel.Channel{}).Resolve(context.Background(), "disk", "")
 	if err == nil || !strings.Contains(joinErrs(r), "phone:dead:its scheduled send could not be queued for cancellation") {
