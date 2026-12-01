@@ -615,3 +615,40 @@ ok   trapstop (exit 129)
 FAIL realdrill: want exit 0, got 1
 hosted_restore_drill_test: 8 failure(s)
 exit=1
+
+# Round 4, corrected fix (the replica must hold a file before litestream is stopped; see the correction in hosted-deploy-red.txt): D8 again, against 5f10864.
+
+== mutant D8: the wait_synced call removed; sh, stub litestream with the real one's first-tick behaviour, then the real litestream 0.5.17 ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+FAIL drill-pass: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL prod-form: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   restore-nothing (exit 1)
+FAIL posts-two: it failed, but not with 'does not hold 3 items'
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   restore-two-items (exit 1)
+FAIL check-without-integrity: it failed, but not with 'not integrity ok'
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL check-bad-integrity: it failed, but not with 'not integrity ok'
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   ready-not-ok (exit 1)
+FAIL busy-port-22334: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL busy-port-22335: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL killpath: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   hup (exit 129)
+ok   trapstop (exit 129)
+FAIL realdrill: want exit 0, got 1
+hosted_restore_drill_test: 9 failure(s)
+exit=1
+
+== make hosted-drill, real litestream 0.5.17, corrected fix 5f10864 ==
+CGO_ENABLED=0 GOFLAGS= GOENV=off GOEXPERIMENT= GOWORK=off GOAMD64= GOARM64= go build -trimpath -ldflags "-s -w -X github.com/Exploded-views/yo-human/internal/version.Version=0.3.0-36-g5f10864-dirty -X github.com/Exploded-views/yo-human/internal/version.Commit=5f10864c0b46" -o dist/yo-human ./cmd/yo-human
+CGO_ENABLED=0 GOFLAGS= GOENV=off GOEXPERIMENT= GOWORK=off GOAMD64= GOARM64= go build -trimpath -ldflags "-s -w -X github.com/Exploded-views/yo-human/internal/version.Version=0.3.0-36-g5f10864-dirty -X github.com/Exploded-views/yo-human/internal/version.Commit=5f10864c0b46" -o dist/yo-human-hosted ./cmd/yo-human-hosted
+sh scripts/hosted_restore_drill.sh
+hosted_restore_drill: ok (3 items restored, integrity ok)
+exit=0

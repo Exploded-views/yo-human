@@ -108,8 +108,7 @@ Export each one in your shell before you start. A `op://` reference names a fiel
      fly ips allocate-v6 --app "$APP"
      ```
 
-   - **Pre-deploy check: the restore drill.** `make hosted-drill` proves, on this machine, that a database replicated by Litestream comes back whole. It builds both binaries, runs the server under `litestream replicate` onto a directory, posts 3 items, waits until the replica has caught up, stops the server, deletes the database, restores it with the production flags (`-if-db-not-exists -if-replica-exists`, through a config shaped like `deploy/example/litestream.yml`), and expects `yo-human-hosted check` to report integrity ok and 3 items. It needs Litestream 0.5.17 (the version the image carries) on your `PATH` and exits 2 without it, and it never exits 0 without a real restore. It touches nothing outside a temp directory and loopback, so it does not test your bucket: the first deploy does that. Litestream 0.5.17 does not sync at shutdown, so writes made in the last sync interval before a stop may not reach the replica.
-
+   - **Pre-deploy check: the restore drill.** `make hosted-drill` proves, on this machine, that a database replicated by Litestream comes back whole. It builds both binaries, runs the server under `litestream replicate` onto a directory, posts 3 items, waits until Litestream has written its first file to the replica, stops the server, deletes the database, restores it with the production flags (`-if-db-not-exists -if-replica-exists`, through a config shaped like `deploy/example/litestream.yml`), and expects `yo-human-hosted check` to report integrity ok and 3 items. It needs Litestream 0.5.17 (the version the image carries) on your `PATH` and exits 2 without it, and it never exits 0 without a real restore. It touches nothing outside a temp directory and loopback, so it does not test your bucket: the first deploy does that.
      ```sh
      make hosted-drill
      ```
