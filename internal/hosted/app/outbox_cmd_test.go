@@ -90,8 +90,9 @@ func (a adminEnv) raiseBroken(status int) {
 }
 
 func TestCheckExitsOneAndPrintsTheCountsWhileDeliveryIsNotHealthy(t *testing.T) {
-	a := newAdmin(t).withBark()
+	a := newAdmin(t)
 	a.seedDB()
+	a.setChannel(db.ChannelBark)
 	a.raiseBroken(401)
 	code, out, errs := a.run("check")
 	for _, want := range []string{"integrity: ok\n", "tokens: 1\n", "delivery: broken\n", "delivery_since: 2026-11-02T09:00:00Z\n", "delivery_status: 401\n",
@@ -106,8 +107,9 @@ func TestCheckExitsOneAndPrintsTheCountsWhileDeliveryIsNotHealthy(t *testing.T) 
 }
 
 func TestCheckExitsOneForARefusedMessageAndAnOverduePushOnly(t *testing.T) {
-	a := newAdmin(t).withBark()
+	a := newAdmin(t)
 	a.seedDB()
+	a.setChannel(db.ChannelBark)
 	d, err := db.Open(a.path)
 	if err != nil {
 		t.Fatal(err)
@@ -125,8 +127,9 @@ func TestCheckExitsOneForARefusedMessageAndAnOverduePushOnly(t *testing.T) {
 }
 
 func TestCheckExitsOneForARowThatKeepsFailing(t *testing.T) {
-	a := newAdmin(t).withBark()
+	a := newAdmin(t)
 	a.seedDB()
+	a.setChannel(db.ChannelBark)
 	d, err := db.Open(a.path)
 	if err != nil {
 		t.Fatal(err)
