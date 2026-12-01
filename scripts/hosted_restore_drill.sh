@@ -130,16 +130,17 @@ printf 'Authorization: Bearer %s\n' "$token" >"$tmp/hdr"
 unset token
 
 # Litestream in its own process group, so the server under it can be ended with it: setsid where
-# there is one, else the shell's job control (each background job is its own group leader).
+# there is one, else perl's setpgrp then exec (the same pid, now its own group leader). Job control
+# is no use: it needs a tty.
 if command -v setsid >/dev/null 2>&1; then
   setsid litestream replicate -config "$cfg" -exec "$bin serve" >"$tmp/replicate.log" 2>&1 </dev/null &
   pid=$!
-else
-  set -m
-  case $- in *m*) ;; *) echo "hosted_restore_drill: no setsid and no job control: cannot start litestream in its own process group" >&2; exit 2 ;; esac
-  litestream replicate -config "$cfg" -exec "$bin serve" >"$tmp/replicate.log" 2>&1 </dev/null &
+elif command -v perl >/dev/null 2>&1; then
+  perl -e 'setpgrp(0, 0); exec @ARGV' -- litestream replicate -config "$cfg" -exec "$bin serve" >"$tmp/replicate.log" 2>&1 </dev/null &
   pid=$!
-  set +m
+else
+  echo "hosted_restore_drill: no setsid and no perl: cannot start litestream in its own process group" >&2
+  exit 2
 fi
 pgid=$pid
 
