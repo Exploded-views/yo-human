@@ -63,8 +63,9 @@ var scenarios = []Scenario{
 	// It fsyncs, so on a shared runner its p95 misses at random (65 to 131 ms against a 20 to 55 ms
 	// norm). Its budget is a median of 31 runs after 3 warm-ups (median_ms in perf-budgets.json):
 	// 25 ms, 50 ms in CI. A developer Mac's median is 18 to 21 ms, so a real 2x slowdown (about 38 ms)
-	// fails locally; in CI it fails whenever the CI median is above 25 ms. The CI medians are recorded
-	// in docs/tdd/perf-median-red.txt.
+	// fails locally. In CI it fails on macos-latest (median 37.6 ms) and, a documented gap, not on
+	// ubuntu-latest (13.9 ms; it takes about 3.6x there): the macOS job catches it. The CI medians are
+	// measured and recorded in docs/tdd/perf-median-red.txt.
 	{Name: "hosted-selfcheck", Argv: []string{"dist/yo-human-hosted", "selfcheck"}},
 }
 

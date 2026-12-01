@@ -151,11 +151,13 @@ func TestAMedianWarmUpThatExitsWrongIsStillAnError(t *testing.T) {
 }
 
 // What a real 2x slowdown does to hosted-selfcheck against the committed budget. A developer Mac's
-// median is 19 ms (18.4 to 20.5 ms over five runs): measured. A CI runner's is assumed to be 30 ms
-// (its single runs range 20 to 55 ms); the measured CI medians are in docs/tdd/perf-median-red.txt,
-// and a 2x slowdown fails in CI only when the real one is above 25 ms.
+// median is 19 ms (18.4 to 20.5 ms over five runs). The CI medians are from this PR's perf jobs at
+// 86a6685 (docs/tdd/perf-median-red.txt): ubuntu-latest 13.9 ms, macos-latest 37.6 ms. The CI limit
+// is 25 ms x 2.0 = 50 ms, so a 2x slowdown fails on macOS and, as a documented gap, passes on ubuntu
+// (it takes about 3.6x there); CI as a whole catches it through the macOS job.
 const (
-	ciTypicalMedian    = 30 * time.Millisecond
+	ubuntuMedian       = 13900 * time.Microsecond
+	macosMedian        = 37600 * time.Microsecond
 	localTypicalMedian = 19 * time.Millisecond
 )
 
@@ -171,10 +173,15 @@ func selfcheckBudgets(t *testing.T) Budgets {
 func TestARealDoubleSlowdownOfSelfcheckFails(t *testing.T) {
 	b := selfcheckBudgets(t)
 	for _, c := range []struct {
-		name    string
-		ci      bool
-		typical time.Duration
-	}{{"CI", true, ciTypicalMedian}, {"local", false, localTypicalMedian}} {
+		name        string
+		ci          bool
+		typical     time.Duration
+		doubleFails bool // false: the documented gap, a 2x slowdown passes
+	}{
+		{"macos-latest", true, macosMedian, true},
+		{"ubuntu-latest", true, ubuntuMedian, false},
+		{"local", false, localTypicalMedian, true},
+	} {
 		at := func(d time.Duration) []Violation {
 			s := make([]time.Duration, 31)
 			for i := range s {
@@ -185,8 +192,8 @@ func TestARealDoubleSlowdownOfSelfcheckFails(t *testing.T) {
 		if vs := at(c.typical); len(vs) != 0 {
 			t.Errorf("%s: typical median %v fails: %v", c.name, c.typical, vs)
 		}
-		if vs := at(2 * c.typical); len(vs) != 1 {
-			t.Errorf("%s: a 2x slowdown (%v) passes: the budget is too loose", c.name, 2*c.typical)
+		if vs := at(2 * c.typical); (len(vs) == 1) != c.doubleFails {
+			t.Errorf("%s: a 2x slowdown (%v) gave %v, want it to fail: %t", c.name, 2*c.typical, vs, c.doubleFails)
 		}
 	}
 }
