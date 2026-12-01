@@ -38,3 +38,45 @@ hosted_publish_check_test: 32 failure(s)
 exit=1
 
 The accepting cases (pristine, dispatch-with-input, env-after-run) pass at once against the stub.
+
+# Round 1 (review of 1d62e35, FIX): new fixtures against the round-0 check
+
+The fixture now has the job guard, an IMAGE-naming step and a push step. The guard (`if: github.ref ==
+'refs/heads/main'`), the fail-closed refusals (flow style, quoted keys, anchors, a `uses:` not
+`owner/repo@<40 hex>`, quoted run values, `${{` in a run comment, `secrets.` outside the login step, a
+push that is not the one `docker push "$IMAGE"`, no `docker tag`, an untagged IMAGE) are new. The
+two-jobs, duplicate-permissions, 4-space-on, pin-quoted and pin-long cases already fail closed and pass.
+
+sh scripts/hosted_publish_check_test.sh   (the round-0 check script)
+
+FAIL guard-missing: want exit 1, got 0
+FAIL guard-negated: want exit 1, got 0
+FAIL guard-other-branch: want exit 1, got 0
+FAIL guard-true: want exit 1, got 0
+FAIL guard-or-true: want exit 1, got 0
+FAIL guard-prefix: want exit 1, got 0
+FAIL guard-on-step-only: want exit 1, got 0
+FAIL flow-step-uses: want exit 1, got 0
+FAIL flow-step-run: want exit 1, got 0
+FAIL flow-sequence: output lacks 'flow-style'
+FAIL flow-mapping-dispatch: want exit 1, got 0
+FAIL flow-list-item: want exit 1, got 0
+FAIL quoted-key-uses: want exit 1, got 0
+FAIL quoted-key-run: want exit 1, got 0
+FAIL quoted-key-trigger: output lacks 'quoted-key'
+FAIL anchor: output lacks 'anchor'
+FAIL alias: want exit 1, got 0
+FAIL merge-key: want exit 1, got 0
+FAIL uses-no-owner: want exit 1, got 0
+FAIL run-expression-comment: want exit 1, got 0
+FAIL run-quoted: want exit 1, got 0
+FAIL run-single-quoted: want exit 1, got 0
+FAIL secrets-other-step: want exit 1, got 0
+FAIL secrets-job-env: want exit 1, got 0
+FAIL secrets-other-name: want exit 1, got 0
+FAIL push-untagged: want exit 1, got 0
+FAIL push-all-tags: want exit 1, got 0
+FAIL push-twice: want exit 1, got 0
+FAIL docker-tag: want exit 1, got 0
+FAIL image-no-tag: want exit 1, got 0
+hosted_publish_check_test: 30 failure(s)

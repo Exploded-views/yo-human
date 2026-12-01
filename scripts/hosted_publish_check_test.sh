@@ -34,15 +34,26 @@ JOB='    permissions:
       packages: write'
 USES="      - uses: actions/checkout@$sha # v7.0.1"
 RUN='        run: echo "$GITHUB_TOKEN" | docker login ghcr.io --password-stdin'
+IF="    if: github.ref == 'refs/heads/main'"
+NAMERUN='        run: echo "IMAGE=ghcr.io/o/i:$COMMIT_SHA" >> "$GITHUB_ENV"'
+PUSH='        run: docker push "$IMAGE"'
+EXTRA=''
+JOB2=''
 
 # mk NAME: write the fixture from the pieces to $t/NAME.yml and print its path.
 mk() {
   f=$t/$1.yml
   {
-    printf '%s\n' 'name: fixture' 'on:' "$ON" 'concurrency:' '  group: g' "$TOP" 'jobs:' '  publish:' '    runs-on: ubuntu-latest'
+    printf '%s\n' 'name: fixture' 'on:' "$ON" 'concurrency:' '  group: g' "$TOP" 'jobs:' '  publish:'
+    [ -z "$IF" ] || printf '%s\n' "$IF"
+    printf '%s\n' '    runs-on: ubuntu-latest'
     [ -z "$JOB" ] || printf '%s\n' "$JOB"
     printf '%s\n' '    steps:' "$USES" '        with:' '          persist-credentials: false' \
-      '      - name: login' '        env:' '          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}' "$RUN"
+      '      - name: name' "$NAMERUN" \
+      '      - name: login' '        env:' '          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}' "$RUN" \
+      '      - name: push' "$PUSH"
+    [ -z "$EXTRA" ] || printf '%s\n' "$EXTRA"
+    [ -z "$JOB2" ] || printf '%s\n' "$JOB2"
   } >"$f"
   printf '%s\n' "$f"
 }
@@ -130,6 +141,74 @@ check trigger-inline 1 "$f" && expect trigger-inline trigger
 ( RUN='        run: |
           docker tag "$IMG:$GITHUB_SHA" "$IMG:latest"'; bad latest-block latest )
 ( RUN='        run: docker push ghcr.io/o/i@latest'; bad latest-at latest )
+
+# the job runs on main only
+( IF=''; bad guard-missing guard )
+( IF="    if: github.ref != 'refs/heads/main'"; bad guard-negated guard )
+( IF="    if: github.ref == 'refs/heads/dev'"; bad guard-other-branch guard )
+( IF='    if: true'; bad guard-true guard )
+( IF="    if: github.ref == 'refs/heads/main' || true"; bad guard-or-true guard )
+( IF="    if: startsWith(github.ref, 'refs/heads/main')"; bad guard-prefix guard )
+( IF=''; EXTRA="      - name: late
+        if: github.ref == 'refs/heads/main'
+        run: echo hi"; bad guard-on-step-only guard )
+
+# fail closed: forms the check does not read are refused
+( USES='      - { uses: actions/checkout@main }'; bad flow-step-uses flow-style )
+( EXTRA='      - { run: "echo hi" }'; bad flow-step-run flow-style )
+( ON='  workflow_dispatch:
+  push: [main]'; bad flow-sequence flow-style )
+( ON='  workflow_dispatch: {}'; bad flow-mapping-dispatch flow-style )
+( EXTRA='      - [a, b]'; bad flow-list-item flow-style )
+( USES='      - "uses": actions/checkout@main'; bad quoted-key-uses quoted-key )
+( EXTRA="      - 'run': echo hi"; bad quoted-key-run quoted-key )
+( ON='  workflow_dispatch:
+  "push":'; bad quoted-key-trigger quoted-key )
+( JOB='    permissions: &p
+      contents: read
+      packages: write'; bad anchor anchor )
+( EXTRA='      - name: alias
+        env: *p'; bad alias anchor )
+( EXTRA='      - name: merge
+        env:
+          <<: *p'; bad merge-key anchor )
+( JOB2='  second:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo hi'; bad two-jobs job-permissions )
+( TOP='permissions: {}
+permissions: {}'; bad duplicate-top-permissions permissions )
+( ON='    workflow_dispatch:'; bad on-four-space trigger )
+( USES='      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b0 # v7
+      - uses: "actions/cache@3d3c42e5aac5ba805825da76410c181273ba90b1"'; bad uses-quoted pin )
+( USES="      - uses: actions/checkout@$sha # v7.0.1
+      - uses: checkout@$sha"; bad uses-no-owner pin )
+( RUN='        run: |
+          echo hi
+          # ${{ github.event.x }}'; bad run-expression-comment run-expression )
+( RUN='        run: "echo $\
+          {{ github.sha }}"'; bad run-quoted run-quoted )
+( RUN="        run: 'echo hi'"; bad run-single-quoted run-quoted )
+( EXTRA='      - name: more
+        env:
+          T: ${{ secrets.GITHUB_TOKEN }}
+        run: make x'; bad secrets-other-step secrets )
+( IF="    if: github.ref == 'refs/heads/main'
+    env:
+      T: \${{ secrets.GITHUB_TOKEN }}"; bad secrets-job-env secrets )
+( EXTRA='      - name: more
+        env:
+          T: ${{ secrets.OTHER }}
+        run: docker login x'; bad secrets-other-name secrets )
+( PUSH='        run: docker push "${IMAGE%:*}"'; bad push-untagged push )
+( PUSH='        run: docker push --all-tags "$IMAGE"'; bad push-all-tags push )
+( PUSH='        run: |
+          docker push "$IMAGE"
+          docker push "$IMAGE"'; bad push-twice push )
+( PUSH='        run: |
+          docker tag "$IMAGE" "$IMAGE-x"
+          docker push "$IMAGE"'; bad docker-tag push )
+( NAMERUN='        run: echo "IMAGE=ghcr.io/o/i" >> "$GITHUB_ENV"'; bad image-no-tag push )
 
 check missing-file 2 "$t/does-not-exist.yml"
 sh "$script" a b >"$t/out" 2>&1
