@@ -64,11 +64,22 @@ var migrationCommitted func()
 // migrateWith applies every migration above the current user_version, in order, in one
 // transaction: all of them or none, and the version moves only with the commit.
 func migrateWith(ctx context.Context, d *sql.DB, ms []migration) error {
+	// Fast path: no transaction, so an open of a current database never waits for a writer.
+	var cur int
+	if err := d.QueryRowContext(ctx, "PRAGMA user_version").Scan(&cur); err != nil {
+		return fmt.Errorf("db: read user_version: %w", err)
+	}
+	if cur > len(ms) {
+		return fmt.Errorf("db: schema version %d is newer than this binary's %d", cur, len(ms))
+	}
+	if cur == len(ms) {
+		return nil
+	}
 	tx, err := d.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("db: migrate: %w", err)
 	}
-	// Read under the write lock (the connection begins IMMEDIATE): another process may have
+	// Re-read under the write lock (the connection begins IMMEDIATE): another process may have
 	// migrated first, and then there is nothing left to apply.
 	var have int
 	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&have); err != nil {
