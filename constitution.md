@@ -1,5 +1,10 @@
 ## Amendment Log
 
+### v1.3.0 — 2026-11-30
+- **Amended Principle IV (single network path)**: `internal/busclient` is the CLI hosted target's one allowed outbound HTTP client, besides the channels
+- **Rationale**: scripts, hooks and agent sessions post to the hosted bus and read it back with one `yo-human ... --hosted` command, which needs an HTTP client in the CLI side. The owner chose "bus client A" (a stdlib-only package of its own, over a channel type or a second binary) in ev-2260
+- **Impact**: `.golangci.yml` (a `busclient-imports` and a `busclient-only-via-cli` depguard rule, and the HTTP-client exception in forbidigo and `internal-no-network`), `scripts/release_net_check.sh`, `docs/hosted/cli.md` and `README.md`
+
 ### v1.2.0 — 2026-10-31
 - **Amended Principles V and VII**: the unconfirmed-send exception (#18)
 - **Rationale**: a Bark push that was cut off by the deadline after APNs had it was retried, and the owner got it twice. The owner chose this rule on 2026-10-31 and approved this text and version the same day (relayed by the orchestrator)
@@ -190,7 +195,11 @@ cmd/yo-human → internal/cli → internal/core → internal/store
   state, later questions and rules) is written only through `internal/store`,
   atomically (temp file plus rename, or a transaction) under a lock
 - **Single network path**: all outbound network traffic goes through a channel.
-  `core` makes no network calls
+  `core` makes no network calls. The one exception is the CLI's hosted target
+  (`post`, `answers`, `item`, `reply` and `call` with `--hosted`): its requests
+  go through `internal/busclient`, the one outbound HTTP client besides the
+  channels. It imports only the standard library, only `internal/cli` imports
+  it, and it never puts the bearer token in an error or an output
 - `depguard` rules in `.golangci.yml` enforce the import rules in CI
 
 **Hosted mode** has its own chain, and shares no code with the CLI's:
@@ -550,4 +559,4 @@ Changes to principles MUST propagate to:
 
 ---
 
-**Version**: 1.2.0 | **Ratified**: 2026-10-25 | **Last Amended**: 2026-10-31
+**Version**: 1.3.0 | **Ratified**: 2026-10-25 | **Last Amended**: 2026-11-30
