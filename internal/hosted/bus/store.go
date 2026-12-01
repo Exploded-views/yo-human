@@ -84,6 +84,30 @@ type Tx interface {
 	BrokenFlag() (BrokenFlag, error)
 	PutBrokenFlag(BrokenFlag) error
 	DeliveryState(now time.Time) (*DeliveryState, error)
+
+	// The crew registry and the crew messages (M3.5 slice s1). Every message read takes the
+	// caller's crew and returns only that crew's rows: that is the one visibility rule.
+	// Registered finds a session by name, in any crew (the caller compares the crew).
+	// CrewInsert stores a message and returns its seq; a long kind is stored with the state it
+	// carries. CrewLatest is the highest rev of a root and CrewAt one rev of it. CrewLatestShort
+	// is the newest short message with the key (writer, kind, re). CrewSetState rewrites only a
+	// root's derived state. CrewInbox lists a reader's messages (addressed to it, or naming a root
+	// it wrote in re) after a seq, oldest first, never ones it wrote itself. CrewReplies lists the
+	// messages naming root id in re, oldest first. CrewByScope lists the latest rev of the roots
+	// with a scope, newest first. CrewLastSeq is the crew's newest seq, 0 for none. CrewCursor is a
+	// reader's stored cursor on a lane, 0 for none; CrewSetCursor only ever raises it.
+	Registered(session string) (Registered, bool, error)
+	CrewInsert(CrewMessage) (int64, error)
+	CrewLatest(crew, id string) (CrewMessage, bool, error)
+	CrewAt(crew, id string, rev int) (CrewMessage, bool, error)
+	CrewLatestShort(crew, writer string, kind MsgKind, re string) (CrewMessage, bool, error)
+	CrewSetState(crew, id string, rev int, s RootState) error
+	CrewInbox(InboxRead) ([]CrewMessage, error)
+	CrewReplies(crew, id string, limit int) ([]CrewMessage, error)
+	CrewByScope(crew, scope string, limit int) ([]CrewMessage, error)
+	CrewLastSeq(crew string) (int64, error)
+	CrewCursor(crew, reader, lane string) (int64, error)
+	CrewSetCursor(crew, reader, lane string, seq int64) error
 }
 
 // Relay is the owner's words passed on by a node. Its actor kind is always agent, and it

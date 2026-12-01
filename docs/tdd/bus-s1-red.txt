@@ -1,0 +1,33 @@
+# M3.5 slice s1 (crew messages on the bus, within one crew), RED 1 of 6: the db layer
+# Stubs: every new Tx method and DB.SetRegistry / ListRegistry return "db: not implemented"; there is no migration 0006 yet.
+$ go test -count=1 -timeout 300s ./internal/hosted/db/ -run 'TestRegistry|TestRegistered|TestCrew'
+--- FAIL: TestRegistrySetAndList (0.03s)
+    crew_test.go:39: SetRegistry {b crew bb member}: db: not implemented
+--- FAIL: TestRegistrySetRefusals (0.02s)
+    crew_test.go:47: SetRegistry {b crew bb member}: db: not implemented
+--- FAIL: TestRegistrySetMayChangeARoleAndRepeat (0.03s)
+    crew_test.go:68: SetRegistry {b crew bb member}: db: not implemented
+--- FAIL: TestRegisteredLooksUpASession (0.02s)
+    crew_test.go:81: db: not implemented
+--- FAIL: TestCrewMessagesRoundTrip (0.02s)
+    crew_test.go:112: Tx: db: not implemented
+--- FAIL: TestCrewRootIsUniquePerIDAndRev (0.03s)
+    crew_test.go:135: Tx: db: not implemented
+--- FAIL: TestCrewSetStateChangesOnlyState (0.01s)
+    crew_test.go:146: Tx: db: not implemented
+--- FAIL: TestCrewMessagesAreAppendOnly (0.02s)
+    crew_test.go:164: Tx: db: not implemented
+--- FAIL: TestCrewLatestShortIsKeyed (0.02s)
+    crew_test.go:189: Tx: db: not implemented
+--- FAIL: TestCrewInboxListsAReadersMessages (0.02s)
+    crew_test.go:227: Tx: db: not implemented
+--- FAIL: TestCrewRepliesAndByScopeStayInTheCrew (0.02s)
+    crew_test.go:263: Tx: db: not implemented
+--- FAIL: TestCrewCursorOnlyRises (0.02s)
+    crew_test.go:281: a new cursor = [0 db: not implemented], want [0 <nil>]
+    crew_test.go:284: db: not implemented
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	0.450s
+FAIL
+exit=1
+
