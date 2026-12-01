@@ -151,11 +151,41 @@ fi
 # A replica that does not exist yet (the first start) or a database that does (a restart) is not an
 # error; any other failure stops the start, so a server never opens an empty database over a
 # replica it could not read. Restore gets what Litestream needs (its replica credentials), and not
-# the tunnel token or the app's secrets.
+# the tunnel token or the app's secrets. Litestream creates the database file under the process
+# umask (022 gives 0644), and serve refuses a database file looser than 0600 (internal/hosted/db/
+# db.go, checkFile), so the restore runs under umask 077.
 (
   keep_env PATH HOME PWD SHLVL SSL_CERT_FILE 'LITESTREAM_*' 'AWS_*'
+  umask 077
   exec litestream restore -if-db-not-exists -if-replica-exists "$data_dir/bus.db"
 ) || exit 1
+
+# An existing volume may already hold a 0644 database file from before the umask above, so after the
+# restore, take group and other access off bus.db and its -wal and -shm, each only if it exists.
+# Same rules as the data directory: only a regular file this user owns, never through a symlink (nor
+# under a symlinked data directory); it only ever tightens (u-x,go-rwx adds no bit); a failed chmod
+# does not stop the start, serve's check decides. Serve refuses any bit but the owner's read and
+# write (perm &^ 0600), so the owner's x bit counts too.
+for db_name in bus.db bus.db-wal bus.db-shm; do
+  db_file=$data_dir/$db_name
+  [ ! -L "$data_dir" ] || continue
+  [ ! -L "$db_file" ] || continue
+  [ -f "$db_file" ] || continue
+  [ -O "$db_file" ] || continue
+  # the mode string's owner x and the group and other triplets (characters 4 to 10) are all dashes when it is tight
+  db_mode=$("$bb" ls -l "$db_file" 2>/dev/null)
+  db_mode=${db_mode%% *}
+  case $db_mode in
+  ???-------*) ;;
+  *)
+    if "$bb" chmod u-x,go-rwx "$db_file" 2>/dev/null; then
+      echo "database file $db_name tightened to 0600"
+    else
+      echo "database file $db_name could not be tightened, left as is"
+    fi
+    ;;
+  esac
+done
 
 # cloudflared's environment: the token and what the binary needs, nothing else.
 run_cloudflared() {

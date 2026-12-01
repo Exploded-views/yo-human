@@ -412,6 +412,22 @@ if running dm-symlink TUNNEL_TOKEN=$TOKEN ENTRYPOINT_DATA_DIR=/tmp/dm-link; then
   finish 10
 fi
 
+# --- the database files, under busybox ash: an old loose bus.db ends 0600 ---
+# mc-630. CI is the first run of this case (the author had no docker). serve refuses a database file
+# with any group or other bit, or the owner's x bit (db.go checkFile), so a 0644 bus.db and a 0755
+# bus.db-wal both end 0600, and a line says so for each.
+fmode() { ls -l "$1" | cut -c1-10; }
+mkdir /tmp/dm-db && chmod 700 /tmp/dm-db
+: >/tmp/dm-db/bus.db && chmod 644 /tmp/dm-db/bus.db
+: >/tmp/dm-db/bus.db-wal && chmod 755 /tmp/dm-db/bus.db-wal
+if running dm-db TUNNEL_TOKEN=$TOKEN ENTRYPOINT_DATA_DIR=/tmp/dm-db; then
+  [ "$(fmode /tmp/dm-db/bus.db)" = -rw------- ] && ok "ash: a 0644 bus.db ends 0600" || fail "dm-db: bus.db is $(fmode /tmp/dm-db/bus.db)"
+  [ "$(fmode /tmp/dm-db/bus.db-wal)" = -rw------- ] && ok "ash: a 0755 bus.db-wal ends 0600" || fail "dm-db: bus.db-wal is $(fmode /tmp/dm-db/bus.db-wal)"
+  grep -q 'database file bus.db tightened to 0600' /out/ep.out && ok "ash: the line says bus.db was tightened" || fail "dm-db: no 'tightened' line for bus.db"
+  kill -TERM "$ep"
+  finish 10
+fi
+
 # --- YH_TUNNEL=off, under busybox ash (first run in CI: the author had no docker) ---
 # An empty YH_TUNNEL counts as unset (read as ${YH_TUNNEL:-}, like TUNNEL_TOKEN).
 OFFFWD="YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_APPROVE=:8082 FORWARD_BIN=/fakebin/fwd"

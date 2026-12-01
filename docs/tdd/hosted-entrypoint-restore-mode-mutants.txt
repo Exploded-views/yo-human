@@ -1,0 +1,56 @@
+# mc-630 mutation checks of the entrypoint's restore umask and database-file tightening, run with YH_HOST_TEST_ONLY=datamode sh scripts/hosted_entrypoint_host_test.sh (host sh, stubs, test umask 022; baseline passes, exit=0). One mutant each, restored exactly; raw failing lines, 2026-12-01. Three of four are killed; the -O mutant survives, because a file owned by another uid in a directory this user owns cannot be made without root.
+
+## m1 the umask removed (`umask 077` deleted from the restore subshell)
+FAIL restore-new: the restore saw umask '0022', want 077
+hosted_entrypoint_host_test: 1 failure(s)
+exit=1
+# Only the umask record catches it. The post-restore chmod still tightens the 0644 file the stub restore creates, so "restore-new: the restored bus.db ends 0600" and "serve starts" pass: the two steps cover each other, and the recorded umask is what proves the first one is there.
+
+## m2 the post-restore chmod removed (the chmod call replaced by `true`, so the line still prints)
+FAIL old-files: the children did not start
+hosted_entrypoint_host_test: 1 failure(s)
+exit=1
+# The 0644 files stay, serve refuses bus.db and exits. The restore-new case still passes (the umask makes the restored file 0600), so only the existing-file case catches it.
+
+## m3 the owner check dropped (`[ -O "$db_file" ] || continue` deleted)
+hosted_entrypoint_host_test: data directory cases pass
+exit=0
+# SURVIVES. Every file the host test can make is owned by this user, and chmod on a file owned by another uid cannot be arranged without root. No host case for it (the test prints a skip line); the check mirrors the data-directory step's -O, whose other-uid case works only because /usr is root's.
+
+## m4 a symlink followed (`[ ! -L "$db_file" ] || continue` deleted; `[ -f ]` follows the link)
+FAIL symlink-file: the target is -rw-------
+FAIL symlink-file: chmod was called through a symlink
+FAIL symlink-file: a 'tightened' line for a symlink
+hosted_entrypoint_host_test: 3 failure(s)
+exit=1
+
+# Round 2 (Opus review), against the final entrypoint (u-x,go-rwx, pattern ???-------*). One mutant each, restored exactly; stub serve now refuses the owner's x bit too (db.go checkFile, perm &^ 0600). m2 and m3 above were run before the round and not re-run.
+
+## m5 the owner's x bit not removed (chmod go-rwx)
+FAIL x-755: the children did not start
+FAIL x-700: the children did not start
+hosted_entrypoint_host_test: 2 failure(s)
+exit=1
+# both end at -rwx------ (0700), which serve refuses
+
+## m6 the group and other read left on (chmod u-x,go-r)
+FAIL x-755: the children did not start
+FAIL old-files: bus.db-wal is -rw--w--w-, want -rw-------
+hosted_entrypoint_host_test: 2 failure(s)
+exit=1
+# the 0666 -wal in old-files keeps its write bits, and x-755 keeps group and other write, which serve refuses
+
+## m7 the old tight test (case pattern ????------*, so a 0700 file is called tight)
+FAIL x-700: the children did not start
+hosted_entrypoint_host_test: 1 failure(s)
+exit=1
+
+## m8 the data directory's symlink check dropped (`[ ! -L "$data_dir" ] || continue` deleted), run together with m7's pattern still in place
+FAIL symlink: the bus.db in the target is -rw-------
+FAIL symlink: chmod was called through a symlink
+FAIL x-700: the children did not start
+hosted_entrypoint_host_test: 3 failure(s)
+exit=1
+# the two symlink lines are m8's; x-700 is m7's pattern left in by a failed edit. The run also printed "Killed: 9" for the watchdog: with the target chmodded, serve starts and the entrypoint outlives the 20 s limit.
+
+## the removed -O check (m3) still survives: no change in round 2 (a file of another uid cannot be made without root). The hard-link case is not added.

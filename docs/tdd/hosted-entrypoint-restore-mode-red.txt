@@ -1,0 +1,35 @@
+# mc-630 RED: the restore leaves bus.db at 0644 and serve refuses it. YH_HOST_TEST_ONLY=datamode sh scripts/hosted_entrypoint_host_test.sh against the unchanged entrypoint (host sh, stubs, test umask 022; 2 failures, exit 1). The stub restore creates bus.db as a plain file under the inherited umask, and the stub serve applies db.go checkFile (refuses any group or other bit, through a symlink). Both failing cases fail at "the children did not start": serve refused the 0644 file and exited, so the later assertions are not reached. The cases that expect no change pass at once (characterization): a 0600 file and a symlink are untouched by an entrypoint that touches nothing.
+ok   loose: a 0755 directory ends at 0700
+ok   loose: restore saw 0700 (tightened before the restore)
+ok   loose: the line says it tightened
+ok   tight: a 0700 directory stays 0700
+ok   tight: restore saw 0700
+ok   tight: silent, no chmod
+ok   other-uid: chmod is not called
+ok   other-uid: the mode is unchanged
+ok   other-uid: the line says nothing was changed
+ok   symlink: the target stays 0755
+ok   symlink: chmod is not called
+ok   symlink: the line says nothing was changed
+FAIL restore-new: the children did not start
+FAIL old-files: the children did not start
+ok   tight-file: a 0600 bus.db stays 0600
+ok   tight-file: silent, no chmod
+ok   symlink-file: the target stays 0644
+ok   symlink-file: chmod is not called
+ok   symlink-file: no 'tightened' line
+skip other-uid file: no way to make a file owned by another uid without root
+hosted_entrypoint_host_test: 2 failure(s)
+exit=1
+
+## round 2 (Opus review F1, F3, F4), against the entrypoint at 972fc19 (commit e71b039 holds the tests; this block was added with the fix). The file step called a 0700 bus.db tight (pattern ????------*) and took only go-rw off a 0755 one (0711, with a line that said 0600); serve refuses perm &^ 0600, the owner's x bit included, and the stub serve now applies exactly that (?[r-][w-]-------). New cases: x-755, x-700, restore-side (the stub restore also leaves -wal and -shm), the data-directory symlink case with a 0644 bus.db in the target, a 0666 -wal in old-files, and silence checks in restore-new. The ash case dm-db in hosted_entrypoint_inner.sh first runs in CI (no docker here). The new cases that expect no change pass at once (characterization). Raw lines, YH_HOST_TEST_ONLY=datamode sh scripts/hosted_entrypoint_host_test.sh, only the new or failing ones:
+ok   symlink: a bus.db in the target stays 0644
+ok   restore-new: silent, no chmod
+ok   restore-side: bus.db ends 0600
+ok   restore-side: bus.db-wal ends 0600
+ok   restore-side: bus.db-shm ends 0600
+FAIL x-755: the children did not start
+FAIL x-700: the children did not start
+hosted_entrypoint_host_test: 2 failure(s)
+exit=1
+# the 0755 file became 0711 and serve refused it; the 0700 file was called tight and left alone, and serve refused it
