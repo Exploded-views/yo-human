@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-// The token prefixes. Task 2's gitleaks rule covers all six (yh[narhdx]_).
+// The token prefixes. The gitleaks rule covers all seven (yh[narhdxq]_).
 const (
 	PrefixNode     = "yhn_" // a node, scoped to one swarm
 	PrefixAccess   = "yha_" // an OAuth access token (Duet)
@@ -35,7 +35,7 @@ var (
 )
 
 // Mint returns a new token, its prefix and then 32 crypto/rand bytes in lowercase base32 (52
-// characters), and the token's hash. prefix must be one of the six.
+// characters), and the token's hash. prefix must be one of the seven.
 func Mint(prefix string) (token, hash string, err error) {
 	if !validPrefix(prefix) {
 		return "", "", fmt.Errorf("auth: %q is not a token prefix", prefix)

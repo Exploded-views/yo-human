@@ -90,6 +90,9 @@ func (a admin) result(err error) int {
 	case errors.Is(err, db.ErrStarterCap):
 		a.say("%d desk starters are already live; revoke one first (token revoke --name N)", maxLiveStarters)
 		return ExitFailed
+	case errors.Is(err, db.ErrDuetPortalLive):
+		a.say("a Duet portal token is already live; pass --replace to revoke it and mint a new one")
+		return ExitFailed
 	case db.IsConflict(err):
 		a.say("a live token with that name already exists")
 		return ExitFailed

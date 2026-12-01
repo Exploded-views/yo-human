@@ -8,7 +8,8 @@ the machine, and nothing outside it can reach the bus.
 
 - Node tokens, the MCP server for agents (post, answers, replies, status) and the health check work.
 - **Duet cannot connect until Task 10.** Duet reaches the bus through OAuth with GitHub, and that is not
-  built yet, so every Duet request is refused.
+  built yet, so every Duet request is refused. Duet reaches a homelab bus only through the Cloudflare MCP
+  portal, with the long-lived token `yo-human-hosted token create-duet --name NAME` prints once.
 - **Bark nudges need your Bark server.** With `YH_BARK_URL`, `YH_BARK_USER`, `YH_BARK_PASSWORD` and
   `YH_BARK_DEVICE_KEY` all set, `serve` sends quiet nudges and Duet's messages to your phone; with none
   set it says so and sends nothing. `yo-human-hosted outbox test` queues a test push, and

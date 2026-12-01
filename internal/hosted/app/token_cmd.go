@@ -10,7 +10,7 @@ import (
 	"github.com/Exploded-views/yo-human/internal/hosted/db"
 )
 
-const verbUsage = "usage: yo-human-hosted token <create|create-desk-starter|list|revoke> [flags]"
+const verbUsage = "usage: yo-human-hosted token <create|create-desk-starter|create-duet|list|revoke> [flags]"
 
 // runToken runs `token <verb>`.
 func runToken(args []string, env func(string) string, stdout, stderr io.Writer) int {
@@ -24,6 +24,8 @@ func runToken(args []string, env func(string) string, stdout, stderr io.Writer) 
 		return a.create(args[1:])
 	case "create-desk-starter":
 		return a.createStarter(args[1:])
+	case "create-duet":
+		return a.createDuet(args[1:])
 	case "list":
 		return a.list(args[1:])
 	case "revoke":
@@ -72,6 +74,29 @@ func (a admin) createStarter(args []string) int {
 	})
 }
 
+// createDuet is `token create-duet --name N [--replace]`: it mints the one long-lived Duet token
+// for the Cloudflare MCP portal's upstream bearer and prints it, and only it. One is live at a
+// time; --replace revokes the live one in the same transaction.
+func (a admin) createDuet(args []string) int {
+	fs, path := a.flags()
+	name := fs.String("name", "", "the portal token's `name`")
+	replace := fs.Bool("replace", false, "revoke the live portal token in the same step")
+	if code, stop := a.parse(fs, args); stop {
+		return code
+	}
+	if !bus.ValidName(*name) {
+		return a.usageErr("--name is required: lowercase letters, digits and hyphens, at most 63 characters")
+	}
+	return a.withDB(dbPath(a.env, *path), false, func(d *db.DB) error {
+		token, hash, _ := auth.Mint(auth.PrefixDuetPortal) // a fixed, valid prefix: Mint cannot fail
+		if _, err := d.InsertDuetPortal(*name, token[:8], hash, now(), *replace); err != nil {
+			return err
+		}
+		_, _ = fmt.Fprintln(a.stdout, token)
+		return nil
+	})
+}
+
 // list is `token list`: name, kind, swarm, the first 8 characters, created, last used and
 // revoked, tab-separated. Never a hash or a token.
 func (a admin) list(args []string) int {
@@ -110,9 +135,9 @@ func stamp(t time.Time) string {
 // revoke is `token revoke` with exactly one of --name, --desk-all and --duet-all.
 func (a admin) revoke(args []string) int {
 	fs, path := a.flags()
-	name := fs.String("name", "", "revoke the node or desk starter with this `name`")
+	name := fs.String("name", "", "revoke the node, desk starter or Duet portal token with this `name`")
 	deskAll := fs.Bool("desk-all", false, "revoke every desk token and every desk starter")
-	duetAll := fs.Bool("duet-all", false, "revoke every Duet access and refresh token")
+	duetAll := fs.Bool("duet-all", false, "revoke every live Duet credential (the portal token)")
 	if code, stop := a.parse(fs, args); stop {
 		return code
 	}
