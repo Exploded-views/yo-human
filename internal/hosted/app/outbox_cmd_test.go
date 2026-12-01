@@ -90,7 +90,7 @@ func (a adminEnv) raiseBroken(status int) {
 }
 
 func TestCheckExitsOneAndPrintsTheCountsWhileDeliveryIsNotHealthy(t *testing.T) {
-	a := newAdmin(t)
+	a := newAdmin(t).withBark()
 	a.seedDB()
 	a.raiseBroken(401)
 	code, out, errs := a.run("check")
@@ -106,7 +106,7 @@ func TestCheckExitsOneAndPrintsTheCountsWhileDeliveryIsNotHealthy(t *testing.T) 
 }
 
 func TestCheckExitsOneForARefusedMessageAndAnOverduePushOnly(t *testing.T) {
-	a := newAdmin(t)
+	a := newAdmin(t).withBark()
 	a.seedDB()
 	d, err := db.Open(a.path)
 	if err != nil {
@@ -125,7 +125,7 @@ func TestCheckExitsOneForARefusedMessageAndAnOverduePushOnly(t *testing.T) {
 }
 
 func TestCheckExitsOneForARowThatKeepsFailing(t *testing.T) {
-	a := newAdmin(t)
+	a := newAdmin(t).withBark()
 	a.seedDB()
 	d, err := db.Open(a.path)
 	if err != nil {

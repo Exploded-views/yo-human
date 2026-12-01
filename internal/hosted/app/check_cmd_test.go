@@ -11,7 +11,7 @@ func TestCheckReportsIntegrityAndCounts(t *testing.T) {
 	a := newAdmin(t)
 	a.create("token", "create", "--name", "ci-1", "--swarm", "crew")
 	code, out, errs := a.run("check")
-	want := "integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\n"
+	want := "integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (0 queued)\n"
 	if code != ExitOK || errs != "" || out != want {
 		t.Fatalf("code=%d err=%q out=%q", code, errs, out)
 	}
