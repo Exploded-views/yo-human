@@ -52,7 +52,16 @@ commit and raised a floor, it fails and says so; merge main in and re-run.
 Perf runs each command scenario once untimed first (the hosted `Sample`
 scenarios time their own calls), and a scenario that misses its budget is
 re-measured once from a fresh temp dir. Only a miss on both fails, so a one-off
-runner stall passes and a real regression does not.
+runner stall passes and a real regression does not. A noisy fsync-bound
+scenario can opt in to `median_ms` in `perf-budgets.json`: it runs 3 untimed
+warm-ups and 31 timed runs, is judged on the median, and prints its raw sorted
+samples when it misses. A PR cannot switch a scenario from `p95_ms` to
+`median_ms` quietly: `--base-budgets` refuses it unless `perf-approvals.json`
+holds an entry for it. Entries are added only with the owner's own words quoted
+verbatim and the date, never on an agent's or a peer's say-so, and are reviewed
+like code. Each binds one scenario, the base's p95 (`from_ms`), the
+to-statistic and the exact new budget, and is inert once the base has the
+median.
 
 What `make ci-base` cannot reproduce:
 
