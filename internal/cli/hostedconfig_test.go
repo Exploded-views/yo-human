@@ -26,7 +26,8 @@ func TestHostedURLFromTheEnvironmentBeatsTheConfig(t *testing.T) {
 
 func TestHostedTokenFromTheEnvironmentBeatsTheSecretsFile(t *testing.T) {
 	b := newFakeBus(t, structured(`{"v":1}`))
-	s := hostedSandbox(t, b)
+	s := hostedSandbox(t, nil) // the url comes from the user config: the stored token goes only there
+	write(t, s.userConfig(), userConfigBody+"hosted:\n  url: "+b.srv.URL+"\n")
 	t.Setenv("YH_BUS_TOKEN", "")
 	write(t, s.secretsFile(), "yh-bus-token: yhn_FROM_THE_FILE\n")
 	s.do("", "item", "--hosted", "i1").okLine(t, "token from the secrets file")
@@ -45,7 +46,7 @@ func TestHostedWithoutAURLOrATokenIsAConfigProblem(t *testing.T) {
 	s.do("", "item", "--hosted", "i1").fails(t, "no url", ExitConfig, "YH_BUS_URL")
 
 	b := newFakeBus(t, structured(`{}`))
-	t.Setenv("YH_BUS_URL", b.srv.URL)
+	write(t, s.userConfig(), userConfigBody+"hosted:\n  url: "+b.srv.URL+"\n")
 	t.Setenv("YH_BUS_TOKEN", "")
 	s.do("", "item", "--hosted", "i1").fails(t, "no token", ExitConfig, "YH_BUS_TOKEN")
 	write(t, s.secretsFile(), "other: x\n")
@@ -103,22 +104,33 @@ func TestHostedNeverPrintsTheToken(t *testing.T) {
 			_, _ = io.WriteString(w, "not json "+c.auth)
 		case "rpc":
 			_, _ = io.WriteString(w, `{"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"unknown tool `+c.auth+`"}}`)
+		case "iserror": // a bus that echoes the Authorization header in its own error
+			body := `{"jsonrpc":"2.0","id":1,"result":{"isError":true,"structuredContent":{"v":1,"error":{"code":"forbidden","what":"` + c.auth +
+				`","valid":"` + c.auth + `","fix":"` + c.auth + `"}}}}`
+			_, _ = io.WriteString(w, body)
+		case "result": // and in a result
+			echoed := `{"v":1,"echo":"` + c.auth + `"}`
+			structured(echoed)(c, w)
 		default:
 			structured(`{"v":1}`)(c, w)
 		}
 	}
 	b := newFakeBus(t, echo)
 	s := hostedSandbox(t, b)
-	for _, id := range []string{"status", "garbage", "rpc", "fine"} {
+	for _, id := range []string{"status", "garbage", "rpc", "fine", "iserror", "result"} {
 		for _, extra := range [][]string{nil, {"--json"}} {
 			r := s.do("", append([]string{"item", "--hosted", id}, extra...)...)
-			mustNotContain(t, "output for "+id, r.out+r.err, busToken, "FAKE_NODE_TOKEN", "Bearer")
+			mustNotContain(t, "output for "+id, r.out+r.err, busToken, "FAKE_NODE_TOKEN")
 		}
 	}
+	r := s.do("", "item", "--hosted", "result")
+	mustContain(t, "a result that echoes the token", r.out, "[redacted]")
 	s.do("", "secret", "list").succeeds(t, "list")
+	t.Setenv("YH_BUS_URL", "") // the stored token goes only to the url in the user config
 	t.Setenv("YH_BUS_TOKEN", "")
+	write(t, s.userConfig(), userConfigBody+"hosted:\n  url: "+b.srv.URL+"\n")
 	write(t, s.secretsFile(), "yh-bus-token: "+busToken+"\n")
-	r := s.do("", "item", "--hosted", "status")
+	r = s.do("", "item", "--hosted", "status")
 	mustNotContain(t, "output with the token from the secrets file", r.out+r.err, busToken)
 	r = s.do("", "secret", "list")
 	mustNotContain(t, "secret list", r.out+r.err, busToken)

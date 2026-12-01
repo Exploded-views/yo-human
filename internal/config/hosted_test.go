@@ -30,6 +30,21 @@ func TestProjectLayerMayNotSetTheHostedURL(t *testing.T) {
 	wantHostedRefused(t, err, "project file")
 }
 
+// Top-level keys merge whole, so a project file's empty hosted block would blank the user's url.
+func TestProjectLayerMayNotSetAnyHostedKey(t *testing.T) {
+	for _, block := range []string{"hosted: {}\n", "hosted:\n  url: \"\"\n"} {
+		root := canon(t, t.TempDir())
+		proj := write(t, root, ".yo-human.yaml", minimal+block)
+		_, err := loadProjectAt(t, root, proj)
+		wantHostedRefused(t, err, block)
+
+		file := write(t, canon(t, t.TempDir()), "c.yaml", minimal+block)
+		p := config.Paths{Explicit: file, Cwd: root, UserDir: filepath.Join(root, "user")}
+		_, _, err = config.Load(p, registry(), truster{file: sha(t, file)})
+		wantHostedRefused(t, err, "explicit outside: "+block)
+	}
+}
+
 func TestExplicitFileOutsideTheUserDirMayNotSetTheHostedURL(t *testing.T) {
 	dir := canon(t, t.TempDir())
 	file := write(t, dir, "c.yaml", hostedBody)
