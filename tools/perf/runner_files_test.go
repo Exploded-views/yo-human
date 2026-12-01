@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -45,7 +46,7 @@ func TestTheCommittedApprovalBindsEachBaseCeilingAndNewBudget(t *testing.T) {
 		t.Fatalf("runner approvals = %+v, want one", approvals)
 	}
 	for name, ov := range cur.Runners["linux"].Budgets {
-		from := int(float64(base.Budgets[name].Ms()) * base.CIHeadroom)
+		from := int(math.Round(float64(base.Budgets[name].Ms()) * base.CIHeadroom))
 		if got := approvals[0].Scenarios[name]; got.FromMs != from || got.BudgetMs != ov.Ms() {
 			t.Errorf("%s: approval %+v, want from_ms %d and budget_ms %d", name, got, from, ov.Ms())
 		}

@@ -136,6 +136,11 @@ func runnerApproved(approvals []RunnerApproval, runner, scenario string, fromMs,
 // overlay entry (a new runner, or a new scenario in one) fails unless an approval binds it exactly.
 // A lowered overlay passes.
 func CheckBaseRunners(cur, base Budgets, approvals []RunnerApproval) []Violation {
+	return append(checkOverlaysKept(cur, base), checkOverlaysAdded(cur, base, approvals)...)
+}
+
+// checkOverlaysKept fails a base overlay entry that cur removed, raised or switched to the median.
+func checkOverlaysKept(cur, base Budgets) []Violation {
 	var vs []Violation
 	for _, runner := range sortedKeys(base.Runners) {
 		for _, name := range sortedKeys(base.Runners[runner].Budgets) {
@@ -144,11 +149,21 @@ func CheckBaseRunners(cur, base Budgets, approvals []RunnerApproval) []Violation
 			switch {
 			case !ok:
 				vs = append(vs, Violation{runnerKey(runner, name), "runner budget removed"})
+			case !old.IsMedian() && now.IsMedian():
+				// A median never exceeds the p95 of the same samples, so this loosens the ceiling at the
+				// same number. No approval waives it: it takes two reviewed steps.
+				vs = append(vs, Violation{runnerKey(runner, name), "runner statistic switched p95 → median"})
 			case now.Ms() > old.Ms():
 				vs = append(vs, Violation{runnerKey(runner, name), fmt.Sprintf("runner budget raised %dms → %dms", old.Ms(), now.Ms())})
 			}
 		}
 	}
+	return vs
+}
+
+// checkOverlaysAdded fails an overlay entry of cur that the base lacks and no approval binds exactly.
+func checkOverlaysAdded(cur, base Budgets, approvals []RunnerApproval) []Violation {
+	var vs []Violation
 	for _, runner := range sortedKeys(cur.Runners) {
 		for _, name := range sortedKeys(cur.Runners[runner].Budgets) {
 			if _, had := base.Runners[runner].Budgets[name]; had {
@@ -156,9 +171,14 @@ func CheckBaseRunners(cur, base Budgets, approvals []RunnerApproval) []Violation
 			}
 			now := cur.Runners[runner].Budgets[name]
 			from := int(math.Round(float64(base.Budgets[name].Ms()) * base.CIHeadroom))
-			if !runnerApproved(approvals, runner, name, from, now.Ms()) {
-				vs = append(vs, Violation{runnerKey(runner, name), fmt.Sprintf("runner overlay added (%dms, the base's CI ceiling is %dms): needs the owner's approval in perf-approvals.json", now.Ms(), from)})
+			if runnerApproved(approvals, runner, name, from, now.Ms()) {
+				continue
 			}
+			ceiling := "the base has no budget for this scenario"
+			if _, ok := base.Budgets[name]; ok {
+				ceiling = fmt.Sprintf("the base's CI ceiling is %dms", from)
+			}
+			vs = append(vs, Violation{runnerKey(runner, name), fmt.Sprintf("runner overlay added (%dms, %s): needs the owner's approval in perf-approvals.json", now.Ms(), ceiling)})
 		}
 	}
 	return vs

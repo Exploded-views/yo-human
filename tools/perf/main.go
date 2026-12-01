@@ -143,15 +143,11 @@ func checkAgainstBase(cur Budgets, basePath, approvalsPath string) ([]Violation,
 	if err != nil {
 		return nil, err
 	}
-	approvals, err := ReadApprovals(approvalsPath)
+	f, err := readApprovalFile(approvalsPath)
 	if err != nil {
 		return nil, err
 	}
-	runnerApprovals, err := ReadRunnerApprovals(approvalsPath)
-	if err != nil {
-		return nil, err
-	}
-	return append(CheckBaseApproved(cur, base, approvals), CheckBaseRunners(cur, base, runnerApprovals)...), nil
+	return append(CheckBaseApproved(cur, base, f.Approvals), CheckBaseRunners(cur, base, f.RunnerApprovals)...), nil
 }
 
 // printMedianSamples prints the raw sorted samples of each median scenario that missed, after the
