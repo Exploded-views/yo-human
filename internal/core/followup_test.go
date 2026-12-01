@@ -41,12 +41,7 @@ func TestAWaitingRepeatClaimedBeforeAResolveDoesNotReopen(t *testing.T) {
 	e := newEnv(t, incCfg(0, "a"), one)
 	e.say("low", "k", "t")
 	was := e.cfg.Deadline
-	e.cfg.Deadline = 200 * time.Millisecond
-	release := holdLock(t, e)
-	var r core.Result
-	within(t, func() {
-		r, _ = e.p.Notify(context.Background(), channel.Message{Level: "page", Title: "louder", DedupKey: "k"})
-	})
+	r, release := deferredMessage(t, e, channel.Message{Level: "page", Title: "louder", DedupKey: "k"})
 	if r.Status != core.StatusQueued {
 		t.Fatalf("louder repeat: %q; want it waiting", r.Status)
 	}
@@ -248,8 +243,9 @@ func checkABusyLockInTheBacklogIsAWarning(t *testing.T, slow time.Duration) {
 	t.Helper()
 	e := newEnv(t, incCfg(0, "a"), one)
 	deferred(t, e) // the lock stays held, and a waiting message is due in the backlog
-	// The lock stays held, so the backlog's wait for it runs to the call's deadline: a second, which a
-	// slow step before the send cannot spend, where deferred's 200ms is spent by a slow disk alone.
+	// The lock stays held, so the backlog's wait for it runs to the call's deadline. The backlog starts
+	// only with a quarter of the deadline (250ms) left, so everything before it, the slow step and the
+	// send included, must finish within 750ms: keep the slow step well under that.
 	e.cfg.Deadline = time.Second
 	core.AfterEnqueue(e.p, func() { time.Sleep(slow) })
 	var r core.Result

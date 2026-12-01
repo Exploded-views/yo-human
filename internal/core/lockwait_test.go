@@ -59,6 +59,12 @@ func within(t *testing.T, f func()) {
 // the queue for its incident check. It returns the result and the lock's release.
 func deferred(t *testing.T, e *env) (core.Result, func()) {
 	t.Helper()
+	return deferredMessage(t, e, channel.Message{Level: "page", Title: "t", DedupKey: "k"})
+}
+
+// deferredMessage is deferred for the message m.
+func deferredMessage(t *testing.T, e *env, m channel.Message) (core.Result, func()) {
+	t.Helper()
 	was := e.cfg.Deadline
 	e.cfg.Deadline = 200 * time.Millisecond // only for the held-lock wait; release puts back what it replaced
 	unlock := holdLock(t, e)
@@ -69,7 +75,7 @@ func deferred(t *testing.T, e *env) (core.Result, func()) {
 	var r core.Result
 	var err error
 	within(t, func() {
-		r, err = e.p.Notify(context.Background(), channel.Message{Level: "page", Title: "t", DedupKey: "k"})
+		r, err = e.p.Notify(context.Background(), m)
 	})
 	if err != nil {
 		t.Fatalf("Notify: %v", err)
