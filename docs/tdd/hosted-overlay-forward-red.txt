@@ -112,3 +112,27 @@ $ sh scripts/hosted_placeholders_test.sh (after adding the upstream-host cases)
 FAIL url-socat-upstream: want exit 0, got 1
 hosted_placeholders_test: 1 failure(s)
 exit=1
+
+# Follow-up: socat 1.8.1.3 from the Alpine distfiles mirror, sha512 and the alpine digest pinned (upstream host serves a bad certificate), 2026-11-30.
+
+$ sh scripts/hosted_deploy_check_test.sh
+FAIL pristine: want exit 0, got 1
+FAIL repo-example: want exit 0, got 1
+FAIL no-socat: the mutation changed nothing
+FAIL socat-latest: the mutation changed nothing
+FAIL digest-socat: the mutation changed nothing
+FAIL socat-no-sha-arg: the mutation changed nothing
+FAIL socat-sha-empty: the mutation changed nothing
+FAIL socat-sha-short: the mutation changed nothing
+FAIL socat-no-sha-check: the mutation changed nothing
+FAIL socat-source: the mutation changed nothing
+FAIL overlay-forward-comment: want exit 0, got 1
+FAIL litestream-env-ref: want exit 0, got 1
+hosted_deploy_check_test: 12 failure(s)
+exit=1
+
+$ sh scripts/hosted_placeholders_test.sh
+FAIL url-socat-source: want exit 0, got 1
+FAIL url-socat-old-upstream: want exit 1, got 0
+hosted_placeholders_test: 2 failure(s)
+exit=1

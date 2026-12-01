@@ -154,12 +154,14 @@ bad url-sub fly.toml "# docs: https://sub.example.com.evil.net/x"
 bad url-userinfo fly.toml "# docs: https://example.com@real-service.net/x"
 bad url-second fly.toml "# docs: https://example.com and https://real-service.net/x"
 bad url-in-dockerfile Dockerfile "# fetch https://real-service.net/x.tgz"
-# socat's upstream release host is the one source host allowed besides the loopback and example ones
-d=$(fixture url-socat-upstream)
-echo 'RUN wget https://www.dest-unreach.org/socat/download/socat-1.8.0.3.tar.gz' >>"$d/Dockerfile"
-check url-socat-upstream 0 "$d"
-bad url-socat-lookalike Dockerfile "# fetch https://www.dest-unreach.org.real-service.net/x.tgz"
-bad url-socat-sub Dockerfile "# fetch https://evil.dest-unreach.org/x.tgz"
+# Alpine's distfiles mirror is the one source host allowed besides the loopback and example ones
+d=$(fixture url-socat-source)
+echo 'RUN wget https://distfiles.alpinelinux.org/distfiles/v3.22/socat-1.8.1.3.tar.gz' >>"$d/Dockerfile"
+check url-socat-source 0 "$d"
+bad url-socat-lookalike Dockerfile "# fetch https://distfiles.alpinelinux.org.real-service.net/x.tgz"
+bad url-socat-sub Dockerfile "# fetch https://evil.distfiles.alpinelinux.org/x.tgz"
+bad url-socat-other-alpine Dockerfile "# fetch https://dl-cdn.alpinelinux.org/x.tgz"
+bad url-socat-old-upstream Dockerfile "# fetch https://www.dest-unreach.org/socat/download/x.tgz"
 d=$(fixture url-rule-name)
 echo '# https://real-service.net' >>"$d/fly.toml"
 check url-rule-name 1 "$d" && expect url-rule-name url-host
