@@ -79,36 +79,40 @@ func migrateWith(ctx context.Context, d *sql.DB, ms []migration) error {
 	if err != nil {
 		return fmt.Errorf("db: migrate: %w", err)
 	}
-	// Re-read under the write lock (the connection begins IMMEDIATE): another process may have
-	// migrated first, and then there is nothing left to apply.
-	var have int
-	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&have); err != nil {
+	if err := applyPending(ctx, tx, ms); err != nil {
 		_ = tx.Rollback()
-		return fmt.Errorf("db: read user_version: %w", err)
-	}
-	if have > len(ms) {
-		_ = tx.Rollback()
-		return fmt.Errorf("db: schema version %d is newer than this binary's %d", have, len(ms))
-	}
-	if have == len(ms) {
-		return tx.Rollback()
-	}
-	for _, m := range ms[have:] {
-		if _, err := tx.ExecContext(ctx, m.sql); err != nil {
-			_ = tx.Rollback()
-			return fmt.Errorf("db: migration %s: %w", m.name, err)
-		}
-	}
-	// user_version is part of the transaction, so a failure leaves the old version.
-	if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", ms[len(ms)-1].version)); err != nil {
-		_ = tx.Rollback()
-		return fmt.Errorf("db: set user_version: %w", err)
+		return err
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("db: migrate: %w", err)
 	}
 	if migrationCommitted != nil {
 		migrationCommitted()
+	}
+	return nil
+}
+
+// applyPending re-reads user_version under the write lock (the connection begins IMMEDIATE):
+// another process may have migrated since the fast-path read. It then runs every migration above
+// it and sets user_version, all inside the caller's transaction.
+func applyPending(ctx context.Context, tx *sql.Tx, ms []migration) error {
+	var have int
+	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&have); err != nil {
+		return fmt.Errorf("db: read user_version: %w", err)
+	}
+	if have > len(ms) {
+		return fmt.Errorf("db: schema version %d is newer than this binary's %d", have, len(ms))
+	}
+	if have == len(ms) {
+		return nil
+	}
+	for _, m := range ms[have:] {
+		if _, err := tx.ExecContext(ctx, m.sql); err != nil {
+			return fmt.Errorf("db: migration %s: %w", m.name, err)
+		}
+	}
+	if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", ms[len(ms)-1].version)); err != nil {
+		return fmt.Errorf("db: set user_version: %w", err)
 	}
 	return nil
 }
