@@ -94,6 +94,7 @@ func withdrawnMessageAfterTheKeyReopens(t *testing.T, slow time.Duration) {
 	e := newEnv(t, incCfg(0, "a"), one)
 	_, release := deferred(t, e) // a page, waiting
 	release()
+	e.unhurried() // the 200ms deadline only deferred the message; the reopening message must not race it
 	core.BeforeAdmit(e.p, func() {
 		e.resolve("k", "")
 		slowOnce(e, slow)
