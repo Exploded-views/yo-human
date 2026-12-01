@@ -129,6 +129,7 @@ func TestHostedInboxRefusals(t *testing.T) {
 	}
 	s.do("", "inbox", "--hosted", "--as", "me", "--wait", "26").fails(t, "wait bound", ExitUsage, "0 to 25")
 	s.do("", "inbox", "--hosted", "--as", "me", "--kinds", "caf\xe9").fails(t, "kinds not UTF-8", ExitUsage, "not valid UTF-8")
+	s.do("", "inbox", "--hosted", "--as", "me", "--scope", "caf\xe9").fails(t, "scope not UTF-8", ExitUsage, "--scope is not valid UTF-8")
 	s.do("", "inbox", "--hosted", "--as", "me", "extra").fails(t, "positional", ExitUsage, "takes no arguments")
 	expect(t, len(b.seen()) == 0, "a refused inbox reached the bus")
 }
