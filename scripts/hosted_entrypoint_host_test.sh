@@ -43,7 +43,11 @@ EOF
 cat >"$T/bin/litestream" <<EOF
 #!/bin/sh
 case "\$1" in
-restore) exit 0 ;;
+restore)
+  # record the mode of the data directory (the restore path's parent) as restore sees it
+  for last in "\$@"; do :; done
+  ls -ld "\${last%/*}" 2>/dev/null | cut -c1-10 >$O/restore.mode
+  exit 0 ;;
 replicate)
   [ "\$2" = -exec ] || exit 64
   echo \$\$ >$O/litestream.pid
@@ -69,7 +73,14 @@ env >$O/fwd.env
 echo \$\$ >$O/fwd.pid
 exec sleep 600
 EOF
-chmod +x "$T/bin/cloudflared" "$T/serve" "$T/bin/litestream" "$T/bin/fwd"
+# The image calls applets as `/bin/busybox <applet>`; the host has none, so the stub logs the call
+# and runs the host's own applet of that name.
+cat >"$T/bin/busybox" <<EOF
+#!/bin/sh
+echo "\$*" >>$O/busybox.log
+exec "\$@"
+EOF
+chmod +x "$T/bin/cloudflared" "$T/serve" "$T/bin/litestream" "$T/bin/fwd" "$T/bin/busybox"
 
 # A process is alive unless it is gone or a zombie (an exited child not yet waited for).
 alive() {
@@ -116,6 +127,68 @@ running() {
     return 1
   fi
 }
+
+# --- the data directory: tightened to 0700 when this user owns it, before the restore step ---
+# dm NAME DIR: start with the data directory at DIR and wait for the children
+dm() {
+  dm_name=$1
+  running "$dm_name" TUNNEL_TOKEN=$TOKEN ENTRYPOINT_DATA_DIR="$2" ENTRYPOINT_BUSYBOX="$T/bin/busybox"
+}
+modeof() { ls -ldH "$1" | cut -c1-10; }
+chmod_calls() {
+  cc=$(grep -c '^chmod ' "$O/busybox.log" 2>/dev/null)
+  echo "${cc:-0}"
+}
+
+mkdir "$T/d-loose" && chmod 755 "$T/d-loose"
+if dm loose "$T/d-loose"; then
+  [ "$(modeof "$T/d-loose")" = drwx------ ] && ok "loose: a 0755 directory ends at 0700" || fail "loose: the directory is $(modeof "$T/d-loose"), want drwx------"
+  [ "$(cat "$O/restore.mode" 2>/dev/null)" = drwx------ ] && ok "loose: restore saw 0700 (tightened before the restore)" || fail "loose: restore saw '$(cat "$O/restore.mode" 2>/dev/null)', want drwx------"
+  grep -q 'data directory tightened to 0700' "$O/ep.out" && ok "loose: the line says it tightened" || fail "loose: no 'tightened' line in the output"
+  kill -TERM "$ep"
+  finish 10
+fi
+
+mkdir "$T/d-tight" && chmod 700 "$T/d-tight"
+if dm tight "$T/d-tight"; then
+  [ "$(modeof "$T/d-tight")" = drwx------ ] && ok "tight: a 0700 directory stays 0700" || fail "tight: the directory is $(modeof "$T/d-tight")"
+  [ "$(cat "$O/restore.mode" 2>/dev/null)" = drwx------ ] && ok "tight: restore saw 0700" || fail "tight: restore saw '$(cat "$O/restore.mode" 2>/dev/null)'"
+  if grep -q 'data directory' "$O/ep.out" || [ "$(chmod_calls)" != 0 ]; then fail "tight: something was said or chmod was called"; else ok "tight: silent, no chmod"; fi
+  kill -TERM "$ep"
+  finish 10
+fi
+
+# a directory owned by another uid: /usr is root's on the host (skipped when run as root, which owns it)
+if [ "$(id -u)" = 0 ]; then
+  echo "skip other-uid: run as root"
+else
+  before=$(modeof /usr)
+  if dm other-uid /usr; then
+    [ "$(chmod_calls)" = 0 ] && ok "other-uid: chmod is not called" || fail "other-uid: chmod was called on a directory owned by another uid"
+    [ "$(modeof /usr)" = "$before" ] && ok "other-uid: the mode is unchanged" || fail "other-uid: /usr changed from $before to $(modeof /usr)"
+    grep -q 'data directory owned by another user, left as is' "$O/ep.out" && ok "other-uid: the line says nothing was changed" || fail "other-uid: no 'left as is' line in the output"
+    kill -TERM "$ep"
+    finish 10
+  fi
+fi
+
+# a symlink is not followed, even to a loose directory this user owns
+mkdir "$T/d-real" && chmod 755 "$T/d-real"
+ln -s "$T/d-real" "$T/d-link"
+if dm symlink "$T/d-link"; then
+  [ "$(modeof "$T/d-real")" = drwxr-xr-x ] && ok "symlink: the target stays 0755" || fail "symlink: the target is $(modeof "$T/d-real")"
+  [ "$(chmod_calls)" = 0 ] && ok "symlink: chmod is not called" || fail "symlink: chmod was called through a symlink"
+  grep -q 'data directory is a symlink, left as is' "$O/ep.out" && ok "symlink: the line says nothing was changed" || fail "symlink: no 'left as is' line in the output"
+  kill -TERM "$ep"
+  finish 10
+fi
+
+# YH_HOST_TEST_ONLY=datamode: stop here (for a quick run of these cases)
+if [ "${YH_HOST_TEST_ONLY:-}" = datamode ]; then
+  [ "$fails" = 0 ] || { echo "hosted_entrypoint_host_test: $fails failure(s)"; exit 1; }
+  echo "hosted_entrypoint_host_test: data directory cases pass"
+  exit 0
+fi
 
 WANT_ARGS='-t 60 TCP-LISTEN:8080,bind=0.0.0.0,fork,reuseaddr,max-children=64 TCP:127.0.0.1:9100'
 FWD="FORWARD_BIN=$T/bin/fwd"
