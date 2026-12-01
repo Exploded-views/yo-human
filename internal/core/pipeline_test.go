@@ -173,41 +173,53 @@ func TestDeadlineBoundsTheCallEvenWhenWorkAfterItIsSlow(t *testing.T) {
 	checkDeadlineBoundsTheCall(t, 150*time.Millisecond)
 }
 
-func checkDeadlineBoundsTheCall(t *testing.T, afterDeadline time.Duration) {
-	t.Helper()
-	const deadline = 200 * time.Millisecond
-	e := newEnv(t, levelsCfg(deadline, page(retry5, "slow")), map[string]channel.Capabilities{"slow": human})
-	cancelled := make(chan bool, 1)
-	type seen struct {
-		dl, at time.Time
-		ok     bool
-	}
-	deadlines := make(chan seen, 1)
-	var calls atomic.Int32
-	e.fakes["slow"].SendFunc = func(ctx context.Context, _ channel.Message, _ channel.SendSpec) (channel.Receipt, error) {
+// slowChannel is a fake channel that hangs for 5s unless its context ends first,
+// recording what it saw on entry.
+type slowChannel struct {
+	cancelled chan bool
+	deadlines chan seenDeadline
+	calls     atomic.Int32
+}
+
+type seenDeadline struct {
+	dl, at time.Time
+	ok     bool
+}
+
+func (c *slowChannel) send(afterDeadline time.Duration) func(context.Context, channel.Message, channel.SendSpec) (channel.Receipt, error) {
+	return func(ctx context.Context, _ channel.Message, _ channel.SendSpec) (channel.Receipt, error) {
 		at := time.Now()
-		calls.Add(1)
+		c.calls.Add(1)
 		dl, ok := ctx.Deadline()
 		select {
-		case deadlines <- seen{dl, at, ok}:
+		case c.deadlines <- seenDeadline{dl, at, ok}:
 		default:
 		}
 		select {
 		case <-ctx.Done():
-			select {
-			case cancelled <- true:
-			default:
-			}
+			c.report(true)
 			time.Sleep(afterDeadline)
 			return channel.Receipt{}, ctx.Err()
 		case <-time.After(5 * time.Second):
-			select {
-			case cancelled <- false:
-			default:
-			}
+			c.report(false)
 			return channel.Receipt{}, nil
 		}
 	}
+}
+
+func (c *slowChannel) report(cancelled bool) {
+	select {
+	case c.cancelled <- cancelled:
+	default:
+	}
+}
+
+func checkDeadlineBoundsTheCall(t *testing.T, afterDeadline time.Duration) {
+	t.Helper()
+	const deadline = 200 * time.Millisecond
+	e := newEnv(t, levelsCfg(deadline, page(retry5, "slow")), map[string]channel.Capabilities{"slow": human})
+	sc := &slowChannel{cancelled: make(chan bool, 1), deadlines: make(chan seenDeadline, 1)}
+	e.fakes["slow"].SendFunc = sc.send(afterDeadline)
 	start := time.Now()
 	r := e.notify("page")
 	// A loose bound: it only catches a call that ignores its deadline (the
@@ -216,39 +228,54 @@ func checkDeadlineBoundsTheCall(t *testing.T, afterDeadline time.Duration) {
 	if el := time.Since(start); el > 3*time.Second {
 		t.Errorf("Notify took %v; want it bounded by the %v deadline, not the fake's 5s hang", el, deadline)
 	}
-	if n := calls.Load(); n != 1 {
-		t.Errorf("the channel was called %d times; want once", n)
-	}
-	select {
-	case d := <-deadlines:
-		if !d.ok {
-			t.Error("the channel's context has no deadline")
-		} else {
-			// The deadline is set after start and before the send is entered,
-			// so it lies in [start+deadline, sendAt+deadline]: absolute, no timing.
-			if d.dl.Before(start.Add(deadline)) {
-				t.Errorf("the channel's deadline is shorter than the configured %v", deadline)
-			}
-			if d.dl.After(d.at.Add(deadline)) {
-				t.Errorf("the channel's deadline is longer than the configured %v", deadline)
-			}
-		}
-	default:
-		t.Error("the channel was never called")
-	}
-	select {
-	case ok := <-cancelled:
-		if !ok {
-			t.Error("the channel's context was not cancelled at the deadline")
-		}
-	default:
-		t.Error("Notify returned without the channel having seen the deadline")
-	}
+	checkChannelCalledOnce(t, sc)
+	checkChannelDeadline(t, sc, start, deadline)
+	checkChannelCancelled(t, sc)
 	if r.Status != core.StatusQueued || r.Channels[0].Status != "queued" {
 		t.Errorf("got %q %+v; want the blocked channel queued", r.Status, r.Channels)
 	}
 	if q, _, _ := e.counts(); q != 1 {
 		t.Errorf("queued = %d; want the timed-out send kept for retry", q)
+	}
+}
+
+func checkChannelCalledOnce(t *testing.T, sc *slowChannel) {
+	t.Helper()
+	if n := sc.calls.Load(); n != 1 {
+		t.Errorf("the channel was called %d times; want once", n)
+	}
+}
+
+func checkChannelDeadline(t *testing.T, sc *slowChannel, start time.Time, deadline time.Duration) {
+	t.Helper()
+	select {
+	case d := <-sc.deadlines:
+		if !d.ok {
+			t.Error("the channel's context has no deadline")
+			return
+		}
+		// The deadline is set after start and before the send is entered,
+		// so it lies in [start+deadline, sendAt+deadline]: absolute, no timing.
+		if d.dl.Before(start.Add(deadline)) {
+			t.Errorf("the channel's deadline is shorter than the configured %v", deadline)
+		}
+		if d.dl.After(d.at.Add(deadline)) {
+			t.Errorf("the channel's deadline is longer than the configured %v", deadline)
+		}
+	default:
+		t.Error("the channel was never called")
+	}
+}
+
+func checkChannelCancelled(t *testing.T, sc *slowChannel) {
+	t.Helper()
+	select {
+	case ok := <-sc.cancelled:
+		if !ok {
+			t.Error("the channel's context was not cancelled at the deadline")
+		}
+	default:
+		t.Error("Notify returned without the channel having seen the deadline")
 	}
 }
 
