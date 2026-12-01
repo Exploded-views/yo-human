@@ -47,12 +47,12 @@ func (a admin) registrySet(args []string) int {
 // registryFlagError names the first flag whose value is not valid, or is "".
 func registryFlagError(crew, session, prefix, role string) string {
 	switch {
-	case !bus.ValidName(session):
-		return "--session is required: lowercase letters, digits and hyphens, at most 63 characters"
+	case !bus.ValidName(session) || bus.ReservedSession(session):
+		return "--session is required: lowercase letters, digits and hyphens, at most 63 characters, and not a reserved name (owner, watcher, human, fleet, hub, and the like)"
 	case !bus.ValidSwarm(crew):
 		return "--crew is required: lowercase letters, digits and hyphens, at most 63 characters, and not duet or human"
-	case !bus.ValidPrefix(prefix):
-		return "--prefix is required: a lowercase letter, then lowercase letters, digits and hyphens, ending in a letter or digit, at most 32 characters"
+	case !bus.ValidPrefix(prefix) || bus.ReservedPrefix(prefix):
+		return "--prefix is required: a lowercase letter, then lowercase letters, digits and hyphens, ending in a letter or digit, at most 32 characters, and not a prefix that belongs to others (w, ob, th)"
 	case role != string(bus.RoleMember) && role != string(bus.RoleLead):
 		return "--role is required: member or lead"
 	}

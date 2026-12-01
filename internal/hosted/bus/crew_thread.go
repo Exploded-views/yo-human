@@ -8,7 +8,7 @@ import "context"
 // crew's id is not_found, the same as one that does not exist, and another crew's scope has no
 // threads.
 func (b *Bus) Threads(ctx context.Context, p Principal, id, scope string) ([]CrewThread, error) {
-	if e := needNode(p, "read your crew's threads"); e != nil {
+	if e := b.crewNode(p, "read your crew's threads"); e != nil {
 		return nil, e
 	}
 	if e := checkThreadArgs(id, scope); e != nil {
@@ -44,11 +44,17 @@ func threads(x Tx, crew, id, scope string) ([]CrewThread, error) {
 	}
 	out := make([]CrewThread, 0, len(roots))
 	for _, root := range roots {
-		replies, err := x.CrewReplies(crew, root.ID, MaxReplies)
+		t := CrewThread{Root: root, State: root.State}
+		if id == "" {
+			t.ReplyCount, err = x.CrewReplyCount(crew, root.ID) // by scope: the count only, so one call stays small
+		} else {
+			t.Replies, err = x.CrewReplies(crew, root.ID, MaxReplies)
+			t.ReplyCount = len(t.Replies)
+		}
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, CrewThread{Root: root, Replies: replies, State: root.State})
+		out = append(out, t)
 	}
 	return out, nil
 }

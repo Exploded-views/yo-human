@@ -10,12 +10,16 @@ import (
 // in threads the reader wrote (messages naming one of its roots in re), never the reader's own,
 // after the cursor, oldest first, at most MaxInbox. The cursor is Since when it is set, else the
 // reader's stored cursor. Reading moves nothing: only Ack moves the stored cursor, to the seq
-// given (never lower, never past the crew's newest). Next is the last seq returned, or the cursor
-// when none was. With Wait above zero (capped at MaxWait) and nothing new, it blocks until a
+// given (never lower, never past the crew's newest). A read looks at no more than MaxInboxScan of
+// the crew's messages, those it skips included. Next is how far the read got (the last seq
+// returned, or the last it looked at, or the cursor): acking it never skips a message addressed
+// to the reader. With kinds or scope set, Next is the cursor the read started from instead, since
+// the filter hid messages the reader has not seen: to page, pass the last message's seq as Since.
+// With Wait above zero (capped at MaxWait) and nothing new, it blocks until a
 // commit in the crew or the wait ends, as Answers does. The reader must be registered in the
 // caller's crew. A message of another crew is never returned, by any path.
 func (b *Bus) CrewInbox(ctx context.Context, p Principal, q InboxQuery) (InboxResult, error) {
-	if e := needNode(p, "read your crew's inbox"); e != nil {
+	if e := b.crewNode(p, "read your crew's inbox"); e != nil {
 		return InboxResult{}, e
 	}
 	if e := checkInbox(q); e != nil {
@@ -48,7 +52,7 @@ func (b *Bus) crewInbox(ctx context.Context, crew string, q InboxQuery) (InboxRe
 	if err != nil {
 		return InboxResult{}, err
 	}
-	r := InboxRead{Crew: crew, Reader: q.Reader, After: after, Kinds: q.Kinds, Scope: q.Scope, Limit: MaxInbox}
+	r := InboxRead{Crew: crew, Reader: q.Reader, After: after, Kinds: q.Kinds, Scope: q.Scope, Limit: MaxInbox, Scan: b.scan}
 	return b.waitInbox(ctx, r, min(max(q.Wait, 0), MaxWait))
 }
 
@@ -95,14 +99,26 @@ func (b *Bus) waitInbox(ctx context.Context, r InboxRead, wait time.Duration) (I
 	var fired <-chan time.Time
 	stop := func() {}
 	defer func() { stop() }()
+	start := r.After
+	filtered := len(r.Kinds) > 0 || r.Scope != ""
+	next := func(through int64) int64 {
+		if filtered {
+			return start // not an ack point: the filter hid messages the reader has not seen
+		}
+		return through
+	}
 	for {
 		wake := b.wakes.subscribe(r.Crew)
-		msgs, err := b.readInbox(ctx, r)
+		page, err := b.readInbox(ctx, r)
 		if err != nil {
 			return InboxResult{}, err
 		}
-		if len(msgs) > 0 || wait == 0 {
-			return InboxResult{Messages: msgs, Next: lastSeq(msgs, r.After)}, nil
+		r.After = page.Through
+		switch {
+		case len(page.Messages) > 0 || wait == 0:
+			return InboxResult{Messages: page.Messages, Next: next(page.Through)}, nil
+		case page.Capped:
+			continue // the scan cap ended the look with more to look at: no reason to sleep
 		}
 		if fired == nil {
 			fired, stop = b.timer(wait)
@@ -110,27 +126,17 @@ func (b *Bus) waitInbox(ctx context.Context, r InboxRead, wait time.Duration) (I
 		select {
 		case <-wake:
 		case <-fired:
-			return InboxResult{Messages: []CrewMessage{}, Next: r.After}, nil
+			return InboxResult{Messages: []CrewMessage{}, Next: next(r.After)}, nil
 		case <-ctx.Done():
 			return InboxResult{}, ctx.Err()
 		}
 	}
 }
 
-func (b *Bus) readInbox(ctx context.Context, r InboxRead) (msgs []CrewMessage, err error) {
+func (b *Bus) readInbox(ctx context.Context, r InboxRead) (page InboxPage, err error) {
 	err = b.s.Tx(ctx, func(x Tx) (err error) {
-		var page InboxPage
 		page, err = x.CrewInbox(r)
-		msgs = page.Messages
 		return err
 	})
-	return msgs, err
-}
-
-// lastSeq is the seq of the last message, or def when there is none.
-func lastSeq(msgs []CrewMessage, def int64) int64 {
-	if len(msgs) == 0 {
-		return def
-	}
-	return msgs[len(msgs)-1].Seq
+	return page, err
 }

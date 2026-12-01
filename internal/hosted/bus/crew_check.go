@@ -32,11 +32,25 @@ const maxDeps = 16
 // prefix, a hyphen and a counter, so a prefix never ends in a hyphen.
 func ValidPrefix(s string) bool { return prefixRE.MatchString(s) }
 
-// ReservedSession reports whether no session may be registered under the name s. (A stub until its RED.)
-func ReservedSession(string) bool { return false }
+// reservedSessions are names no session may be registered under: the reserved authors, the
+// principals later slices add and the address words. reservedPrefixes are id prefixes that belong
+// to others: the watch-writer's w-N and the spokes' ob-N and th-N (PROTOCOL 5.1).
+var (
+	reservedSessions = append([]string{"duet", "human", "fleet", "hub", "crew", "crews", "all"}, reservedBy...)
+	reservedPrefixes = []string{"w", "ob", "th"}
+)
 
-// ReservedPrefix reports whether no session may be registered with the id prefix s. (A stub until its RED.)
-func ReservedPrefix(string) bool { return false }
+// ReservedSession reports whether no session may be registered under the name s.
+func ReservedSession(s string) bool { return slices.Contains(reservedSessions, s) }
+
+// ReservedPrefix reports whether no session may be registered with the id prefix s.
+func ReservedPrefix(s string) bool { return slices.Contains(reservedPrefixes, s) }
+
+// reservedByErr is the refusal of a reserved author, wherever by is checked.
+func reservedByErr() *Error {
+	return &Error{Code: CodeReservedBy, What: "by", Valid: "your own writer name, or the original author when via is your writer name",
+		Fix: "send as yourself: the owner's word, owner scripts and the watcher are not for sessions to claim"}
+}
 
 // checkMessage is every check on m that needs nothing from the store. The first failure wins.
 func checkMessage(m CrewMessage) *Error {
@@ -56,8 +70,7 @@ func checkMessage(m CrewMessage) *Error {
 func checkBy(m CrewMessage, _ bool) *Error {
 	switch {
 	case slices.Contains(reservedBy, m.By):
-		return &Error{Code: CodeReservedBy, What: "by", Valid: "your own writer name, or the original author when via is your writer name",
-			Fix: "send as yourself: the owner's word, owner scripts and the watcher are not for sessions to claim"}
+		return reservedByErr()
 	case m.Via != "" && m.Via != m.Writer:
 		return invalid("via", "your own writer name, or empty")
 	case m.Via != "" && !ValidName(m.By):
@@ -77,8 +90,8 @@ func checkIdent(m CrewMessage, long bool) *Error {
 	switch {
 	case !crewIDRE.MatchString(m.ID):
 		return invalid("id", "<prefix>-<n>, the prefix being yours, such as aa-31")
-	case m.Rev < 1:
-		return invalid("rev", "1 or more")
+	case m.Rev < 1 || m.Rev > MaxRev:
+		return invalid("rev", "1 to 999999999")
 	case m.Re != "" && !crewRefRE.MatchString(m.Re):
 		return invalid("re", "the id@rev of a message, or empty")
 	case m.Sup != "" && !crewRefRE.MatchString(m.Sup):
@@ -126,16 +139,14 @@ func checkTimes(m CrewMessage) *Error {
 	return nil
 }
 
-// checkShortExtras: a short kind carries only re, to, scope, model, by, via, body and detail.
+// checkShortExtras: a short kind may carry needs, class, due, eta and dep, as PROTOCOL's own short
+// lines do (a blocked to the lead with needs and class); it has no id, so it supersedes nothing.
 func checkShortExtras(m CrewMessage) *Error {
-	for _, f := range []struct {
-		name string
-		set  bool
-	}{{"needs", m.Needs != ""}, {"class", m.Class != ""}, {"due", !m.Due.IsZero()}, {"eta", !m.Eta.IsZero()},
-		{"sup", m.Sup != ""}, {"dep", m.Dep != ""}} {
-		if f.set {
-			return invalid(f.name, "empty on a short kind")
-		}
+	switch {
+	case m.Sup != "":
+		return invalid("sup", "empty on a short kind")
+	case m.Needs != "" && m.Needs != "owner" && m.Needs != "none":
+		return invalid("needs", "owner, none or empty")
 	}
 	return nil
 }

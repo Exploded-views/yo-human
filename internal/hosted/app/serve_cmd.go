@@ -85,10 +85,10 @@ func (a admin) served(err error) int {
 	return ExitInternal
 }
 
-// webConfig is the listeners' settings from the configuration. (CrewTools is not passed yet: a stub until its RED.)
+// webConfig is the listeners' settings from the configuration.
 func webConfig(cfg Config, log *slog.Logger) web.Config {
 	return web.Config{PublicURL: cfg.PublicURL, ApproveOrigin: cfg.ApproveOrigin, OriginAllow: cfg.OriginAllow,
-		ToolDeadline: cfg.ToolDeadline, Log: log}
+		ToolDeadline: cfg.ToolDeadline, Log: log, CrewTools: cfg.CrewTools}
 }
 
 // busLimits is the bus's settings from the configuration. The bus kicks the worker after every

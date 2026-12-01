@@ -167,13 +167,14 @@ func crewInbox(ctx context.Context, b *bus.Bus, p bus.Principal, in inboxIn) (an
 
 type threadIn struct {
 	ID    string `json:"id,omitempty" jsonschema:"one message id; exactly one of id and scope"`
-	Scope string `json:"scope,omitempty" jsonschema:"every root with this scope, newest first, at most 50"`
+	Scope string `json:"scope,omitempty" jsonschema:"every root with this scope, newest first, at most 50, each with its reply_count and no replies"`
 }
 
 type crewThreadWire struct {
-	Root    crewMsgWire   `json:"root"`
-	Replies []crewMsgWire `json:"replies"`
-	State   string        `json:"state"`
+	Root       crewMsgWire   `json:"root"`
+	Replies    []crewMsgWire `json:"replies"`
+	ReplyCount int           `json:"reply_count"`
+	State      string        `json:"state"`
 }
 
 type threadOut struct {
@@ -188,7 +189,7 @@ func crewThreads(ctx context.Context, b *bus.Bus, p bus.Principal, in threadIn) 
 	}
 	out := make([]crewThreadWire, 0, len(ths))
 	for _, t := range ths {
-		out = append(out, crewThreadWire{Root: crewMsgOf(t.Root), Replies: crewMsgsOf(t.Replies), State: string(t.State)})
+		out = append(out, crewThreadWire{Root: crewMsgOf(t.Root), Replies: crewMsgsOf(t.Replies), ReplyCount: t.ReplyCount, State: string(t.State)})
 	}
 	return threadOut{v1(), out}, nil
 }

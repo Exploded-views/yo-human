@@ -38,16 +38,16 @@ func contentOf(m CrewMessage) content {
 func sameContent(a, b CrewMessage) bool { return contentOf(a) == contentOf(b) }
 
 // nextState is the derived state of root after the short message s, which names root's current rev
-// (design 8). ack and nack count only from the root's to, and a done only from the to: the
-// attribution is by, never the writer alone. The sender closes it only with a revoke, or with a
-// higher rev (which is a new row), and a sender who is also the to closes it as the to. done and
-// revoked are final. blocked is recorded and changes nothing.
+// (design 8, PROTOCOL 5.1a). ack, nack and blocked count only from the root's to (each moves open
+// to acked), and a done only from the to: the attribution is by, never the writer alone. The
+// sender closes it only with a revoke, or with a higher rev (which is a new row), and a sender who
+// is also the to closes it as the to. done and revoked are final.
 func nextState(root, s CrewMessage) RootState {
 	if root.State == StateRootDone || root.State == StateRootRevoked {
 		return root.State
 	}
 	switch s.Kind {
-	case MsgAck, MsgNack:
+	case MsgAck, MsgNack, MsgBlocked:
 		if s.By == root.To && root.State == StateRootOpen {
 			return StateRootAcked
 		}

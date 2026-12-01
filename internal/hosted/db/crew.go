@@ -100,26 +100,55 @@ func (x *txn) CrewSetState(crew, id string, rev int, s bus.RootState) error {
 	return nil
 }
 
-const inboxQuery = selCrew + `WHERE crew = ? AND seq > ? AND writer <> ?
+// inboxScanQuery finds how far a read may look: the newest seq among the next Scan messages of the
+// crew after a seq, and how many there are.
+const inboxScanQuery = `SELECT COALESCE(MAX(seq), 0), COUNT(*) FROM
+	(SELECT seq FROM crew_messages WHERE crew = ? AND seq > ? ORDER BY seq LIMIT ?)`
+
+const inboxQuery = selCrew + `WHERE crew = ? AND seq > ? AND seq <= ? AND writer <> ?
 	AND (to_session = ? OR re_id IN (SELECT r.id FROM crew_messages r WHERE r.crew = crew_messages.crew AND r.writer = ? AND r.id <> ''))
 	AND (? = '[]' OR kind IN (SELECT value FROM json_each(?)))
 	AND (? = '' OR scope = ?)
 	ORDER BY seq LIMIT ?`
 
 // CrewInbox lists the messages addressed to the reader, or naming a root the reader wrote in re,
-// after a seq, oldest first, never the reader's own.
+// after a seq, oldest first, never the reader's own. It looks at no more than q.Scan of the crew's
+// messages, so a reader with nothing in a long history does not scan it all: Through is the last
+// seq looked at (or, with a full page, the last match), and Capped says the cap ended the look.
 func (x *txn) CrewInbox(q bus.InboxRead) (bus.InboxPage, error) {
+	var bound int64
+	var n int
+	if err := x.tx.QueryRowContext(x.ctx, inboxScanQuery, q.Crew, q.After, q.Scan).Scan(&bound, &n); err != nil {
+		return bus.InboxPage{}, fmt.Errorf("db: scan crew inbox: %w", err)
+	}
+	if n == 0 {
+		return bus.InboxPage{Through: q.After}, nil
+	}
 	kinds := "[]"
 	if len(q.Kinds) > 0 {
 		raw, _ := json.Marshal(q.Kinds) // cannot fail: a list of strings
 		kinds = string(raw)
 	}
-	msgs, err := x.manyCrew(inboxQuery, q.Crew, q.After, q.Reader, q.Reader, q.Reader, kinds, kinds, q.Scope, q.Scope, q.Limit)
-	return bus.InboxPage{Messages: msgs}, err
+	msgs, err := x.manyCrew(inboxQuery, q.Crew, q.After, bound, q.Reader, q.Reader, q.Reader, kinds, kinds, q.Scope, q.Scope, q.Limit)
+	if err != nil {
+		return bus.InboxPage{}, err
+	}
+	page := bus.InboxPage{Messages: msgs, Through: bound, Capped: n >= q.Scan}
+	if len(msgs) > 0 && len(msgs) == q.Limit {
+		page.Through, page.Capped = msgs[len(msgs)-1].Seq, false
+	}
+	return page, nil
 }
 
-// CrewReplyCount counts the messages naming the root id in re. (A stub until its RED.)
-func (x *txn) CrewReplyCount(string, string) (int, error) { return 0, nil }
+// CrewReplyCount counts the messages naming the root id in re, at any rev.
+func (x *txn) CrewReplyCount(crew, id string) (int, error) {
+	var n int
+	err := x.tx.QueryRowContext(x.ctx, `SELECT COUNT(*) FROM crew_messages WHERE crew = ? AND re_id = ?`, crew, id).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("db: count crew replies: %w", err)
+	}
+	return n, nil
+}
 
 // CrewReplies lists the messages naming the root id in re, at any rev, oldest first.
 func (x *txn) CrewReplies(crew, id string, limit int) ([]bus.CrewMessage, error) {

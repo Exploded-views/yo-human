@@ -2,9 +2,23 @@ package bus
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 )
+
+// crewNode is needNode for the crew tools, which a walled swarm may not use: the client wall allows
+// typed lines only, and these tools carry free text.
+func (b *Bus) crewNode(p Principal, to string) *Error {
+	if e := needNode(p, to); e != nil {
+		return e
+	}
+	if b.isWalled(p.Swarm) {
+		return &Error{Code: CodeForbidden, What: "swarm", Valid: "a crew that is not behind the client wall",
+			Fix: "a walled swarm carries typed lines only; the crew message tools are not for it"}
+	}
+	return nil
+}
 
 // Send stores a crew message for the node's crew (M3.5 slice s1). The crew is the token's swarm;
 // the writer must be a session registered in it, and every session named (to, and by under via)
@@ -13,7 +27,7 @@ import (
 // content) or unchanged (the same key and the same content). Text is data: nothing here builds a
 // command or a link from it.
 func (b *Bus) Send(ctx context.Context, p Principal, m CrewMessage) (SendResult, error) {
-	if e := needNode(p, "send crew messages"); e != nil {
+	if e := b.crewNode(p, "send crew messages"); e != nil {
 		return SendResult{}, e
 	}
 	if e := checkMessage(m); e != nil {
@@ -71,27 +85,44 @@ func resolve(x Tx, w Registered, m CrewMessage) (CrewMessage, CrewMessage, error
 		return m, CrewMessage{}, &Error{Code: CodePrefixNotWriter, What: "id", Valid: "an id whose prefix is the writer's own",
 			Fix: "use your own prefix; another session's ids are not yours to write"}
 	}
-	if m.Via == "" {
-		m.By = m.Writer
-	} else if _, err := member(x, m.Crew, m.By, "by"); err != nil {
-		return m, CrewMessage{}, err
-	}
-	if m.To != "" {
-		if _, err := member(x, m.Crew, m.To, "to"); err != nil {
-			return m, CrewMessage{}, err
-		}
-	}
-	target, err := visible(x, m.Crew, m.Re)
+	m, err := resolveNames(x, m)
 	if err != nil {
 		return m, CrewMessage{}, err
 	}
-	if _, err := visible(x, m.Crew, m.Sup); err != nil {
+	target, err := visible(x, m.Crew, m.Re)
+	if err == nil {
+		_, err = visible(x, m.Crew, m.Sup)
+	}
+	if err != nil {
 		return m, CrewMessage{}, err
 	}
 	if m.To == "" {
 		m.To = target.Writer
 	}
 	return m, target, nil
+}
+
+// resolveNames defaults by to the writer, refuses a reserved author as resolved (a session
+// registered under a reserved name does not get to write as that author), and checks that by under
+// via and to are sessions of the crew.
+func resolveNames(x Tx, m CrewMessage) (CrewMessage, error) {
+	if m.Via == "" {
+		m.By = m.Writer
+	}
+	if slices.Contains(reservedBy, m.By) {
+		return m, reservedByErr()
+	}
+	if m.Via != "" {
+		if _, err := member(x, m.Crew, m.By, "by"); err != nil {
+			return m, err
+		}
+	}
+	if m.To != "" {
+		if _, err := member(x, m.Crew, m.To, "to"); err != nil {
+			return m, err
+		}
+	}
+	return m, nil
 }
 
 // visible is the message the id@rev ref names in crew, or not_found; an empty ref names nothing.
