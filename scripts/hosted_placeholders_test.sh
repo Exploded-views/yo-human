@@ -129,6 +129,14 @@ d=$(fixture value-reply-push-rule)
 echo "  YH_DUET_REPLY_PUSH = 'maybe'" >>"$d/fly.toml"
 check value-reply-push-rule 1 "$d" && expect value-reply-push-rule placeholder-value
 
+# YH_OVERLAY_FORWARD holds 0.0.0.0:8080, keyed by name: any other value, or that value under any
+# other key, is a finding.
+d=$(fixture overlay-forward-ok)
+printf '%s\n' "  YH_OVERLAY_FORWARD = '0.0.0.0:8080'" >>"$d/fly.toml"
+check overlay-forward-ok 0 "$d"
+bad value-overlay-forward fly.toml "  YH_OVERLAY_FORWARD = '10.1.2.3:8080'"
+bad value-overlay-other-key fly.toml "  YH_OTHER = '0.0.0.0:8080'"
+
 # The repo's example has no active YH_BARK_ line: the notify worker starts only with all four, and
 # serve refuses a partial set. The three secret ones cannot sit in fly.toml, so none.
 grep -q '^[[:space:]]*YH_BARK_' "$root/deploy/example/fly.toml"
@@ -146,6 +154,14 @@ bad url-sub fly.toml "# docs: https://sub.example.com.evil.net/x"
 bad url-userinfo fly.toml "# docs: https://example.com@real-service.net/x"
 bad url-second fly.toml "# docs: https://example.com and https://real-service.net/x"
 bad url-in-dockerfile Dockerfile "# fetch https://real-service.net/x.tgz"
+# Alpine's distfiles mirror is the one source host allowed besides the loopback and example ones
+d=$(fixture url-socat-source)
+echo 'RUN wget https://distfiles.alpinelinux.org/distfiles/v3.22/socat-1.8.1.3.tar.gz' >>"$d/Dockerfile"
+check url-socat-source 0 "$d"
+bad url-socat-lookalike Dockerfile "# fetch https://distfiles.alpinelinux.org.real-service.net/x.tgz"
+bad url-socat-sub Dockerfile "# fetch https://evil.distfiles.alpinelinux.org/x.tgz"
+bad url-socat-other-alpine Dockerfile "# fetch https://dl-cdn.alpinelinux.org/x.tgz"
+bad url-socat-old-upstream Dockerfile "# fetch https://www.dest-unreach.org/socat/download/x.tgz"
 d=$(fixture url-rule-name)
 echo '# https://real-service.net' >>"$d/fly.toml"
 check url-rule-name 1 "$d" && expect url-rule-name url-host

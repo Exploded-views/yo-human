@@ -71,6 +71,25 @@ mutant go-minor go-version Dockerfile 's|^FROM golang:1\.27\.[0-9]*|FROM golang:
 mutant litestream-old litestream-version Dockerfile 's|litestream/litestream:0\.5\.17|litestream/litestream:0.5.16|'
 mutant litestream-latest litestream-version Dockerfile 's|litestream/litestream:0\.5\.17|litestream/litestream:latest|'
 mutant no-cloudflared cloudflared Dockerfile 's|cloudflare/cloudflared|cloudflare/other|'
+# socat is built from its release tarball in a pinned alpine builder: a versioned alpine tag, the
+# tarball (from Alpine's distfiles mirror) checked against a pinned SOCAT_SHA512, a static link, and
+# no openssl, readline or libwrap
+mutant no-socat socat Dockerfile 's|^FROM alpine:3\.22\.2@sha256:[0-9a-f]* AS socat|FROM scratch AS socat|'
+mutant socat-latest socat Dockerfile 's|^FROM alpine:3\.22\.2@sha256:[0-9a-f]* AS socat|FROM alpine:latest AS socat|'
+mutant digest-socat digest Dockerfile 's|^\(FROM alpine:[^ @]*\)@sha256:[0-9a-f]*|\1|'
+mutant socat-no-sha-arg socat-sha Dockerfile '/^ARG SOCAT_SHA512=[0-9a-f]\{128\}$/d'
+mutant socat-sha-empty socat-sha Dockerfile 's|^ARG SOCAT_SHA512=.*|ARG SOCAT_SHA512=|'
+mutant socat-sha-short socat-sha Dockerfile 's|^\(ARG SOCAT_SHA512=[0-9a-f]\{20\}\)[0-9a-f]*|\1|'
+mutant socat-no-sha-check socat-sha Dockerfile '/sha512sum -c/d'
+mutant socat-source socat-source Dockerfile 's|https://distfiles\.alpinelinux\.org/distfiles/v3\.22/|https://www.dest-unreach.org/socat/download/|'
+mutant socat-not-static socat-static Dockerfile 's|LDFLAGS=-static||'
+mutant socat-openssl socat-features Dockerfile 's|--disable-openssl||'
+mutant socat-readline socat-features Dockerfile 's|--disable-readline||'
+mutant socat-libwrap socat-features Dockerfile 's|--disable-libwrap||'
+appendm overlay-forward-set overlay-forward fly.toml "  YH_OVERLAY_FORWARD = '0.0.0.0:8080'"
+d=$(copy overlay-forward-comment)
+printf '%s\n' "  # YH_OVERLAY_FORWARD is not set here" >>"$d/fly.toml"
+check overlay-forward-comment 0 "$d"
 mutant user-root user Dockerfile 's|^USER .*|USER root|'
 mutant user-zero user Dockerfile 's|^USER .*|USER 0:0|'
 mutant user-named-root user Dockerfile 's|^USER .*|USER 65532:0|'

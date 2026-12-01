@@ -1,0 +1,164 @@
+# F7(a): the overlay forwarder in the entrypoint (ruling ev-2300). RED: scripts/hosted_entrypoint_host_test.sh against the unchanged entrypoint (host sh, stubs; no Docker), 2026-11-30.
+
+$ sh scripts/hosted_entrypoint_host_test.sh
+ok   unset: no forwarder starts
+scripts/hosted_entrypoint_host_test.sh: line 93: 26184 Terminated: 15          env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL unset: want exit 0 after SIGTERM, got 143 (timed out: 0)
+FAIL set: the forwarder did not start
+cat: /var/folders/vg/mt07nv191sjd7w8t12qhv01m0000gn/T/tmp.BwNvgp3L56/out/fwd.args: No such file or directory
+cat: /var/folders/vg/mt07nv191sjd7w8t12qhv01m0000gn/T/tmp.BwNvgp3L56/out/fwd.args: No such file or directory
+FAIL set: the forwarder's argv is '', want '-t 60 TCP-LISTEN:8080,bind=0.0.0.0,fork,reuseaddr TCP:127.0.0.1:9100'
+scripts/hosted_entrypoint_host_test.sh: line 93: 26998 Terminated: 15          env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL set: want exit 0 after SIGTERM, got 143 (timed out: 0)
+cat: /var/folders/vg/mt07nv191sjd7w8t12qhv01m0000gn/T/tmp.BwNvgp3L56/out/fwd.pid: No such file or directory
+ok   set: SIGTERM stops the forwarder
+FAIL default-target: the forwarder did not start
+cat: /var/folders/vg/mt07nv191sjd7w8t12qhv01m0000gn/T/tmp.BwNvgp3L56/out/fwd.args: No such file or directory
+cat: /var/folders/vg/mt07nv191sjd7w8t12qhv01m0000gn/T/tmp.BwNvgp3L56/out/fwd.args: No such file or directory
+FAIL default-target: argv is '', want '-t 60 TCP-LISTEN:8080,bind=0.0.0.0,fork,reuseaddr TCP:127.0.0.1:8081'
+scripts/hosted_entrypoint_host_test.sh: line 93: 36766 Terminated: 15          env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL kill-fwd: the forwarder did not start
+cat: /var/folders/vg/mt07nv191sjd7w8t12qhv01m0000gn/T/tmp.BwNvgp3L56/out/fwd.pid: No such file or directory
+scripts/hosted_entrypoint_host_test.sh: line 152: kill: `': not a pid or valid job spec
+scripts/hosted_entrypoint_host_test.sh: line 97: 49923 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL kill-fwd: want a non-zero exit, got 137 (timed out: 1)
+FAIL kill-fwd: serve, litestream or cloudflared kept running
+FAIL kill-serve: the forwarder did not start
+cat: /var/folders/vg/mt07nv191sjd7w8t12qhv01m0000gn/T/tmp.BwNvgp3L56/out/fwd.pid: No such file or directory
+scripts/hosted_entrypoint_host_test.sh: line 97: 81985 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL kill-serve: want a non-zero exit, got 137 (timed out: 1)
+ok   killing serve stops the forwarder
+FAIL secrets: the forwarder did not start
+FAIL secrets: no forwarder environment to check
+sed: /var/folders/vg/mt07nv191sjd7w8t12qhv01m0000gn/T/tmp.BwNvgp3L56/out/fwd.env: No such file or directory
+ok   secrets: serve keeps the app's secrets
+grep: /var/folders/vg/mt07nv191sjd7w8t12qhv01m0000gn/T/tmp.BwNvgp3L56/out/fwd.args: No such file or directory
+scripts/hosted_entrypoint_host_test.sh: line 93: 17035 Terminated: 15          env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+scripts/hosted_entrypoint_host_test.sh: line 97: 30427 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: the MCP port (8081): want exit 78, got 137 (timed out: 1)
+FAIL refused: the MCP port (8081): a child started
+scripts/hosted_entrypoint_host_test.sh: line 97: 41851 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: the MCP port, another host: want exit 78, got 137 (timed out: 1)
+FAIL refused: the MCP port, another host: a child started
+scripts/hosted_entrypoint_host_test.sh: line 97: 53266 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: the port of YH_LISTEN_MCP: want exit 78, got 137 (timed out: 1)
+FAIL refused: the port of YH_LISTEN_MCP: a child started
+scripts/hosted_entrypoint_host_test.sh: line 97: 65055 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: no host: want exit 78, got 137 (timed out: 1)
+FAIL refused: no host: a child started
+scripts/hosted_entrypoint_host_test.sh: line 97: 71531 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: an empty host: want exit 78, got 137 (timed out: 1)
+FAIL refused: an empty host: a child started
+scripts/hosted_entrypoint_host_test.sh: line 97: 77083 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: an empty port: want exit 78, got 137 (timed out: 1)
+FAIL refused: an empty port: a child started
+scripts/hosted_entrypoint_host_test.sh: line 97: 85778 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: a non-numeric port: want exit 78, got 137 (timed out: 1)
+FAIL refused: a non-numeric port: a child started
+scripts/hosted_entrypoint_host_test.sh: line 97: 96473 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: port 0: want exit 78, got 137 (timed out: 1)
+FAIL refused: port 0: a child started
+scripts/hosted_entrypoint_host_test.sh: line 97:  2176 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: a port over 65535: want exit 78, got 137 (timed out: 1)
+FAIL refused: a port over 65535: a child started
+scripts/hosted_entrypoint_host_test.sh: line 97:  9326 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: two colons: want exit 78, got 137 (timed out: 1)
+FAIL refused: two colons: a child started
+scripts/hosted_entrypoint_host_test.sh: line 97: 15925 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: a space: want exit 78, got 137 (timed out: 1)
+FAIL refused: a space: a child started
+scripts/hosted_entrypoint_host_test.sh: line 97: 16434 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: missing binary: want exit 78, got 137 (timed out: 1)
+hosted_entrypoint_host_test: 36 failure(s)
+exit=1
+
+# Follow-up: the forwarder port must differ from YH_LISTEN_APPROVE (default :8080), 2026-11-30. Existing forwarder cases now set YH_LISTEN_APPROVE=:8082.
+
+$ sh scripts/hosted_entrypoint_host_test.sh
+scripts/hosted_entrypoint_host_test.sh: line 97: 23730 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: the default approval port (8080): want exit 78, got 137 (timed out: 1)
+FAIL refused: the default approval port (8080): a child started
+FAIL refused: the default approval port: the message does not name YH_OVERLAY_FORWARD and YH_LISTEN_APPROVE
+scripts/hosted_entrypoint_host_test.sh: line 97: 31050 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: the approval port, set: want exit 78, got 137 (timed out: 1)
+FAIL refused: the approval port, set: a child started
+FAIL refused: the approval port, set: the message does not name YH_OVERLAY_FORWARD and YH_LISTEN_APPROVE
+hosted_entrypoint_host_test: 6 failure(s)
+exit=1
+
+# Follow-up: socat built from its release tarball (alpine/socat copy was a broken symlink), 2026-11-30.
+
+$ sh scripts/hosted_deploy_check_test.sh
+FAIL pristine: want exit 0, got 1
+FAIL repo-example: want exit 0, got 1
+FAIL no-socat: the mutation changed nothing
+FAIL socat-latest: the mutation changed nothing
+FAIL socat-no-sha-arg: the mutation changed nothing
+FAIL socat-no-sha-check: the mutation changed nothing
+FAIL socat-not-static: the mutation changed nothing
+FAIL socat-openssl: the mutation changed nothing
+FAIL socat-readline: the mutation changed nothing
+FAIL socat-libwrap: the mutation changed nothing
+FAIL overlay-forward-comment: want exit 0, got 1
+FAIL litestream-env-ref: want exit 0, got 1
+hosted_deploy_check_test: 12 failure(s)
+exit=1
+
+$ sh scripts/hosted_placeholders_test.sh
+hosted_placeholders_test: all cases pass
+exit=0
+
+$ sh scripts/hosted_placeholders_test.sh (after adding the upstream-host cases)
+FAIL url-socat-upstream: want exit 0, got 1
+hosted_placeholders_test: 1 failure(s)
+exit=1
+
+# Follow-up: socat 1.8.1.3 from the Alpine distfiles mirror, sha512 and the alpine digest pinned (upstream host serves a bad certificate), 2026-11-30.
+
+$ sh scripts/hosted_deploy_check_test.sh
+FAIL pristine: want exit 0, got 1
+FAIL repo-example: want exit 0, got 1
+FAIL no-socat: the mutation changed nothing
+FAIL socat-latest: the mutation changed nothing
+FAIL digest-socat: the mutation changed nothing
+FAIL socat-no-sha-arg: the mutation changed nothing
+FAIL socat-sha-empty: the mutation changed nothing
+FAIL socat-sha-short: the mutation changed nothing
+FAIL socat-no-sha-check: the mutation changed nothing
+FAIL socat-source: the mutation changed nothing
+FAIL overlay-forward-comment: want exit 0, got 1
+FAIL litestream-env-ref: want exit 0, got 1
+hosted_deploy_check_test: 12 failure(s)
+exit=1
+
+$ sh scripts/hosted_placeholders_test.sh
+FAIL url-socat-source: want exit 0, got 1
+FAIL url-socat-old-upstream: want exit 1, got 0
+hosted_placeholders_test: 2 failure(s)
+exit=1
+
+# Follow-up: the forwarder gets exactly PATH and HOME (CI, ash: "fwd-set: unexpected variables: SHLVL PWD"); the host test now runs the stub under dash, 2026-11-30.
+
+$ sh scripts/hosted_entrypoint_host_test.sh
+FAIL secrets: the forwarder has unexpected variables: SHLVL PWD
+hosted_entrypoint_host_test: 1 failure(s)
+exit=1
+
+# Fix round 2 (review of 012cd2c), 2026-11-30. New and changed cases: max-children=64 in the forward listen address, a leading-zero forward port refused, YH_LISTEN_MCP validated (comma, '!!', no port, non-numeric port), the ash refusal loop fixed (the lost space) and checking that no child started.
+
+$ sh scripts/hosted_entrypoint_host_test.sh
+FAIL set: the forwarder's argv is '... reuseaddr TCP:127.0.0.1:9100', want '... reuseaddr,max-children=64 TCP:127.0.0.1:9100'
+FAIL default-target: argv is '... reuseaddr TCP:127.0.0.1:8081', want '... reuseaddr,max-children=64 TCP:127.0.0.1:8081'
+FAIL refused: the MCP port with a leading zero / the approval port with a leading zero: want exit 78, got 137 (timed out: 1), and a child started (each)
+FAIL refused: a comma / '!!' / no port / a non-numeric port in YH_LISTEN_MCP: want exit 78, got 137 (timed out: 1), and a child started (each)
+hosted_entrypoint_host_test: 14 failure(s)
+exit=1
+
+# The ash cases in scripts/hosted_entrypoint_inner.sh (same changes, plus the loop's lost space and its new "no child started" check) run only in the pinned busybox image under Docker, which this session does not have: they are unrun here, so no RED is recorded for them. The "no child started" check on the pre-existing refusals (8081, 8080, 80x, a:b:8080) passes vacuously against the current entrypoint, which already refuses them before starting anything.
+# scripts/hosted_forward_probe_inner.sh (CI image job: "mkdir: not found" at line 20, since /bin has only busybox and four applets) is likewise image-only: its fix calls mkdir and cat through /bin/busybox.
+
+# Fix round 3: forwarder probe, CI image job at 38e230c, 2026-11-30. The RED is the CI log (no Docker here, so no local RED):
+FAIL concurrent: 0 of 4 replies
+ok   the four ran concurrently (0 s)
+FAIL long-poll: no reply after 25 s      (printed 0.5 s after the line before it)
+# Cause, from source: the probe's backend listener (TCP-LISTEN:18081 ... EXEC) had no -t. The clients half-close, the forwarder passes the EOF on, and socat then waits only -t (default 0.5 s) for the other direction: the backend was cut off during its sleep. The forwarder itself already has -t 60. Fix: -t 60 on the backend listener. The probe now also keeps each client's stderr in err.<name>, runs both probe listeners with -d -d -lf <name>.log, and prints those files on any FAIL. The forward argv is otherwise unchanged. Unrun here: it needs the image under Docker.

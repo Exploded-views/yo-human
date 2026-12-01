@@ -1,9 +1,9 @@
 #!/bin/sh
 # hosted_deploy_check.sh [DIR]: check the example deploy (default deploy/example/) against Task 12's
 # image and fly.toml bullets. Reports RULE: what is wrong, one line each. Rules: digest,
-# go-version, litestream-version, cloudflared, user, final-base, file-note, entrypoint (the
+# go-version, litestream-version, cloudflared, socat, socat-sha, socat-source, socat-static, socat-features, user, final-base, file-note, entrypoint (the
 # Dockerfile); kill_timeout, auto_stop, min_machines, internal-port, mount, healthz, vm, listen,
-# no-secret, placeholder (fly.toml); replica-path, placeholder (litestream.yml). A missing file
+# no-secret, overlay-forward, placeholder (fly.toml); replica-path, placeholder (litestream.yml). A missing file
 # is reported by name.
 # Exit: 0 all hold, 1 a rule failed, 2 usage or a read error.
 set -u
@@ -56,6 +56,14 @@ if [ -f "$d" ]; then
   stray=$(awk '/^FROM / { for (i = 1; i < NF; i++) if (toupper($i) == "AS") stages[$(i + 1)] = 1 }
     /^COPY / { for (i = 1; i <= NF; i++) if ($i ~ /^--from=/) { n = substr($i, 8); if (!(n in stages)) print NR } }' "$d") || exit 2
   [ -z "$stray" ] || fail digest "a COPY --from does not name an earlier stage (line $(echo $stray))"
+  need "$d" socat '^FROM alpine:[0-9][^ ]* AS socat' "socat is not built in an alpine builder stage by a versioned tag"
+  need "$d" socat-sha '^ARG SOCAT_SHA512=[0-9a-f]{128}$' "the socat stage has no pinned 128-hex SOCAT_SHA512 build argument"
+  need "$d" socat-sha 'sha512sum -c' "the socat tarball is not checked against SOCAT_SHA512"
+  need "$d" socat-source 'https://distfiles\.alpinelinux\.org/distfiles/v[0-9.]+/socat-' "the socat tarball is not fetched from Alpine's distfiles mirror"
+  need "$d" socat-static 'LDFLAGS=-static' "socat is not linked statically (the final stage is distroless static)"
+  for opt in openssl readline libwrap; do
+    need "$d" socat-features "--disable-$opt" "socat must be configured with --disable-$opt"
+  done
   need "$d" file-note '^#.*ELF .*statically linked' "the Dockerfile does not record the file result for the Litestream binary"
   need "$d" entrypoint '^ENTRYPOINT \["/app/entrypoint\.sh"\]$' "ENTRYPOINT is not /app/entrypoint.sh"
 fi
@@ -70,6 +78,9 @@ if [ -f "$f" ]; then
   printf '%s\n' "$ports" | grep -E -q '^ *internal_port = 8080( *#.*)?$' || fail internal-port "the service's internal port must be 8080"
   if [ -n "$(grep -v '^ *#' "$f" | grep 8081 | grep -v YH_LISTEN_MCP)" ]; then
     fail internal-port "8081 (the MCP listener) must not be mapped"
+  fi
+  if [ -n "$(grep -v '^ *#' "$f" | grep YH_OVERLAY_FORWARD)" ]; then
+    fail overlay-forward "the example fly.toml must not set YH_OVERLAY_FORWARD (the overlay forwarder is off on Fly)"
   fi
   need "$f" mount "^ *destination = ['\"]/data['\"]" "the volume must mount at /data"
   need "$f" healthz "^ *path = ['\"]/healthz['\"]" "the check must be GET /healthz"
