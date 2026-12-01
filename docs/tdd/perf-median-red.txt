@@ -1,0 +1,92 @@
+# what this is: tools/perf stubs for the opt-in median statistic (Median returns 0, Budget.MedianMs is read but unused, Scenario.Warmup is ignored, CheckBase and ReadBudgets know only p95_ms), RED
+# command: go test ./tools/perf/ -run 'Median|WarmUp|FirstRun|Selfcheck|Statistic|RawSorted|P95ScenarioFailure|StepSummaryNames|ReadBudgetsNeeds|QuietSwitch|DoubleSlow' -count=1
+--- FAIL: TestMedianIsTheMiddleSample (0.00s)
+    median_test.go:50: median of 1,3,5,7,9ms = 0s, want 5ms
+    median_test.go:56: median of one sample = 0s, want 4ms
+--- FAIL: TestMedianIgnoresUpToHalfMinusOneOutliers (0.00s)
+    median_test.go:72: exit 2 after 0 measurements, output ""; want exit 0 after 1 (14 outliers of 31 do not move the median)
+--- FAIL: TestMedianFailsWhenHalfTheRunsAreSlow (0.00s)
+    median_test.go:80: exit 2 after 0 measurements, output ""; want exit 1 after 2 (15 slow of 31 put the median at 200ms)
+    median_test.go:83: output "" lacks the median violation naming both measurements
+--- FAIL: TestMedianScenarioLineNamesTheMedian (0.00s)
+    median_test.go:90: output "" lacks "x: median 20.0ms, budget 25ms (ci=false)"
+--- FAIL: TestOnlyAMedianScenarioGetsTheMedianPlan (0.00s)
+    median_test.go:100: median scenario measured with n=[] warmups=[], want n=31 and 3 warm-ups
+--- FAIL: TestWarmUpRunsAreDiscarded (0.01s)
+    median_test.go:118: 3 runs logged, 2 samples; want 5 runs (3 warm-up + 2 timed) and 2 samples
+--- FAIL: TestAFirstRunSpikeDoesNotCount (0.94s)
+    median_test.go:132: sample 314.646459ms includes a warm-up spike: [314.646459ms 315.730291ms]
+    median_test.go:132: sample 315.730291ms includes a warm-up spike: [314.646459ms 315.730291ms]
+--- FAIL: TestARealDoubleSlowdownOfSelfcheckFails (0.00s)
+    median_test.go:178: CI: a 2x slowdown (60ms) passes: the budget is too loose
+--- FAIL: TestOnlySelfcheckIsJudgedByItsMedian (0.00s)
+    median_test.go:198: hosted-selfcheck budget = {P95Ms:30 MedianMs:0}, want a median budget only
+--- FAIL: TestFailurePrintsTheRawSortedSamples (0.00s)
+    median_test.go:211: exit 2, output ""; want exit 1 and exactly one line "x: samples (ms, sorted): 20.0 20.0 30.0 90.0 200.0\n"
+--- FAIL: TestStepSummaryNamesTheMedian (0.00s)
+    median_test.go:244: summary "", open .../summary.md: no such file or directory; want a line naming both medians
+--- FAIL: TestReadBudgetsNeedsExactlyOneStatistic (0.00s)
+    median_test.go:256: both: err <nil>, want an error naming bad
+    median_test.go:261: a median budget: {Runs:3 CIHeadroom:2 Budgets:map[x:{P95Ms:0 MedianMs:25}] BinaryBytes:0}, .../perf-budgets.json: x: p95_ms must be > 0; want it read
+--- FAIL: TestCheckBaseStatisticSwitch (0.00s)
+    median_test.go:291: p95 to a lower median: got [], want exactly [a: statistic switched p95 → median]
+    median_test.go:291: p95 to the same median: got [], want exactly [a: statistic switched p95 → median]
+    median_test.go:291: median raised: got [], want exactly [a: budget raised 25ms → 30ms]
+    median_test.go:291: median to a higher p95: got [a: budget raised 0ms → 40ms], want exactly [a: budget raised 25ms → 40ms]
+    median_test.go:301: median to p95 equal: got [a: budget raised 0ms → 25ms], want none
+    median_test.go:301: median to lower p95: got [a: budget raised 0ms → 20ms], want none
+--- FAIL: TestRunRefusesAQuietSwitchToMedianAgainstTheBase (0.00s)
+    median_test.go:317: exit 2, stdout ""; want 1 naming the switch
+FAIL
+FAIL	github.com/Exploded-views/yo-human/tools/perf	1.136s
+FAIL
+# exit code: 1
+# the unchanged-behaviour tests (TestP95ScenarioFailureIsUnchanged, TestPassingMedianScenarioPrintsNoSamples) pass against the stubs, as they must: they pin what stays the same
+
+# fix round: the median of 31 is index 15, so 15 slow samples do not move it and 16 do. The RED test used 15 slow as the failing case; it was corrected to 16 slow (15 fast), and a case that 15 slow still passes was added.
+# budget reasoning, hosted-selfcheck, median_ms 25 (no p95_ms): 31 timed runs after 3 discarded warm-ups.
+#   data: single runs on shared CI runners 20 to 55 ms, with p95 misses of 65.6 and 83.6 ms (ubuntu), 72 ms (macOS) and 131 ms once. (The first version of this record assumed a 30 ms CI median; it is superseded by the measured CI medians below, and the test now uses those.)
+#   `make perf` on a developer Mac, five runs: median 18.4, 20.1, 18.5, 18.8 and 20.5 ms (p95 19.7 ms before the change).
+#   25 ms is 1.2x the worst local median. A 2x slowdown (about 38 ms) fails locally. In CI the limit is 25 ms x 2.0 = 50 ms, so a 2x slowdown fails there only when the CI median is above 25 ms.
+#   TestARealDoubleSlowdownOfSelfcheckFails pins that against the committed budget with a local median of 19 ms and the measured CI medians below: a 2x slowdown fails locally and on macos-latest, and passes on ubuntu-latest (the documented gap).
+#   CI medians from this PR's perf jobs at 86a6685 (measured): ubuntu-latest 13.9 ms, macos-latest 37.6 ms. A 2x slowdown gives about 27.8 ms on ubuntu (passes its 50 ms limit) and about 75 ms on macOS (fails it). Both perf jobs are required, so CI catches a 2x regression through the macOS job; on ubuntu alone a slowdown must be about 3.6x to fail.
+# base-budgets: the p95 to median switch of this scenario is refused by CheckBase (statistic switched p95 → median), by design; this change is the deliberate, reviewed one.
+# command: go test ./tools/perf/... -count=1
+# exit code: 0
+
+# owner approval round (ev-2464, "perf median ok", 2026-12-01): CheckBaseApproved and ReadApprovals stubs (approvals ignored, nothing read), RED
+# command: go test ./tools/perf/ -run 'Approv|Approved' -count=1
+--- FAIL: TestApprovedSwitchPasses (0.00s)
+    approval_test.go:22: the owner-approved switch: got [hosted-selfcheck: statistic switched p95 → median], want none
+--- FAIL: TestReadApprovals (0.00s)
+    approval_test.go:89: got [], <nil>; want the entry
+    approval_test.go:95: malformed file: no error
+--- FAIL: TestRunAcceptsTheApprovedSwitchAgainstTheBase (0.00s)
+    approval_test.go:118: approved: exit 2, stdout ""; want 0
+    approval_test.go:121: no approvals file: exit 2, stdout ""; want 1 naming the switch
+--- FAIL: TestTheCommittedApprovalIsTheSelfcheckSwitch (0.00s)
+    approval_test.go:128: perf-approvals.json = [], <nil>; want exactly the owner's hosted-selfcheck approval
+FAIL
+# exit code: 1
+# the refusal tests (no entry, each non-matching entry, inert once the base has the median) pass against the stubs, as they must: they pin what stays refused
+# correction: TestRunAcceptsTheApprovedSwitchAgainstTheBase failed with exit 2 and empty stdout because the stub had no --approvals flag (a flag parse error), not because approvals were read and ignored.
+
+# review fix round (PR #82, head 86a6685): F1 the entry is bound to the base (from_ms 30, the base must be p95 at exactly that), against a stub that has the from_ms field but ignores it, RED
+# command: go test ./tools/perf/ -run 'Approv|Approved|HalfTheRuns|Committed' -count=1
+--- FAIL: TestOnlyAnExactApprovalAllowsTheSwitch (0.00s)
+    approval_test.go:51: another from_ms: got [], want [hosted-selfcheck: statistic switched p95 → median]
+    approval_test.go:51: no from_ms: got [], want [hosted-selfcheck: statistic switched p95 → median]
+--- FAIL: TestApprovalIsBoundToTheBaseP95 (0.00s)
+    approval_test.go:75: base p95 20: got [], want [hosted-selfcheck: statistic switched p95 → median]
+    approval_test.go:75: base p95 25: got [], want [hosted-selfcheck: statistic switched p95 → median]
+    approval_test.go:75: base p95 31: got [], want [hosted-selfcheck: statistic switched p95 → median]
+    approval_test.go:75: base p95 100: got [], want [hosted-selfcheck: statistic switched p95 → median]
+    approval_test.go:83: p95 20 back to median 25 with the entry: got [], want it refused
+--- FAIL: TestTheCommittedApprovalIsTheSelfcheckSwitch (0.00s)
+    approval_test.go:157: perf-approvals.json = [{Scenario:hosted-selfcheck From:p95 FromMs:0 To:median BudgetMs:25 OwnerWords:perf median ok Date:2026-12-01}], <nil>; want exactly the owner's hosted-selfcheck approval
+FAIL
+# exit code: 1
+# F2 (TestApprovalDoesNotWaiveARaisedMedian: base median 20 to median 25 with the entry is refused) and F3 (the re-measure of a median scenario gets n=31 and 3 warm-ups) pass against the current code: they pin mutants the reviewer found alive (the dropped `v.Message == switchMessage` guard; the re-measure back to `measure(s, b.Runs)`). They are checked by mutation below.
+# mutants after the fix (each reverted afterwards, baseline passes):
+#   F2: `v.Message == switchMessage &&` dropped in CheckBaseApproved. The base-median-20 test alone did not kill it, since from_ms 30 never matches a base median (p95 0); the entry without from_ms (zero, equal to that p95 of 0) was added, and then: FAIL TestApprovalDoesNotWaiveARaisedMedian: entry with no from_ms: got [], want the raise refused
+#   F3: the re-measure back to `measure(s, b.Runs)`: FAIL TestMedianFailsWhenHalfTheRunsAreSlow: measured with n=[31 3] warmups=[3 0], want n=[31 31] and warmups=[3 3]
