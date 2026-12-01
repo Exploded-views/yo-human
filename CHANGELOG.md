@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Hosted MCP contract (`docs/hosted/mcp-contract.md`): documents version 2 of the result shape, which
+  adds the error codes `too_many`, `prefix_not_writer`, `reserved_by` and `no_allow`. Results carry
+  `"v": 2` once the bus code that returns them lands; until then they stay `"v": 1`. Also: Duet's
+  `untrusted` mark is set by the bus from the credential, not taken from the poster; the MCP
+  listener's address row names the overlay forwarder behind the portal; and `escalate` stops a need
+  at time-sensitive, including the watch-writer's capped call. The hosted-mode spec records P2 A plus
+  B, the P3-B ladder and the overlay exposure.
+
 ## [v0.3.0] - 2026-11-04
 
 ### Added
