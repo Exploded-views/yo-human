@@ -33,10 +33,13 @@ JOB='    permissions:
       contents: read
       packages: write'
 USES="      - uses: actions/checkout@$sha # v7.0.1"
-RUN='        run: echo "$GITHUB_TOKEN" | docker login ghcr.io --password-stdin'
+RUN='        run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io --password-stdin'
 IF="    if: github.ref == 'refs/heads/main'"
-NAMERUN='        run: echo "IMAGE=ghcr.io/o/i:$COMMIT_SHA" >> "$GITHUB_ENV"'
-PUSH='        run: docker push "$IMAGE"'
+NAMERUN='        run: |
+          echo "IMAGE=ghcr.io/o/i:$COMMIT_SHA" >> "$GITHUB_ENV"'
+PUSH='        run: |
+          docker push "$IMAGE"'
 EXTRA=''
 JOB2=''
 
@@ -124,17 +127,17 @@ check trigger-inline 1 "$f" && expect trigger-inline trigger
       - uses: docker://alpine:3.22"; bad pin-docker-ref pin )
 
 # no ${{ in a run: block
-( RUN='        run: echo "${{ github.actor }}"'; bad run-expression-inline run-expression )
+( RUN='        run: echo "${{ github.actor }}"'; bad run-expression-inline expression )
 ( RUN='        run: |
           echo hi
-          echo "${{ github.sha }}"'; bad run-expression-block run-expression )
+          echo "${{ github.sha }}"'; bad run-expression-block expression )
 ( RUN='        run: >-
           echo
-          ${{ github.repository_owner }}'; bad run-expression-folded run-expression )
+          ${{ github.repository_owner }}'; bad run-expression-folded expression )
 ( RUN='        run: |
           docker login ghcr.io
         env:
-          X: ${{ github.sha }}'; f=$(mk env-after-run); check env-after-run 0 "$f" )
+          x: y'; f=$(mk env-after-run); check env-after-run 0 "$f" )
 
 # never the tag latest
 ( RUN='        run: docker push "$IMG:latest"'; bad latest-tag latest )
@@ -185,7 +188,7 @@ permissions: {}'; bad duplicate-top-permissions permissions )
       - uses: checkout@$sha"; bad uses-no-owner pin )
 ( RUN='        run: |
           echo hi
-          # ${{ github.event.x }}'; bad run-expression-comment run-expression )
+          # ${{ github.event.x }}'; bad run-expression-comment expression )
 ( RUN='        run: "echo $\
           {{ github.sha }}"'; bad run-quoted run-quoted )
 ( RUN="        run: 'echo hi'"; bad run-single-quoted run-quoted )
@@ -209,6 +212,121 @@ permissions: {}'; bad duplicate-top-permissions permissions )
           docker tag "$IMAGE" "$IMAGE-x"
           docker push "$IMAGE"'; bad docker-tag push )
 ( NAMERUN='        run: echo "IMAGE=ghcr.io/o/i" >> "$GITHUB_ENV"'; bad image-no-tag push )
+
+# round 3: an allowlist. Outside run blocks a line is blank, a comment or a plain lowercase key
+# whose value has no & * ! { } [ ] ? | > backslash or quote; a run value is a block scalar.
+# the review's four forms
+( EXTRA='      - name: tokens
+        env:
+          t: ${{ github.token }}
+        run: |
+          make x'; bad token-github-token secrets )
+( EXTRA="      - name: tokens
+        env:
+          t: \${{ secrets['GITHUB_TOKEN'] }}
+        run: |
+          make x"; bad token-index-syntax secrets )
+( EXTRA='      - name: tokens
+        env:
+          t: ${{ toJSON(secrets) }}
+        run: |
+          make x'; bad token-tojson secrets )
+( EXTRA='      - name: tokens
+        env:
+          t: ${{ Secrets.GITHUB_TOKEN }}
+        run: |
+          make x'; bad token-capital-s secrets )
+( EXTRA='      - name: next-line
+        run:
+          "echo \x24{{ github.event.x }}"'; bad run-next-line-quoted run-quoted )
+( EXTRA="      - name: next-line
+        run:
+          'echo hi'"; bad run-next-line-single-quoted run-quoted )
+( EXTRA='      - name: next-line
+        run: "echo $\
+          {{ github.event.x }}"'; bad run-quoted-line-break run-quoted )
+( EXTRA='      - name: spaced
+        run : echo ${{ github.event.x }}'; bad key-space-before-colon allowlist )
+( EXTRA='      - uses : actions/checkout@main'; bad uses-space-before-colon allowlist )
+( EXTRA='      - name: complex
+        ? run
+        : echo hi'; bad complex-key allowlist )
+( EXTRA='      - name: anchored
+        env: &.t
+          x: y
+      - name: later
+        env: *.t
+        run: |
+          make x'; bad anchor-odd-name anchor )
+( EXTRA='      - name: alias-dash
+        env: *-t'; bad alias-dash-name anchor )
+# the other classes
+( EXTRA='      - name: tagged
+        run: !!str "echo \x24{{ github.sha }}"'; bad tag-on-run tag )
+( EXTRA='      - name: tagged
+        env: !t x'; bad tag-on-env tag )
+( EXTRA='      - name: block
+        run: |
+          echo \x24{{ github.sha }}'; bad run-hex-dollar expression )
+( EXTRA="      - name: block
+        run: |
+          echo \$'\\x24'"; bad run-dollar-quote expression )
+( EXTRA='      - name: block
+        run: |
+          echo hi'; f=$(mk extra-block-step); check extra-block-step 0 "$f" )
+( EXTRA='      - name: upper
+        ENV: x'; bad key-uppercase allowlist )
+( EXTRA='      - name: tab-key
+	run: |
+          make x'; bad key-tab allowlist )
+( EXTRA='      - name: pipe
+        run: echo a | tr a b'; bad run-single-line run-quoted )
+( EXTRA='      - name: folded
+        run: >
+          echo hi'; bad run-folded run-quoted )
+( EXTRA='      - name: empty
+        run:'; bad run-empty run-quoted )
+( EXTRA='      - name: pushes
+        run: |
+          docker image push --all-tags ghcr.io/o/i'; bad image-push-all-tags push )
+( EXTRA='      - name: pushes
+        run: |
+          docker  push "$IMAGE"'; bad push-two-spaces push )
+( EXTRA='      - name: pushes
+        run: |
+          crane copy a b'; bad crane push )
+( EXTRA='      - name: pushes
+        run: |
+          skopeo copy a b'; bad skopeo push )
+( EXTRA='      - name: pushes
+        run: |
+          docker buildx imagetools create -t a b'; bad imagetools push )
+( EXTRA='      - name: pushes
+        run: |
+          oras push a b'; bad oras push )
+( EXTRA='      - name: pushes
+        run: |
+          docker image tag a b'; bad image-tag push )
+( EXTRA='      - name: sec
+        run: |
+          echo "$SECRETS_X"'; bad secrets-word-in-run secrets )
+( EXTRA='      - name: tok
+        run: |
+          echo github.token'; bad github-token-in-run secrets )
+( EXTRA='      # secrets are not for comments
+      - name: ok
+        run: |
+          make x'; bad secrets-in-comment secrets )
+( EXTRA='      - name: expr
+        env:
+          owner: ${{ github.actor }}'; bad expression-other-line expression )
+( EXTRA='      - name: expr
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          make x'; bad token-env-second-step secrets )
+( EXTRA='      - name: ver
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1'; f=$(mk uses-comment-ok); check uses-comment-ok 0 "$f" )
 
 check missing-file 2 "$t/does-not-exist.yml"
 sh "$script" a b >"$t/out" 2>&1

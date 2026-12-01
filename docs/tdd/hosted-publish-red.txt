@@ -80,3 +80,48 @@ FAIL push-twice: want exit 1, got 0
 FAIL docker-tag: want exit 1, got 0
 FAIL image-no-tag: want exit 1, got 0
 hosted_publish_check_test: 30 failure(s)
+
+# Round 3 (review of 5ad14aa, FIX): an allowlist instead of more forms
+
+The fixture's run values are block scalars now. New fixtures: the review's four forms (the token as
+`github.token`, `secrets['GITHUB_TOKEN']`, `toJSON(secrets)` and `Secrets.`; a quoted run value on the
+next line; a space before the colon and a `? run` key; anchor names `&.t`, `*.t`, `*-t`), YAML tags, `\x24`
+and `$'` in run content, uppercase and tab keys, a single-line, folded and empty run, the lookalike
+push and tag commands (`docker image push --all-tags`, two spaces, crane, skopeo, imagetools, oras,
+`docker image tag`), `secrets` and `github.token` as words anywhere, and a `${{` on a line the allowlist
+does not name. `extra-block-step` and `uses-comment-ok` (accepting) pass at once.
+
+sh scripts/hosted_publish_check_test.sh   (the round-1 check script)
+
+FAIL token-github-token: want exit 1, got 0
+FAIL token-index-syntax: want exit 1, got 0
+FAIL token-tojson: want exit 1, got 0
+FAIL token-capital-s: want exit 1, got 0
+FAIL run-next-line-quoted: want exit 1, got 0
+FAIL run-next-line-single-quoted: want exit 1, got 0
+FAIL key-space-before-colon: want exit 1, got 0
+FAIL uses-space-before-colon: want exit 1, got 0
+FAIL complex-key: want exit 1, got 0
+FAIL anchor-odd-name: want exit 1, got 0
+FAIL alias-dash-name: want exit 1, got 0
+FAIL tag-on-run: want exit 1, got 0
+FAIL tag-on-env: want exit 1, got 0
+FAIL run-hex-dollar: want exit 1, got 0
+FAIL run-dollar-quote: want exit 1, got 0
+FAIL key-uppercase: want exit 1, got 0
+FAIL key-tab: want exit 1, got 0
+FAIL run-single-line: want exit 1, got 0
+FAIL run-folded: want exit 1, got 0
+FAIL run-empty: want exit 1, got 0
+FAIL image-push-all-tags: want exit 1, got 0
+FAIL push-two-spaces: want exit 1, got 0
+FAIL crane: want exit 1, got 0
+FAIL skopeo: want exit 1, got 0
+FAIL imagetools: want exit 1, got 0
+FAIL oras: want exit 1, got 0
+FAIL image-tag: want exit 1, got 0
+FAIL secrets-word-in-run: want exit 1, got 0
+FAIL github-token-in-run: want exit 1, got 0
+FAIL secrets-in-comment: want exit 1, got 0
+FAIL expression-other-line: want exit 1, got 0
+hosted_publish_check_test: 31 failure(s)
