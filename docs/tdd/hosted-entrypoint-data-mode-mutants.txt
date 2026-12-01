@@ -1,0 +1,22 @@
+# yhh-372 mutation checks of the entrypoint's data-directory tightening, run with YH_HOST_TEST_ONLY=datamode sh scripts/hosted_entrypoint_host_test.sh (host sh, stubs; baseline passes, exit=0). One mutant each, restored exactly; raw failing lines, 2026-11-30.
+
+## m1 the chmod removed (the chmod call replaced by `true`, so the line still prints)
+FAIL loose: the directory is drwxr-xr-x, want drwx------
+FAIL loose: restore saw 'drwxr-xr-x', want drwx------
+hosted_entrypoint_host_test: 2 failure(s)
+exit=1
+
+## m2 chmod regardless of owner (the -O check replaced by -d)
+FAIL other-uid: chmod was called on a directory owned by another uid
+FAIL other-uid: no 'left as is' line in the output
+hosted_entrypoint_host_test: 2 failure(s)
+exit=1
+
+## m3 a symlink followed (the -L check pointed at a path that is not there)
+FAIL symlink: the target is drwx------
+FAIL symlink: chmod was called through a symlink
+FAIL symlink: no 'left as is' line in the output
+hosted_entrypoint_host_test: 3 failure(s)
+exit=1
+
+## ordering: the "loose: restore saw 0700" case reads the mode the stub restore sees, so a tightening that is missing or runs after the restore fails it (m1 shows that line failing)

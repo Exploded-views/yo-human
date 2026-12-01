@@ -9,7 +9,8 @@
 # Nothing here separates them by uid: the three processes run as one user, so a compromised server
 # could still read /proc/<pid>/environ of its siblings (a follow-up, which needs a root start).
 # The names of secrets are never printed here, and neither are their values or the environment.
-# POSIX sh and busybox applets only (env, sed, sleep): this runs in a distroless image with busybox.
+# POSIX sh and busybox applets only (env, sed, sleep, and ls and chmod through /bin/busybox): this
+# runs in a distroless image with busybox.
 
 # cloudflared binds its metrics server to every interface by default; pin it to loopback. The
 # address lives in a lowercase name that no tool reads: cloudflared reads TUNNEL_METRICS itself, and
@@ -94,13 +95,42 @@ keep_env() {
   done
 }
 
+# serve refuses a data directory looser than 0700, and the image's /data and a mounted volume's root
+# are usually 0755. So before anything starts, take group and other access off the directory when
+# this user owns it. It only ever tightens (go-rwx adds no bit), never touches a directory owned by
+# another uid (serve's own refusal then reports it) and never follows a symlink. A failed chmod does
+# not stop the start: serve's check decides. The path and the busybox are variables for the host test.
+data_dir=${ENTRYPOINT_DATA_DIR:-/data}
+bb=${ENTRYPOINT_BUSYBOX:-/bin/busybox}
+if [ -L "$data_dir" ]; then
+  echo "data directory is a symlink, left as is"
+elif [ -d "$data_dir" ]; then
+  if [ ! -O "$data_dir" ]; then
+    echo "data directory owned by another user, left as is"
+  else
+    # the mode string's group and other triplets (characters 5 to 10) are all dashes when it is tight
+    dm_mode=$("$bb" ls -ld "$data_dir" 2>/dev/null)
+    dm_mode=${dm_mode%% *}
+    case $dm_mode in
+    ????------*) ;;
+    *)
+      if "$bb" chmod go-rwx "$data_dir" 2>/dev/null; then
+        echo "data directory tightened to 0700"
+      else
+        echo "data directory could not be tightened, left as is"
+      fi
+      ;;
+    esac
+  fi
+fi
+
 # A replica that does not exist yet (the first start) or a database that does (a restart) is not an
 # error; any other failure stops the start, so a server never opens an empty database over a
 # replica it could not read. Restore gets what Litestream needs (its replica credentials), and not
 # the tunnel token or the app's secrets.
 (
   keep_env PATH HOME PWD SHLVL SSL_CERT_FILE 'LITESTREAM_*' 'AWS_*'
-  exec litestream restore -if-db-not-exists -if-replica-exists /data/bus.db
+  exec litestream restore -if-db-not-exists -if-replica-exists "$data_dir/bus.db"
 ) || exit 1
 
 # cloudflared's environment: the token and what the binary needs, nothing else.
