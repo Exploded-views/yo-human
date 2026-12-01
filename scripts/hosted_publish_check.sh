@@ -14,7 +14,7 @@
 #   permissions      the one top-level permissions is `permissions: {}`
 #   job-permissions  one job, whose permissions are exactly `contents: read` and `packages: write`
 #   guard            the job has `if: github.ref == 'refs/heads/main'` and no other job condition
-#   pin              every `uses:` is `owner/repo@<40 hex sha>`, optionally with a trailing comment
+#   pin              the only `uses:` is `actions/checkout@<40 hex sha>`, optionally with a comment
 #   expression       `${{` only in OWNER: ${{ github.repository_owner }}, COMMIT_SHA: ${{ github.sha }}
 #                    and GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}; never `\x24` or `$'` in a run block
 #   secrets          `secrets` and `github.token` (any case) appear only in that GITHUB_TOKEN line,
@@ -23,10 +23,43 @@
 #                    skopeo, imagetools, oras or --all-tags, and IMAGE is set once, tagged by the sha
 #   latest           the tag latest appears nowhere (the runner label ubuntu-latest is not a tag)
 # Exit: 0 all hold, 1 a rule failed, 2 usage or a read error.
+#
+# Two hard layers sit above the line rules. bytes: the file is LF and printable ASCII, so it has no
+# line break or hidden character that a YAML reader sees and the line rules do not. workflow-hash:
+# the file's exact sha256 is the constant below, and any other content is refused. Threat model:
+# the pin catches any drift, including forms no line rule thought of; a deliberate change to the
+# workflow then shows in review as an edit of this constant beside the workflow edit. The line
+# rules stay as a second layer and give a readable message. The Makefile targets the workflow runs
+# are outside this check.
+pinned_sha256=13baade9dfdd373d5575de53b922c5c127ba7f60168be748e6b269b474786980
 set -u
 [ $# -le 1 ] || { echo "usage: hosted_publish_check.sh [FILE]" >&2; exit 2; }
 file=${1:-$(cd "$(dirname "$0")/.." && pwd)/.github/workflows/hosted-image-publish.yml}
 [ -f "$file" ] && [ -r "$file" ] || { echo "hosted_publish_check: cannot read $file" >&2; exit 2; }
+
+bad=0
+
+# Layer 1, bytes: LF and printable ASCII only. A lone CR, NEL, U+2028 or any control byte is a line
+# break or a hidden character to some YAML readers and not to the line rules below.
+badline=$(LC_ALL=C grep -a -n -v '^[ -~]*$' "$file" | head -n 1 | cut -d: -f1)
+if [ -n "$badline" ]; then
+  echo "bytes: line $badline has a byte outside LF and printable ASCII"
+  bad=1
+fi
+
+# Layer 2, the pin: the workflow's exact sha256. HOSTED_PUBLISH_CHECK_PIN=skip is for this check's
+# own test script, which runs fixtures that are not the workflow; nothing else sets it.
+if [ "${HOSTED_PUBLISH_CHECK_PIN:-}" != skip ]; then
+  if command -v sha256sum >/dev/null 2>&1; then
+    got=$(sha256sum <"$file" | cut -d' ' -f1)
+  else
+    got=$(shasum -a 256 <"$file" | cut -d' ' -f1)
+  fi
+  if [ "$got" != "$pinned_sha256" ]; then
+    echo "workflow-hash: $file changed (sha256 ${got:-unknown}, pinned $pinned_sha256); update pinned_sha256 in scripts/hosted_publish_check.sh in the same reviewed change"
+    bad=1
+  fi
+fi
 
 out=$(awk '
 function fail(rule, msg) { print rule ": " msg; bad = 1 }
@@ -60,9 +93,9 @@ function end_step() {
   sec_step = 0; login_step = 0
 }
 BEGIN {
-  e_owner = "OWNER: ${{ github.repository_owner }}"
-  e_sha = "COMMIT_SHA: ${{ github.sha }}"
-  e_token = "GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}"
+  e_owner = "      OWNER: ${{ github.repository_owner }}"
+  e_sha = "      COMMIT_SHA: ${{ github.sha }}"
+  e_token = "          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}"
   guard = "if: github.ref == \047refs/heads/main\047"
   bad_value_chars = "&*!{}[]?|>\\\"\047"
 }
@@ -81,18 +114,19 @@ BEGIN {
 
   low = tolower(line)
   trimmed = line; sub(/^[ \t]+/, "", trimmed); sub(/[ \t]+$/, "", trimmed)
-  named = (trimmed == e_owner || trimmed == e_sha || trimmed == e_token)
+  # the three expression lines, as exact untrimmed text, and never as run content
+  named = (!cont && (line == e_owner || line == e_sha || line == e_token))
 
   # the token and expressions, on every line, comments and run content included
   if (index(low, "secrets") || index(low, "github.token")) {
-    if (trimmed == e_token) { sec_step++; secrets_total++ }
+    if (!cont && line == e_token) { sec_step++; secrets_total++ }
     else fail("secrets", "secrets and github.token may appear only in the login step GITHUB_TOKEN line (line " NR ")")
   }
   if (index(line, "${{") && !named) fail("expression", "line " NR " has an expression that is not one of the three allowed lines")
   if (index(line, "\\x24") || index(line, "$\047")) fail("expression", "line " NR " spells a dollar sign by escape or $-quote")
 
   if (!comment && !blank) {
-    if (index(line, "docker login")) login_step = 1
+    if (cont && index(line, "docker login")) login_step = 1
     if (line ~ /docker[ ]+tag/ || line ~ /image[ ]+tag/ || line ~ /image[ ]+push/ || index(line, "--all-tags")) {
       fail("push", "docker tag, image push, image tag and --all-tags are not allowed (line " NR ")")
     }
@@ -179,8 +213,8 @@ BEGIN {
   if (line ~ /^[ \t]*(- +)?uses:/) {
     v = line; sub(/^[ \t]*(- +)?uses:/, "", v); v = strip(v)
     n = split(v, parts, "@")
-    if (n != 2 || length(parts[2]) != 40 || parts[2] !~ /^[0-9a-f]+$/ || parts[1] !~ /^[A-Za-z0-9._-]+\/[A-Za-z0-9._\/-]+$/) {
-      fail("pin", "uses: " v " is not owner/repo@<40-hex commit sha> (line " NR ")")
+    if (n != 2 || length(parts[2]) != 40 || parts[2] !~ /^[0-9a-f]+$/ || parts[1] != "actions/checkout") {
+      fail("pin", "uses: " v " is not actions/checkout@<40-hex commit sha>, the only action allowed (line " NR ")")
     }
   }
 }
@@ -201,7 +235,6 @@ END {
 rc=$?
 [ -z "$out" ] || printf '%s\n' "$out"
 
-bad=0
 [ "$rc" = 0 ] || bad=1
 
 # the tag latest: any non-comment line that has latest and is not part of a -latest label

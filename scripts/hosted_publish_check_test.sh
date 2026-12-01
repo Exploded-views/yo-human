@@ -382,6 +382,7 @@ if [ -n "$users" ]; then echo "FAIL pin-skip-unused: set or named in: $users"; e
         OWNER: ${{ github.repository_owner }}'; bad owner-line-wrong-indent expression )
 ( EXTRA="      - name: note
         env:
+          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
           note: docker login"; bad login-text-is-not-login secrets )
 ( USES="      - uses: actions/checkout@$sha # v7.0.1
       - uses: anyone/action@$sha"; bad second-action-pinned pin )
