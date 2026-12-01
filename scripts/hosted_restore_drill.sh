@@ -57,7 +57,9 @@ alive() {
 }
 
 # stop: end the replicate process this script started (TERM, then, after stop_secs, KILL for its
-# whole process group, by the PGID recorded at start) and reap it.
+# whole process group, by the PGID recorded at start) and reap it. It returns 1 when the KILL could
+# not be sent, and never exits: it also runs from the EXIT trap, where an exit would skip the
+# removal of the temp directory and replace the exit status.
 stop() {
   [ -n "$pid" ] || return 0
   kill -TERM "$pid" 2>/dev/null
@@ -75,7 +77,7 @@ stop() {
       pid=
       pgid=
       echo "hosted_restore_drill: could not kill the litestream process group $kg" >&2
-      exit 1
+      return 1
     fi
   fi
   wait "$pid" 2>/dev/null
@@ -167,7 +169,7 @@ while [ "$i" -lt "$items" ]; do
   if grep -q '"isError":true' "$tmp/post.out"; then fail "post $i: the tool call failed: $(cut -c1-300 "$tmp/post.out")"; fi
 done
 
-stop
+stop || fail "the litestream process group could not be ended"
 
 rm -f "$db" "$db-wal" "$db-shm"
 [ ! -e "$db" ] || fail "the database could not be deleted"
