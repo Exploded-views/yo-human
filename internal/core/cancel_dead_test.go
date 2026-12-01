@@ -48,6 +48,7 @@ func TestResolveDeadLettersACancelTheProviderRefusedWhenTheSendWasSlow(t *testin
 
 func checkResolveDeadLettersARefusedCancel(t *testing.T, e *env) {
 	t.Helper()
+	e.unhurried()
 	p := e.with(e.cfg, map[string]channel.Channel{"phone": failingCancel{e.fakes["phone"], channel.Permanent}})
 	r, err := p.Resolve(context.Background(), "disk", "")
 	if !cancelFailure(err, "phone", errors.New("provider refused")) || r.Status != core.StatusResolved || !strings.Contains(joinErrs(r), "phone:dead:provider refused") {
@@ -65,7 +66,7 @@ func checkResolveDeadLettersARefusedCancel(t *testing.T, e *env) {
 }
 
 func TestResolveRetriesACancelThatFailedForNow(t *testing.T) {
-	e := scheduledEnv(t)
+	e := scheduledEnv(t).unhurried()
 	p := e.with(e.cfg, map[string]channel.Channel{"phone": failingCancel{e.fakes["phone"], channel.Transient}})
 	r, err := p.Resolve(context.Background(), "disk", "")
 	if !cancelFailure(err, "phone", errors.New("provider refused")) || !strings.Contains(joinErrs(r), "phone:queued:provider refused") {
