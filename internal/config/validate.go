@@ -110,7 +110,8 @@ func Check(c *Config, reg channel.Registry) []*problem.Problem {
 	out := checkChannels(c, reg)
 	out = append(out, checkLevels(c, reg)...)
 	out = append(out, checkShim(c)...)
-	return append(out, checkLogPaths(c)...)
+	out = append(out, checkLogPaths(c)...)
+	return append(out, checkHostedURL(c)...)
 }
 
 func checkChannels(c *Config, reg channel.Registry) []*problem.Problem {

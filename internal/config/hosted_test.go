@@ -32,8 +32,9 @@ func TestProjectLayerMayNotSetTheHostedURL(t *testing.T) {
 
 func TestExplicitFileOutsideTheUserDirMayNotSetTheHostedURL(t *testing.T) {
 	dir := canon(t, t.TempDir())
-	p := config.Paths{Explicit: write(t, dir, "c.yaml", hostedBody), Cwd: dir, UserDir: filepath.Join(dir, "user")}
-	_, _, err := config.Load(p, registry(), truster{})
+	file := write(t, dir, "c.yaml", hostedBody)
+	p := config.Paths{Explicit: file, Cwd: dir, UserDir: filepath.Join(dir, "user")}
+	_, _, err := config.Load(p, registry(), truster{file: sha(t, file)}) // trusted, and still refused
 	wantHostedRefused(t, err, "explicit file outside the user directory")
 }
 

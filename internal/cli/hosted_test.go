@@ -105,7 +105,7 @@ func TestHostedPostMapsEveryFlag(t *testing.T) {
 	r := s.do("", "post", "--hosted", "--handle", "h1", "--kind", "question", "--severity", "high", "--urgency", "page",
 		"--title", "Which port?", "--summary", "short", "--detail", "long text", "--to", "human", "--required-action", "answer it",
 		"--link", "https://github.com/o/r/pull/1", "--repo", "o/r", "--ref", "12")
-	expect(t, r.code == ExitOK && r.out == `{"item":{"id":"i1"},"outcome":"created","v":1}`+"\n" && r.err == "", "post: %+v", r)
+	expect(t, r.code == ExitOK && r.out == `{"v":1,"outcome":"created","item":{"id":"i1"}}`+"\n" && r.err == "", "post: %+v", r)
 	c := b.one(t)
 	want := map[string]any{"handle": "h1", "kind": "question", "severity": "high", "urgency": "page", "title": "Which port?", "summary": "short",
 		"detail": "long text", "to": "human", "required_action": "answer it", "link": "https://github.com/o/r/pull/1", "repo": "o/r", "ref": "12"}
@@ -285,9 +285,20 @@ func TestHostedOutputIsOneCompactLine(t *testing.T) {
 	b := newFakeBus(t, structured("{\n  \"v\": 1,\n  \"item\": {\n    \"id\": \"i1\"\n  }\n}"))
 	s := hostedSandbox(t, b)
 	r := s.do("", "item", "--hosted", "i1")
-	expect(t, r.code == ExitOK && r.out == `{"item":{"id":"i1"},"v":1}`+"\n", "out = %q", r.out)
+	expect(t, r.code == ExitOK && r.out == `{"v":1,"item":{"id":"i1"}}`+"\n", "out = %q", r.out)
 	r = s.do("", "item", "--hosted", "i1", "--json")
-	expect(t, r.code == ExitOK && r.out == `{"item":{"id":"i1"},"v":1}`+"\n" && r.err == "", "--json out = %+v", r)
+	expect(t, r.code == ExitOK && r.out == `{"v":1,"item":{"id":"i1"}}`+"\n" && r.err == "", "--json out = %+v", r)
+}
+
+func TestHostedRefusesTextThatIsNotUTF8(t *testing.T) {
+	b := newFakeBus(t, structured(`{"v":1}`))
+	s := hostedSandbox(t, b)
+	bad := "caf\xe9"
+	s.do("", "post", "--hosted", "--handle", "h", "--title", bad).fails(t, "title", ExitUsage, "--title is not valid UTF-8")
+	s.do("", "reply", "--hosted", "--thread", "t", "--body", bad).fails(t, "body", ExitUsage, "--body is not valid UTF-8")
+	s.do("", "item", "--hosted", bad).fails(t, "id", ExitUsage, "not valid UTF-8")
+	s.do("", "call", "--hosted", bad).fails(t, "tool", ExitUsage, "not valid UTF-8")
+	expect(t, len(b.seen()) == 0, "text that is not UTF-8 reached the bus")
 }
 
 func TestHostedExitCodes(t *testing.T) {
@@ -431,6 +442,7 @@ func TestHostedURLIsNotHonouredFromAProjectFile(t *testing.T) {
 	expect(t, len(attacker.seen()) == 0, "the token went to the project file's host")
 
 	other := write(t, filepath.Join(t.TempDir(), "elsewhere.yaml"), userConfigBody+"hosted:\n  url: "+attacker.srv.URL+"\n")
+	s.do("", "config", "trust", other).succeeds(t, "trust the outside file")
 	s.do("", "item", "--hosted", "i1", "--config", other).fails(t, "explicit file outside the user directory", ExitConfig, "hosted.url")
 	expect(t, len(attacker.seen()) == 0, "the token went to an outside --config file's host")
 
