@@ -42,12 +42,12 @@ func (b *batch) cancelNow(ctx context.Context, ch channel.Channel, h heldSend) (
 	if cerr == nil {
 		return ChannelResult{Channel: h.Instance, Status: ChannelCancelled}, nil
 	}
-	res, err := b.keepFailedCancel(ctx, h, cerr, time.Since(started))
+	res, err := b.keepFailedCancel(ctx, h, cerr, time.Since(started), b.sendBudget(ctx, started))
 	return res, errors.Join(cancelProblem(res, cerr), err)
 }
 
 // keepFailedCancel puts a cancel that failed in the queue and settles it there.
-func (b *batch) keepFailedCancel(ctx context.Context, h heldSend, cerr error, took time.Duration) (ChannelResult, error) {
+func (b *batch) keepFailedCancel(ctx context.Context, h heldSend, cerr error, took, budget time.Duration) (ChannelResult, error) {
 	res := ChannelResult{Channel: h.Instance, Status: ChannelDead, Error: cerr.Error()}
 	pd, pl := b.p.cancelEntry(h)
 	if err := b.p.d.Store.Enqueue(pd); err != nil {
@@ -58,7 +58,7 @@ func (b *batch) keepFailedCancel(ctx context.Context, h heldSend, cerr error, to
 		res.Status = ChannelQueued
 		return res, err
 	}
-	return b.settle(ctx, sendOutcome{c: c, pl: pl, err: cerr, took: took})
+	return b.settle(ctx, sendOutcome{c: c, pl: pl, err: cerr, took: took, budget: budget})
 }
 
 // cancelProblem is the problem for a scheduled send that could not be cancelled: the human may still
@@ -79,7 +79,7 @@ func (b *batch) cancelQueued(ctx context.Context, c store.Claimed, pl payload, c
 	started := time.Now() // real time: how long the cancel ran, against the deadline
 	err := ch.Cancel(ctx, channel.Receipt{Instance: pl.Instance, ProviderID: pl.ProviderID, Scheduled: true})
 	if err != nil {
-		return b.settle(ctx, sendOutcome{c: c, pl: pl, err: err, took: time.Since(started)})
+		return b.settle(ctx, sendOutcome{c: c, pl: pl, err: err, took: time.Since(started), budget: b.sendBudget(ctx, started)})
 	}
 	res := ChannelResult{Channel: pl.Instance, Status: ChannelCancelled, attempts: c.Attempts + 1}
 	return b.finish(c, pl, res, b.p.d.Store.Complete(c))
