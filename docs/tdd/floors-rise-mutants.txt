@@ -55,3 +55,26 @@ M9 Makefile ci-base recipe: BASE=origin/main sh scripts/ci-base.sh (was BASE=$(B
    exit=1
 # cibaserecipe, the stalecibase sha check and the stalemf probe case (stalemf failed in the RED run) were
 # characterization or RED as noted in floors-rise-red.txt; M9 is what shows cibaserecipe bites.
+
+# fu-yhh-27 (ruling ev-2158): raw failing lines of M8b, M10 and M11 (sh scripts/floors_rise_test.sh, line
+# restored, git diff empty after each). The 40-hex shas of the indented lines are left out.
+M8b Makefile: BASE ?= origin/main (was BASE ?= refs/remotes/origin/main)   KILLED
+   FAIL stale: exit 0, want 1
+       floors-rise: base <sha> (origin/main)
+   FAIL stalemf: the probe read 'origin/main' under MAKEFLAGS=' -- BASE=HEAD', want refs/remotes/origin/main
+   FAIL stalemakefiles: the probe read 'origin/main' under MAKEFILES naming a makefile that sets BASE, want refs/remotes/origin/main
+   FAIL stalegnumf: the probe read 'origin/main' under GNUMAKEFLAGS=-w, want refs/remotes/origin/main
+   FAIL cibaserecipe: the ci-base recipe line is 'BASE=origin/main sh scripts/ci-base.sh', want BASE=refs/remotes/origin/main sh scripts/ci-base.sh
+   floors_rise_test: 5 case(s) failed
+   exit=1
+M10 Makefile ci-base recipe: BASE=refs/remotes/origin/main sh scripts/ci-base.sh (was BASE=$(BASE))   KILLED
+   FAIL cibasesentinel: the ci-base recipe line is 'BASE=refs/remotes/origin/main sh scripts/ci-base.sh', want BASE=probe-sentinel sh scripts/ci-base.sh
+   floors_rise_test: 1 case(s) failed
+   exit=1
+M11 floors_rise_test.sh probe_base: -u MAKEFILES dropped   KILLED
+   FAIL stalemakefiles: the probe read 'makefiles-leak' under MAKEFILES naming a makefile that sets BASE, want refs/remotes/origin/main
+   floors_rise_test: 1 case(s) failed
+   exit=1
+# cibasesentinel (with M10) shows the recipe passes $(BASE) on, which cibaserecipe alone cannot: a hard-coded
+# BASE=refs/remotes/origin/main passes cibaserecipe. stalegnumf passes at once under GNU Make 3.81 (GNUMAKEFLAGS
+# is a make 4.x variable), so no mutant of its -u is recorded; M8b above shows it reads the default.
