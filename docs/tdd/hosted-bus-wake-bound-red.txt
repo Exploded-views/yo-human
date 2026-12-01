@@ -23,7 +23,11 @@ $ go test -race ./internal/hosted/bus/ -run 'TestWakeBound|WakesOn' -count=1 -v
 PASS
 
 Mutant (answers.go Answers: the wake case replaced by a channel nothing closes, so the waiter can
-only return on timeout), after the fix, still fails:
+only return on timeout), after the fix, still fails. The run was filtered to four tests, which is
+why four are listed; the other wake tests (Supersede, Reply, Relay, KeepsWaitingThroughOwnEvents)
+were not in the filter:
+
+$ go test ./internal/hosted/bus/ -run 'TestWakeBound|TestAnswersLongPollWakesOn(Answer|Approval|Commit)$' -count=1 -v
 
     answers_poll_test.go:75: waiter: no return within 5s
 --- FAIL: TestAnswersLongPollWakesOnCommit (5.01s)
@@ -35,3 +39,19 @@ only return on timeout), after the fix, still fails:
 --- FAIL: TestAnswersLongPollWakesOnApproval (5.01s)
 FAIL
 (mutant reverted; the production file is unchanged by this commit)
+
+Review fix (PR #84, F1): the 2 s wakeBound lets a waiter that re-reads on its own tick shorter than
+2 s pass every wake test. TestAnswersParkedWaiterDoesNotReread parks a waiter with no write and
+requires exactly one store read over 2.5 s. Mutant: in Answers, `case <-time.After(500 *
+time.Millisecond):` added (empty body) beside `case <-wake:`, so the waiter re-reads every 500 ms.
+
+$ go test ./internal/hosted/bus/ -run 'TestAnswers|TestWakeBound' -count=1 -v
+
+    answers_wake_test.go:94: reads after 2.5s with no write = 5, want 1: the waiter must wake on a commit, not on a tick
+--- FAIL: TestAnswersParkedWaiterDoesNotReread (2.52s)
+FAIL
+
+That is the only failing test: every wake test (Commit, Answer, Approval, Supersede, Reply, Relay,
+TestWakeBoundExcludesASlowWrite) passes under this mutant, so the wake tests alone do not catch it.
+The mutant was reverted. The "never fired" assertion on the fake timer was dropped: only the test
+can send on it, so it could not trip; the injected timer itself rules out a timeout wake.
