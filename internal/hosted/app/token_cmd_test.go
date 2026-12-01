@@ -17,7 +17,7 @@ import (
 	"github.com/Exploded-views/yo-human/internal/hosted/db"
 )
 
-var tokenRE = regexp.MustCompile(`yh[narhdx]_[a-z2-7]{52}`)
+var tokenRE = regexp.MustCompile(`yh[narhdxq]_[a-z2-7]{52}`)
 
 type adminEnv struct {
 	t    *testing.T
