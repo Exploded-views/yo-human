@@ -78,10 +78,10 @@ pick() {
 
 # row RESOLVE K HOST URL VALUES: one table line; a missing header field is 0.
 row() {
-  r=$1 k=$2 h=$3 u=$4
+  rrs=$1 rk=$2 rh=$3 ru=$4
   shift 4
   set -- $*
-  printf '%s %s %s %s %s %s %s\n' "$r" "$k" "$h" "$u" "$1" "$2" "${3:-0}"
+  printf '%s %s %s %s %s %s %s\n' "$rrs" "$rk" "$rh" "$ru" "$1" "$2" "${3:-0}"
 }
 
 wk=/.well-known/oauth-protected-resource/mcp
@@ -116,6 +116,8 @@ run() {
   got=$?
   if [ "$got" != "$want" ]; then
     fail "$name: want exit $want, got $got"
+    [ ! -s "$t/log" ] || sed 's/^/     /' "$t/log"
+    [ ! -s "$t/out" ] || sed 's/^/     /' "$t/out"
     return
   fi
   if [ -n "$rule" ] && ! grep -q "^FAIL $rule " "$t/out"; then

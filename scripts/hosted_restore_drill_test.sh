@@ -100,10 +100,19 @@ run() {
   got=$?
   if [ "$got" != "$want" ]; then
     fail "$name: want exit $want, got $got"
+    sed 's/^/     /' "$t/err"
     return 1
   fi
+  if [ -n "$want_err" ] && ! grep -q -- "$want_err" "$t/err"; then
+    fail "$name: it failed, but not with '$want_err'"
+    sed 's/^/     /' "$t/err"
+    want_err=
+    return 1
+  fi
+  want_err=
   echo "ok   $name (exit $got)"
 }
+want_err=
 
 # nolitestream: PATH without litestream, exit 2 and exactly one line on stderr.
 PATH="$t/empty" /bin/sh "$script" >"$t/out" 2>"$t/err"
@@ -123,18 +132,23 @@ if [ "$got" = 2 ]; then echo "ok   usage (exit 2)"; else fail "usage: want exit 
 
 run drill-pass 0 STUB_MODE=ok
 
+want_err='restore left no database'
 run restore-nothing 1 STUB_MODE=norestore
 
 # Two items: first a drill that posts 2 and keeps the replicated database (it fails, as 2 is not 3),
 # then a drill whose restore brings that 2-item database back.
+want_err='does not hold 3 items'
 run posts-two 1 STUB_MODE=save STUB_SAVE="$t/two.db" YH_DRILL_ITEMS=2
 if [ -s "$t/two.db" ]; then
+  want_err='does not hold 3 items'
   run restore-two-items 1 STUB_MODE=fixed STUB_FIXED="$t/two.db"
 else
   fail "restore-two-items: no 2-item database was kept"
 fi
 
+want_err='not integrity ok'
 run check-without-integrity 1 STUB_MODE=ok YH_DRILL_BIN="$t/wrapbin/yo-human-hosted" WRAP_CHECK="items: 3"
+want_err='not integrity ok'
 run check-bad-integrity 1 STUB_MODE=ok YH_DRILL_BIN="$t/wrapbin/yo-human-hosted" WRAP_CHECK="integrity: damaged
 items: 3"
 
