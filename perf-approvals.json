@@ -1,0 +1,13 @@
+{
+  "note": "Entries are added only with the owner's words quoted verbatim and the date given, and are reviewed. An entry allows one p95 to median switch (scenario, both statistics, the exact new budget) against --base-budgets; once the base has the median it is inert.",
+  "approvals": [
+    {
+      "scenario": "hosted-selfcheck",
+      "from": "p95",
+      "to": "median",
+      "budget_ms": 25,
+      "owner_words": "perf median ok",
+      "date": "2026-12-01"
+    }
+  ]
+}

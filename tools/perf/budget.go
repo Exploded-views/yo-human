@@ -209,6 +209,10 @@ func sortedKeys[V any](m map[string]V) []string {
 	return keys
 }
 
+// switchMessage is the violation for a scenario switched from p95 to median; CheckBaseApproved
+// lets an owner's approval waive exactly this one.
+const switchMessage = "statistic switched p95 → median"
+
 // CheckBase fails when cur loosens base: a raised budget, binary_bytes or ci_headroom, fewer
 // runs, a removed budget, or a scenario switched from p95 to median. A median never exceeds the
 // p95 of the same samples, so a median bound is looser than a p95 bound of the same number and
@@ -224,7 +228,7 @@ func CheckBase(cur, base Budgets) []Violation {
 		case !ok:
 			vs = append(vs, Violation{name, "budget removed"})
 		case !old.IsMedian() && now.IsMedian():
-			vs = append(vs, Violation{name, "statistic switched p95 → median"})
+			vs = append(vs, Violation{name, switchMessage})
 		case now.Ms() > old.Ms():
 			vs = append(vs, Violation{name, fmt.Sprintf("budget raised %dms → %dms", old.Ms(), now.Ms())})
 		}

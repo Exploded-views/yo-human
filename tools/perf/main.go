@@ -89,6 +89,7 @@ func runWith(args []string, stdout, stderr io.Writer, scs []Scenario, ci bool, m
 	fs.SetOutput(stderr)
 	path := fs.String("budgets", "perf-budgets.json", "budgets file")
 	binPath := fs.String("binary", "dist/yo-human", "the built binary whose size is budgeted")
+	approvalsPath := fs.String("approvals", "perf-approvals.json", "owner approvals of a p95 to median switch, read with --base-budgets; a missing file holds none")
 	basePath := fs.String("base-budgets", "", "budgets file from the merge base; raising a budget or headroom, lowering runs, or removing a budget fails")
 	if err := fs.Parse(args); err != nil {
 		_, _ = fmt.Fprintln(stderr, "usage: perf [--budgets F] [--base-budgets F] [--binary F]")
@@ -106,7 +107,12 @@ func runWith(args []string, stdout, stderr io.Writer, scs []Scenario, ci bool, m
 			_, _ = fmt.Fprintln(stderr, "perf:", err)
 			return 2
 		}
-		vs = CheckBase(b, base)
+		approvals, err := ReadApprovals(*approvalsPath)
+		if err != nil {
+			_, _ = fmt.Fprintln(stderr, "perf:", err)
+			return 2
+		}
+		vs = CheckBaseApproved(b, base, approvals)
 	}
 	sized, err := weigh(stdout, *binPath, b.BinaryBytes)
 	if err != nil {
