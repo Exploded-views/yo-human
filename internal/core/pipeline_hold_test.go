@@ -174,6 +174,17 @@ func checkNewMessageBeforeBacklog(t *testing.T, afterDeadline time.Duration) {
 }
 
 func TestBacklogEntryTakenByAnotherProcessIsSkipped(t *testing.T) {
+	checkBacklogEntryTakenByAnotherProcess(t, 0)
+}
+
+// The first send takes 800ms (slow disk and network on a slow runner): the entry another process took
+// is still skipped, however long the flush has been running.
+func TestBacklogEntryTakenByAnotherProcessIsSkippedWhenTheFirstSendIsSlow(t *testing.T) {
+	checkBacklogEntryTakenByAnotherProcess(t, 800*time.Millisecond)
+}
+
+func checkBacklogEntryTakenByAnotherProcess(t *testing.T, slow time.Duration) {
+	t.Helper()
 	cfg := levelsCfg(time.Second, page(retry5, "a"))
 	cfg.IncidentTTL, cfg.Levels[0].Reminder = time.Hour, time.Second     // the second notify is a reminder: the same incident
 	e := newEnvW(t, cfg, map[string]channel.Capabilities{"a": human}, 1) // one at a time, so the second entry is still queued when the first is sent
@@ -188,6 +199,7 @@ func TestBacklogEntryTakenByAnotherProcessIsSkipped(t *testing.T) {
 	e.fakes["a"].SendFunc = func(context.Context, channel.Message, channel.SendSpec) (channel.Receipt, error) {
 		// Another process resolves the incident while this one is mid-flush: the entries
 		// not yet claimed are gone from the queue.
+		time.Sleep(slow)
 		if _, err := e.st.CancelIncident("k"); err != nil {
 			t.Error(err)
 		}
