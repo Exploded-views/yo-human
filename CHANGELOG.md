@@ -15,10 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `reserved_by`. `yo-human-hosted registry set|list` manages the crews' sessions, id prefixes and
   roles (local only, never over MCP). Cross-crew addressing is not allowed yet. The tools are off
   unless `YH_CREW_TOOLS=on`, to be set only on a bus whose MCP listener is reachable solely by
-  sessions on its own host; a walled swarm is refused (`forbidden`). `registry set` refuses reserved
-  session names and the id prefixes `w`, `ob` and `th`. An inbox read looks at no more than 1,000
-  messages, and a filtered read's `next` is its starting cursor; `thread` by scope returns a
-  `reply_count` and no replies.
+  sessions on its own host, with no off-host replica or backup; a walled swarm is refused
+  (`forbidden`). `registry set` refuses reserved session names and the id prefixes `w`, `ob` and
+  `th`. An inbox call looks at no more than 1,000 messages and returns, with a new `resume` field to
+  pass as `since` to carry on (a filtered read's `next` is its starting cursor, the safe ack point);
+  `thread` returns the true `reply_count`, and by scope no replies.
 
 ## [v0.3.0] - 2026-11-04
 

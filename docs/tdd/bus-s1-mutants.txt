@@ -322,3 +322,158 @@ FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	4.656s
 exit=1
 KILLED by TestSendRequiredFields
 
+# Second review (Opus FIX on 5f16536, the rebuilt series): the scan cap now ends a call (resume cursor), the inbox query is bound to the
+# crew and indexed, reply_count by id is the true count. Each mutant is one line, applied to the committed code, tested with
+# go test -count=1 -timeout 60s on the packages named, and restored exactly with the edit tool. Raw output follows each mutant.
+
+mutant 31b: the db never reports a capped scan (db/crew.go CrewInbox: `Capped: n >= q.Scan` -> `Capped: false`; go test ./internal/hosted/db/ ./internal/hosted/bus/)
+--- FAIL: TestCrewInboxScanIsBounded (0.04s)
+    crew_test.go:288: cap before the match = [false 3 false <nil>], want [false 3 true <nil>]
+    crew_test.go:288: cap exactly at the end = [false 6 false <nil>], want [false 6 true <nil>]
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	2.406s
+--- FAIL: TestInboxCappedScanReturnsAtOnceEvenWithAWait (5.07s)
+    crew_review_test.go:130: a capped read with a wait: no return within 5s
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	23.846s
+FAIL
+exit=1
+KILLED by TestCrewInboxScanIsBounded (db) and TestInboxCappedScanReturnsAtOnceEvenWithAWait (bus, which now fails within 5 s with a message)
+
+mutant 32b: a capped scan does not end the call (bus/crew_inbox.go waitInbox: `wait == 0 || page.Capped {` -> `wait == 0 {`; go test ./internal/hosted/bus/)
+--- FAIL: TestInboxCappedScanReturnsAtOnceEvenWithAWait (5.15s)
+    crew_review_test.go:130: a capped read with a wait: no return within 5s
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	30.582s
+FAIL
+exit=1
+KILLED by TestInboxCappedScanReturnsAtOnceEvenWithAWait, in 5 s with a message (the first version of this test hung until the package timeout)
+
+mutant 33b: a filtered read's next is the last seq looked at (bus/crew_inbox.go waitInbox next: `if filtered {` -> `if filtered && false {`; go test ./internal/hosted/bus/ ./internal/hosted/web/)
+--- FAIL: TestFilteredReadIsNotAnAckPoint (0.01s)
+    crew_review_test.go:89: kinds filter = [2 3 3], want [2 0 3]
+    crew_review_test.go:92: scope filter = 3, want 0
+--- FAIL: TestFilteredReadPastACappedWindowReachesALaterMatch (0.02s)
+    crew_review_test.go:155: the first window = [0 3 3], want [0 0 3]
+    crew_review_test.go:158: the next window = [1 6 6], want [1 3 6]
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	14.888s
+--- FAIL: TestInboxToolReadsAndAcks (0.04s)
+    tools_crew_test.go:132: a filtered read's next and resume = [2 2], want [0 2]
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/web	5.554s
+FAIL
+exit=1
+KILLED by TestFilteredReadIsNotAnAckPoint, TestFilteredReadPastACappedWindowReachesALaterMatch and TestInboxToolReadsAndAcks
+
+mutant 38: resume is not set on a returned page (bus/crew_inbox.go waitInbox: `Resume: page.Through}` -> `Resume: 0}`; go test ./internal/hosted/bus/ ./internal/hosted/web/)
+--- FAIL: TestFilteredReadIsNotAnAckPoint (0.04s)
+    crew_review_test.go:89: kinds filter = [2 0 0], want [2 0 3]
+--- FAIL: TestInboxScanIsBounded (0.04s)
+    crew_review_test.go:110: the first read, which finds nothing in its 3 = [0 3 0], want [0 3 3]
+    crew_review_test.go:114: the second read = [[] 3 0], want [[fyi] 6 6]
+--- FAIL: TestInboxCappedScanReturnsAtOnceEvenWithAWait (0.03s)
+    crew_review_test.go:131: the capped read = [<nil> 0 3 0 0], want [<nil> 0 3 3 0]
+    crew_review_test.go:134: the read after the cap = [<nil> 0 0 0], want [<nil> 1 6 0]
+--- FAIL: TestFilteredReadPastACappedWindowReachesALaterMatch (0.01s)
+    crew_review_test.go:155: the first window = [0 0 0], want [0 0 3]
+    crew_review_test.go:158: the next window = [0 0 0], want [1 3 6]
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	10.017s
+--- FAIL: TestInboxToolReadsAndAcks (0.03s)
+    tools_crew_test.go:130: resume is the seq to carry on from = 0, want 2
+    tools_crew_test.go:132: a filtered read's next and resume = [0 0], want [0 2]
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/web	5.089s
+FAIL
+exit=1
+KILLED by TestInboxScanIsBounded, TestInboxCappedScanReturnsAtOnceEvenWithAWait, TestFilteredReadPastACappedWindowReachesALaterMatch, TestFilteredReadIsNotAnAckPoint and TestInboxToolReadsAndAcks
+
+mutant 39: resume is not set on a timed-out wait (bus/crew_inbox.go waitInbox: `Resume: r.After}` -> `Resume: 0}`; go test ./internal/hosted/bus/)
+--- FAIL: TestInboxCappedScanReturnsAtOnceEvenWithAWait (0.02s)
+    crew_review_test.go:140: the timed-out wait = [<nil> 0 6 0], want [<nil> 0 6 6]
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	15.621s
+FAIL
+exit=1
+KILLED by TestInboxCappedScanReturnsAtOnceEvenWithAWait
+
+mutant 40: the resume field is not passed to the wire (web/tools_crew.go crewInbox: `res.Next, res.Resume}` -> `res.Next, 0}`; go test ./internal/hosted/web/)
+--- FAIL: TestInboxToolReadsAndAcks (0.03s)
+    tools_crew_test.go:130: resume is the seq to carry on from = 0, want 2
+    tools_crew_test.go:132: a filtered read's next and resume = [0 0], want [0 2]
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/web	4.741s
+FAIL
+exit=1
+KILLED by TestInboxToolReadsAndAcks
+
+mutant 30b: thread by scope returns the replies (bus/crew_thread.go threads: `if err == nil && id != "" {` -> `if err == nil && true {`; go test ./internal/hosted/bus/ ./internal/hosted/web/)
+--- FAIL: TestThreadByScopeBoundsTheResponse (0.01s)
+    crew_thread_test.go:62: by scope: replies and count = [2 2], want [0 2]
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	9.154s
+--- FAIL: TestThreadTool (0.07s)
+    tools_crew_test.go:205: by scope: replies and reply_count = [[map[body:got it by:b class: created:2026-10-28T09:30:02Z crew:crew dep: detail: due: eta: id: kind:ack model: needs: re:aa-1@1 rev:0 scope: seq:2 state: sup: to:a via: writer:b]] 1], want [[] 1]
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/web	4.357s
+FAIL
+exit=1
+KILLED by TestThreadByScopeBoundsTheResponse and TestThreadTool
+
+mutant 41: reply_count is capped at the page size (db/crew.go CrewReplyCount: `SELECT COUNT(*)` -> `SELECT MIN(COUNT(*), 200)`; go test ./internal/hosted/bus/)
+--- FAIL: TestThreadByIDReplyCountIsTheTrueCount (0.07s)
+    crew_review_test.go:169: replies and reply_count = [200 200], want [200 201]
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	9.174s
+FAIL
+exit=1
+KILLED by TestThreadByIDReplyCountIsTheTrueCount
+
+mutant 42: the (crew, writer) index is useless to the query (db/migrations/0006_crew.sql: `(crew, writer) WHERE id <> ''` -> `(crew, writer, seq) WHERE id <> '' AND seq < 0`; go test ./internal/hosted/db/)
+--- FAIL: TestCrewInboxQueryPlan (0.01s)
+    crew_test.go:308: inbox query plan:
+        5<-0 SEARCH crew_messages USING INDEX crew_messages_by_crew (crew=? AND seq>? AND seq<?)
+        24<-0 LIST SUBQUERY 1
+        28<-24 SEARCH r USING INDEX crew_messages_by_scope (crew=?)
+        41<-24 CREATE BLOOM FILTER
+        53<-0 LIST SUBQUERY 2
+        56<-53 SCAN json_each VIRTUAL TABLE INDEX 1:
+        65<-53 CREATE BLOOM FILTER
+    crew_test.go:313: the roots the reader wrote are not found by the (crew, writer) index:
+        5<-0 SEARCH crew_messages USING INDEX crew_messages_by_crew (crew=? AND seq>? AND seq<?)
+        24<-0 LIST SUBQUERY 1
+        28<-24 SEARCH r USING INDEX crew_messages_by_scope (crew=?)
+        41<-24 CREATE BLOOM FILTER
+        53<-0 LIST SUBQUERY 2
+        56<-53 SCAN json_each VIRTUAL TABLE INDEX 1:
+        65<-53 CREATE BLOOM FILTER
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	1.840s
+FAIL
+exit=1
+KILLED by TestCrewInboxQueryPlan (the plan falls back to crew_messages_by_scope)
+
+mutant 43: the subquery is correlated with the outer row again (db/crew.go inboxQuery: `r.crew = ?` -> `r.crew = crew_messages.crew`, and the arg dropped from inboxArgs; go test ./internal/hosted/db/ ./internal/hosted/bus/)
+--- FAIL: TestCrewInboxQueryPlan (0.03s)
+    crew_test.go:308: inbox query plan:
+        5<-0 SEARCH crew_messages USING INDEX crew_messages_by_crew (crew=? AND seq>? AND seq<?)
+        23<-0 LIST SUBQUERY 2
+        26<-23 SCAN json_each VIRTUAL TABLE INDEX 1:
+        35<-23 CREATE BLOOM FILTER
+        49<-0 CORRELATED LIST SUBQUERY 1
+        52<-49 SEARCH r USING INDEX crew_messages_by_writer (crew=? AND writer=?)
+    crew_test.go:310: the inbox query has a correlated subquery:
+        5<-0 SEARCH crew_messages USING INDEX crew_messages_by_crew (crew=? AND seq>? AND seq<?)
+        23<-0 LIST SUBQUERY 2
+        26<-23 SCAN json_each VIRTUAL TABLE INDEX 1:
+        35<-23 CREATE BLOOM FILTER
+        49<-0 CORRELATED LIST SUBQUERY 1
+        52<-49 SEARCH r USING INDEX crew_messages_by_writer (crew=? AND writer=?)
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	2.061s
+ok  	github.com/Exploded-views/yo-human/internal/hosted/bus	9.030s
+FAIL
+exit=1
+KILLED by TestCrewInboxQueryPlan only (the bus tests pass: the results are the same, only the cost differs, which is why the plan is pinned)
+
