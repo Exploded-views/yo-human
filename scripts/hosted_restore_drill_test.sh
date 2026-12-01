@@ -310,8 +310,13 @@ n=0
 until [ -s "$t/pids" ] && grep -q '/healthz' "$t/curl.log" || [ "$n" -ge 40 ]; do sleep 0.5; n=$((n + 1)); done
 sleep 1
 kill -HUP "$dpid" 2>/dev/null
+# The wait is bounded: a watchdog (its own pid, ended below) kills a drill that ignores the HUP.
+( sleep 30; kill -KILL "$dpid" 2>/dev/null ) &
+wdog=$!
 wait "$dpid"
 got=$?
+kill "$wdog" 2>/dev/null
+wait "$wdog" 2>/dev/null
 if [ "$got" != 129 ]; then fail "hup: want exit 129, got $got"; else echo "ok   hup (exit 129)"; fi
 for o in 0 1; do
   n=0

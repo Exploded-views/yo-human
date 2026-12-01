@@ -66,7 +66,18 @@ stop() {
     sleep 1
     n=$((n + 1))
   done
-  if alive "$pid"; then kill -KILL -- "-$pgid" 2>/dev/null; fi
+  if alive "$pid"; then
+    # `-s KILL --` is the form dash, bash and busybox all parse; dash rejects `-KILL --`. A KILL
+    # that was sent cannot be ignored, so the wait below ends; a KILL that was not sent (the group
+    # is gone and the pid is not, or kill failed) must not reach a wait that could hang.
+    if ! kill -s KILL -- "-$pgid" 2>/dev/null; then
+      kg=$pgid
+      pid=
+      pgid=
+      echo "hosted_restore_drill: could not kill the litestream process group $kg" >&2
+      exit 1
+    fi
+  fi
   wait "$pid" 2>/dev/null
   pid=
   pgid=
