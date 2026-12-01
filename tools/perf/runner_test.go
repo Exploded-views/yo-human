@@ -140,8 +140,9 @@ func TestOnlyLinuxHasAnOverlay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(b.Runners["linux"].Budgets) != 11 || len(b.Runners) != 1 {
-		t.Errorf("runners = %+v, want exactly the 11 linux entries and no darwin one", b.Runners)
+	darwin := b.Runners["darwin"]
+	if len(b.Runners["linux"].Budgets) != 11 || len(b.Runners) != 2 || len(darwin.Budgets) != 0 || !darwin.WarnOnly || b.Runners["linux"].WarnOnly {
+		t.Errorf("runners = %+v, want the 11 linux entries (blocking) and a darwin entry with only warn_only", b.Runners)
 	}
 }
 

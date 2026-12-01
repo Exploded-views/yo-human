@@ -94,7 +94,8 @@ type RunnerApproval struct {
 	Item       string                    `json:"item"`
 	OwnerWords string                    `json:"owner_words"`
 	Date       string                    `json:"date"`
-	Scenarios  map[string]RunnerApproved `json:"scenarios"`
+	Scenarios  map[string]RunnerApproved `json:"scenarios,omitempty"`
+	WarnOnly   bool                      `json:"warn_only,omitempty"`
 }
 
 // RunnerApproved is one scenario of a RunnerApproval: the base's effective CI ceiling and the new budget.

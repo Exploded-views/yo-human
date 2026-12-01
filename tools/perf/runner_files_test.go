@@ -13,15 +13,21 @@ import (
 // origin/main holds before this change), and the committed approvals must allow exactly this change.
 func TestTheCommittedOverlayPassesTheBaseRuleWithTheCommittedApproval(t *testing.T) {
 	cur, base, approvals := committedChange(t)
-	if len(approvals) != 1 || approvals[0].Runner != "linux" || approvals[0].Item != linuxApproval.Item ||
+	if len(approvals) != 2 || approvals[0].Runner != "linux" || approvals[0].Item != linuxApproval.Item ||
 		approvals[0].OwnerWords != linuxApproval.OwnerWords || approvals[0].Date != linuxApproval.Date {
-		t.Fatalf("runner approvals = %+v, want exactly the owner's linux one", approvals)
+		t.Fatalf("runner approvals = %+v, want the owner's linux one, then the darwin warn_only one", approvals)
+	}
+	if a := approvals[1]; a.Runner != "darwin" || !a.WarnOnly || a.OwnerWords != "perf a" || a.Date != "2026-12-01" || a.Item != "" || len(a.Scenarios) != 0 {
+		t.Errorf("second runner approval = %+v, want exactly darwin, warn_only, \"perf a\", 2026-12-01, no item", a)
 	}
 	if vs := CheckBaseRunners(cur, base, approvals); len(vs) != 0 {
 		t.Errorf("committed files: got %v, want none", runnerViolations(vs))
 	}
-	if vs := CheckBaseRunners(cur, base, nil); len(vs) != 11 {
-		t.Errorf("without the approval: got %d violations, want 11", len(vs))
+	if vs := CheckBaseRunners(cur, base, nil); len(vs) != 12 {
+		t.Errorf("without the approvals: got %d violations, want 12 (11 overlays and warn_only)", len(vs))
+	}
+	if vs := CheckBaseRunners(cur, base, approvals[:1]); len(vs) != 1 {
+		t.Errorf("with only the linux approval: got %v, want the darwin warn_only refused", runnerViolations(vs))
 	}
 }
 
@@ -42,8 +48,8 @@ func committedChange(t *testing.T) (cur, base Budgets, approvals []RunnerApprova
 
 func TestTheCommittedApprovalBindsEachBaseCeilingAndNewBudget(t *testing.T) {
 	cur, base, approvals := committedChange(t)
-	if len(approvals) != 1 {
-		t.Fatalf("runner approvals = %+v, want one", approvals)
+	if len(approvals) != 2 {
+		t.Fatalf("runner approvals = %+v, want two", approvals)
 	}
 	for name, ov := range cur.Runners["linux"].Budgets {
 		from := int(math.Round(float64(base.Budgets[name].Ms()) * base.CIHeadroom))

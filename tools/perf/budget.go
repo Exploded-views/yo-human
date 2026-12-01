@@ -108,7 +108,12 @@ type Budgets struct {
 // Runner is one runner's overlay: CI ceilings measured on that runner, each in the same statistic
 // as the scenario's default budget.
 type Runner struct {
-	Budgets map[string]Budget `json:"budgets"`
+	Budgets map[string]Budget `json:"budgets,omitempty"`
+
+	// WarnOnly makes a timing miss on this runner in CI a warning, not a failure. The runner keeps
+	// its own budgets (the defaults times the headroom, or its overlay); a missing scenario or
+	// budget, the binary size and the base rule still fail.
+	WarnOnly bool `json:"warn_only,omitempty"`
 }
 
 // runnerGOOS is the runner the overlay is looked up for; a test replaces it.

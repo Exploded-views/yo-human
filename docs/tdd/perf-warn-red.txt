@@ -1,0 +1,12 @@
+# what this is: tools/perf warn-only runners (the owner's decision "perf a", 2026-12-01: ubuntu blocks, macOS is measured against its own budgets and reported as warnings), against code where `warn_only` is a parsed field that nothing reads, RED
+# command: go test ./tools/perf/ -count=1
+--- FAIL: TestWarnOnlyRunnerReportsAMissAsAWarningAndExitsZero
+    exit 1 (darwin, CI, warn_only, 25 ms against 10 ms x 2.0 on both measurements); want 0 with "::warning::perf x: p95 25.0ms over budget 20.0ms (warn-only on this runner)"
+    the step summary has only the re-measure line, lacking the warning text
+    stdout still prints the failure "x: p95 25.0ms > budget 20.0ms"
+--- FAIL: TestANewWarnOnlyNeedsTheOwnersApproval: no approval and false to true: got [], want warn_only refused
+--- FAIL: TestOnlyTheExactApprovalAllowsWarnOnly: another runner, other words, no words, another date, no date, not a warn_only, the linux approval: got [], want warn_only refused
+--- FAIL: TestTheWarnOnlyApprovalIsInertOnceTheBaseHasIt: dropping warn_only and putting it back: got [], want it refused
+--- FAIL: TestOnlyLinuxHasAnOverlay, TestTheCommittedOverlayPassesTheBaseRuleWithTheCommittedApproval, TestTheCommittedApprovalBindsEachBaseCeilingAndNewBudget: the committed files have no darwin warn_only entry and no darwin approval yet
+# passing at once (they pin behaviour that must not change): darwin without warn_only exits 1; linux over budget exits 1 with a darwin warn_only entry; not CI ignores warn_only; binary_bytes over budget and a missing scenario still fail on a warn_only runner; a warn_only entry with no budgets is read; true to false and the entry removed need no approval; a warn_only already in the base needs none.
+# design: a timing miss that survives the existing re-measure, on a runner with warn_only in CI, prints a GitHub `::warning::` line and writes the same text to GITHUB_STEP_SUMMARY, and the run exits 0. Only a violation of a scenario that has both a budget and a result is a timing miss; a missing budget or scenario, a bad file, binary_bytes and --base-budgets still fail. The base rule: a runner entry whose warn_only goes from false or absent to true fails unless a runner approval binds runner "darwin", warn_only true, the owner's words "perf a" and the date 2026-12-01 (no item, no scenarios); true to false needs none and the approval is inert once the base has warn_only.
