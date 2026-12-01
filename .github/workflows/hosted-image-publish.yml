@@ -7,7 +7,8 @@ name: hosted-image-publish
 # package private: the owner sets it public in the package settings after the first run. The ref
 # guard stops mistakes, not a writer who edits this file on a branch. scripts/hosted_publish_check.sh
 # holds the rules this file keeps (workflow_dispatch only, the main-only guard, minimal permissions,
-# every action pinned by sha, no expression in a run block, no latest tag, one tagged push);
+# the only action, actions/checkout, pinned by sha, no expression in a run block, no latest tag, one
+# tagged push) and pins this file's sha256, so any edit here must also edit that pin;
 # `make scripts-test` runs its tests.
 on:
   workflow_dispatch:

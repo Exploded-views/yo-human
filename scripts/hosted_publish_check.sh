@@ -28,10 +28,12 @@
 # line break or hidden character that a YAML reader sees and the line rules do not. workflow-hash:
 # the file's exact sha256 is the constant below, and any other content is refused. Threat model:
 # the pin catches any drift, including forms no line rule thought of; a deliberate change to the
-# workflow then shows in review as an edit of this constant beside the workflow edit. The line
-# rules stay as a second layer and give a readable message. The Makefile targets the workflow runs
-# are outside this check.
-pinned_sha256=13baade9dfdd373d5575de53b922c5c127ba7f60168be748e6b269b474786980
+# workflow then shows in review as an edit of this constant beside the workflow edit. That holds
+# only if the ci `secrets` job (which runs `make scripts-test`, and so this check) is a required
+# check on main and main takes changes only through reviewed pull requests; the pin makes a
+# change visible, it does not stop one a reviewer approves. The line rules stay as a second layer
+# and give a readable message. The Makefile targets the workflow runs are outside this check.
+pinned_sha256=fbf98d89c1811cb0e20e3da6d8362521757b68cc776c8115d4ec080ca3de75fb
 set -u
 [ $# -le 1 ] || { echo "usage: hosted_publish_check.sh [FILE]" >&2; exit 2; }
 file=${1:-$(cd "$(dirname "$0")/.." && pwd)/.github/workflows/hosted-image-publish.yml}
@@ -48,8 +50,19 @@ if [ -n "$badline" ]; then
 fi
 
 # Layer 2, the pin: the workflow's exact sha256. HOSTED_PUBLISH_CHECK_PIN=skip is for this check's
-# own test script, which runs fixtures that are not the workflow; nothing else sets it.
-if [ "${HOSTED_PUBLISH_CHECK_PIN:-}" != skip ]; then
+# own test script, which runs fixtures that are not the workflow; nothing else sets it. It is
+# refused, and the pin still enforced, when the file checked is the real workflow or no file is given.
+skip_pin=0
+if [ "${HOSTED_PUBLISH_CHECK_PIN:-}" = skip ]; then
+  real=$(cd "$(dirname "$0")/.." && pwd)/.github/workflows/hosted-image-publish.yml
+  if [ $# -eq 0 ] || [ "$file" -ef "$real" ]; then
+    echo "workflow-hash: the pin skip is refused on the real workflow; the pin is enforced"
+    bad=1
+  else
+    skip_pin=1
+  fi
+fi
+if [ "$skip_pin" = 0 ]; then
   if command -v sha256sum >/dev/null 2>&1; then
     got=$(sha256sum <"$file" | cut -d' ' -f1)
   else
