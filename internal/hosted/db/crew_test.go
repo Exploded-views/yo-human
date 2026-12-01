@@ -268,7 +268,7 @@ func TestCrewRepliesAndByScopeStayInTheCrew(t *testing.T) {
 		eqs(t, "CrewReplies of another crew", len(foreign), 0)
 		roots, err := x.CrewByScope("crew", "s", 10)
 		eqs(t, "CrewByScope", []any{len(roots), roots[0].ID, err}, []any{1, "aa-1", nil})
-		foreign, _ = x.CrewByScope("other", "s", 10)
+		foreign, _ = x.CrewByScope("other", "other-scope", 10) // a scope only crew's aa-2 has
 		eqs(t, "CrewByScope of another crew", len(foreign), 0)
 		return nil
 	})
