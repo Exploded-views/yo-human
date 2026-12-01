@@ -75,6 +75,11 @@ newmod allowed
 put internal/core/ok.go "package core\n\nimport (\n\t_ \"net/mail\"\n\t_ \"net/netip\"\n)\n"
 check "net/url, net/mail and net/netip are allowed" 0
 
+newmod busclient
+put cmd/yo-human/bus.go "package main\n\nimport _ \"$M/internal/busclient\"\n"
+put internal/busclient/busclient.go "package busclient\n\nimport (\n\t_ \"net\"\n\t_ \"net/http\"\n)\n"
+check "internal/busclient may import the network" 0
+
 newmod thirdparty
 put go.mod "module $M\n\ngo 1.27\n\nrequire example.com/evil v0.0.0\n\nreplace example.com/evil => ./thirdparty/evil\n"
 put thirdparty/evil/go.mod "module example.com/evil\n\ngo 1.27\n"

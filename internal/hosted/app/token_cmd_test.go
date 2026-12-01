@@ -22,6 +22,7 @@ var tokenRE = regexp.MustCompile(`yh[narhdx]_[a-z2-7]{52}`)
 type adminEnv struct {
 	t    *testing.T
 	path string
+	vars map[string]string // environment variables beyond YH_DB_PATH
 }
 
 func newAdmin(t *testing.T) adminEnv {
@@ -33,7 +34,25 @@ func (a adminEnv) env(k string) string {
 	if k == "YH_DB_PATH" {
 		return a.path
 	}
-	return ""
+	return a.vars[k]
+}
+
+// withVars returns a copy of the environment with the given variables set.
+func (a adminEnv) withVars(kv ...string) adminEnv {
+	m := map[string]string{}
+	for k, v := range a.vars {
+		m[k] = v
+	}
+	for i := 0; i < len(kv); i += 2 {
+		m[kv[i]] = kv[i+1]
+	}
+	a.vars = m
+	return a
+}
+
+// withBark sets all four YH_BARK_* variables, with fake values.
+func (a adminEnv) withBark() adminEnv {
+	return a.withVars("YH_BARK_URL", "https://bark.example.com", "YH_BARK_USER", "BARK-USER-FAKE", "YH_BARK_PASSWORD", "BARK-PASS-FAKE", "YH_BARK_DEVICE_KEY", "DEVICE-KEY-FAKE")
 }
 
 func (a adminEnv) run(args ...string) (code int, out, errs string) {

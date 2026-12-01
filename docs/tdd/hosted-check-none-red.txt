@@ -1,0 +1,19 @@
+# check with no Bark channel (ruling ev-2241): RED, against the code before the fix
+$ go test ./internal/hosted/app/ -run "TestCheck"
+--- FAIL: TestCheckReportsIntegrityAndCounts (0.01s)
+    check_cmd_test.go:16: code=0 err="" out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\n"
+--- FAIL: TestCheckWithNoBarkNamesTheQueuedRowsAndExitsZero (0.01s)
+    check_none_test.go:41: code=1 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: stuck\ndelivery_status: 0\ndelivery_failed: 0\ndelivery_pending: 1\n" err="yo-human-hosted: delivery is not healthy: see the delivery lines on stdout\n", want exit 0 and "delivery: none configured (1 queued)"
+    check_none_test.go:45: two rows: code=1 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: stuck\ndelivery_status: 0\ndelivery_failed: 0\ndelivery_pending: 2\n"
+--- FAIL: TestCheckWithNoBarkAndNothingQueuedSaysSoExplicitly (0.01s)
+    check_none_test.go:54: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\n" err="", want exit 0 and "delivery: none configured (0 queued)"
+--- FAIL: TestCheckRefusesAHalfConfiguredBarkLikeServe (0.03s)
+    check_none_test.go:79: without YH_BARK_URL: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\n" err="", want a config refusal naming the variables
+    check_none_test.go:79: without YH_BARK_USER: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\n" err="", want a config refusal naming the variables
+    check_none_test.go:79: without YH_BARK_PASSWORD: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\n" err="", want a config refusal naming the variables
+    check_none_test.go:79: without YH_BARK_DEVICE_KEY: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\n" err="", want a config refusal naming the variables
+    check_none_test.go:84: one variable: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\n" err="", want a config refusal naming the variables
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.607s
+FAIL
+exit=1

@@ -19,10 +19,14 @@ type Config struct {
 	Levels      []Level // quietest first
 	QuietHours  QuietHours
 	Shim        *Shim
+	Hosted      Hosted
 	Merged      map[string]any       // the merged files as written, before defaults; a secret field holds its {secret: name}
 	Origin      map[string]string    // setting path to the file it came from
 	OriginLayer map[string]LayerKind // setting path to the kind of layer that file was found as
 }
+
+// Hosted is where the hosted bus is, for the CLI's --hosted commands.
+type Hosted struct{ URL string }
 
 // LayerKind says how a config file was found, never inferred from its name.
 type LayerKind int

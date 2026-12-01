@@ -6,7 +6,7 @@
 # GOFLAGS, GOEXPERIMENT, GOAMD64, GOARM64 (the release uses their defaults) and the go env file
 # (GOENV=off: an empty GOFLAGS does not override a `go env -w GOFLAGS`) cleared, and GOWORK=off (a go.work in the module is refused instead). It fails when, for any
 # target, a non-standard package outside the channel implementations
-# (<module>/internal/channel/<name>, registry excluded), a third-party module included, imports
+# (<module>/internal/channel/<name>, registry excluded, and <module>/internal/busclient), a third-party module included, imports
 # net, a net/ package other than net/url, net/mail and net/netip, crypto/tls or log/syslog.
 # It proves this for those targets with cgo off, and nothing about other targets, cgo-on builds
 # (test binaries) or files the go tool does not build for them; the lint gates cover those.
@@ -37,6 +37,7 @@ while read -r os arch; do
     case "$pkg" in
       "$mod"/internal/channel/registry | "$mod"/internal/channel/registry/*) ;;
       "$mod"/internal/channel/*) continue ;; # an implementation (or transport): may use the network
+      "$mod"/internal/busclient) continue ;; # the CLI hosted target's one HTTP client
     esac
     for imp in $imports; do
       case "$imp" in
