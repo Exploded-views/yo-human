@@ -1,0 +1,59 @@
+# F7(a) mutation checks of the entrypoint forwarder, run with scripts/hosted_entrypoint_host_test.sh (host sh, stubs; baseline passes, exit=0). One mutant each, restored exactly; raw failing lines (the "Killed: 9" lines are the test's own watchdog), 2026-11-30.
+
+## m1 forwarder started when YH_OVERLAY_FORWARD is unset (if [ -n "$fwd" ] -> if :)
+FAIL unset: a forwarder started
+hosted_entrypoint_host_test: 1 failure(s)
+exit=1
+
+## m2 the MCP-port refusal skipped (port compared with the literal nope)
+scripts/hosted_entrypoint_host_test.sh: line 97: 45171 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: the MCP port (8081): want exit 78, got 137 (timed out: 1)
+FAIL refused: the MCP port (8081): a child started
+scripts/hosted_entrypoint_host_test.sh: line 97: 45716 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: the MCP port, another host: want exit 78, got 137 (timed out: 1)
+FAIL refused: the MCP port, another host: a child started
+scripts/hosted_entrypoint_host_test.sh: line 97: 46404 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: the port of YH_LISTEN_MCP: want exit 78, got 137 (timed out: 1)
+FAIL refused: the port of YH_LISTEN_MCP: a child started
+hosted_entrypoint_host_test: 6 failure(s)
+exit=1
+
+## m3 the loop no longer watches the forwarder (kill of the forwarder: no exit)
+scripts/hosted_entrypoint_host_test.sh: line 97: 48437 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL kill-fwd: want a non-zero exit, got 137 (timed out: 1)
+FAIL kill-fwd: serve, litestream or cloudflared kept running
+hosted_entrypoint_host_test: 2 failure(s)
+exit=1
+
+## m4 stop_children does not signal or wait for the forwarder (serve dies: forwarder lives)
+FAIL kill-serve: the forwarder kept running
+hosted_entrypoint_host_test: 1 failure(s)
+exit=1
+
+## m5 keep_env keeps YH_* and LITESTREAM_* for the forwarder (secret left in its environment)
+FAIL secrets: the forwarder's environment holds a secret or an app variable
+FAIL secrets: the forwarder has unexpected variables: YH_LISTEN_MCP YH_GITHUB_CLIENT_SECRET LITESTREAM_SECRET_ACCESS_KEY YH_OVERLAY_FORWARD
+hosted_entrypoint_host_test: 2 failure(s)
+exit=1
+
+## m6 the target taken from YH_LISTEN_APPROVE instead of YH_LISTEN_MCP
+FAIL set: the forwarder's argv is '-t 60 TCP-LISTEN:8080,bind=0.0.0.0,fork,reuseaddr TCP:127.0.0.1:8081', want '-t 60 TCP-LISTEN:8080,bind=0.0.0.0,fork,reuseaddr TCP:127.0.0.1:9100'
+scripts/hosted_entrypoint_host_test.sh: line 97: 53760 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: the port of YH_LISTEN_MCP: want exit 78, got 137 (timed out: 1)
+FAIL refused: the port of YH_LISTEN_MCP: a child started
+hosted_entrypoint_host_test: 3 failure(s)
+exit=1
+
+## m7 the host:port colon check removed
+scripts/hosted_entrypoint_host_test.sh: line 97: 77366 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: no host: want exit 78, got 137 (timed out: 1)
+FAIL refused: no host: a child started
+hosted_entrypoint_host_test: 2 failure(s)
+exit=1
+
+## m8 the upper port bound 65535 raised to 99999
+scripts/hosted_entrypoint_host_test.sh: line 97:  6953 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: a port over 65535: want exit 78, got 137 (timed out: 1)
+FAIL refused: a port over 65535: a child started
+hosted_entrypoint_host_test: 2 failure(s)
+exit=1
