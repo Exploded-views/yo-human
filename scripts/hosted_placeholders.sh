@@ -8,7 +8,8 @@
 #                      so does every YH_* setting (or one of 127.0.0.1:8081, :8080, /data/bus.db;
 #                      YH_DUET_REPLY_PUSH alone may also hold on or off, and YH_OVERLAY_FORWARD
 #                      alone 0.0.0.0:8080, by name)
-#   url-host           a URL names only a loopback address, example.com, example.org or a <placeholder>
+#   url-host           a URL names only a loopback address, example.com, example.org, socat's upstream
+#                      release host (www.dest-unreach.org) or a <placeholder>
 # Exit: 0 clean, 1 findings, 2 usage, a missing or empty directory, or a read error.
 set -u
 [ $# -le 1 ] || { echo "usage: hosted_placeholders.sh [DIR]" >&2; exit 2; }
@@ -56,7 +57,7 @@ prog='function report(rule) { printf "%s:%d: %s\n", name, FNR, rule }
     rest = substr(rest, RSTART + RLENGTH)
     sub(/^[^:]*:\/\//, "", auth)
     sub(/:[0-9]*$/, "", auth)
-    if (auth !~ /^(127\.0\.0\.1|localhost|example\.com|example\.org|<[a-z][a-z0-9-]*>)$/) report("url-host")
+    if (auth !~ /^(127\.0\.0\.1|localhost|example\.com|example\.org|www\.dest-unreach\.org|<[a-z][a-z0-9-]*>)$/) report("url-host")
   }
 }
 '

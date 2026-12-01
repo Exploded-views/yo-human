@@ -69,3 +69,13 @@ FAIL refused: the approval port, set: a child started
 FAIL refused: the approval port, set: the message does not name YH_OVERLAY_FORWARD and YH_LISTEN_APPROVE
 hosted_entrypoint_host_test: 6 failure(s)
 exit=1
+
+## socat built from source: the deploy-check mutants of the Dockerfile stage (each "ok" is a mutant killed: exit 1 naming the rule; the 4 FAILs are the digest rule, PIN-PENDING)
+ok   no-socat (exit 1)
+ok   socat-latest (exit 1)
+ok   socat-no-sha-arg (exit 1)
+ok   socat-no-sha-check (exit 1)
+ok   socat-not-static (exit 1)
+ok   socat-openssl (exit 1)
+ok   socat-readline (exit 1)
+ok   socat-libwrap (exit 1)

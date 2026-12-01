@@ -28,12 +28,24 @@ FROM litestream/litestream:0.5.17@sha256:4b02b9859a6b6b4087d8b8944e15f7e984bd795
 
 FROM cloudflare/cloudflared:2026.11.1@sha256:e613aadbc2d9511785d2e67a86b0c8ac18dd63a3f9af0d06faf04cbfdcb35f2d AS cloudflared
 
-# The overlay forwarder (entrypoint.sh runs it only when YH_OVERLAY_FORWARD is set). PIN-PENDING:
-# digest from hosted-image.yml, pinned after Opus review. Until then this FROM has a tag and no
-# digest, and `make hosted-deploy-check` fails its digest rule on purpose. The tag and path are
-# unverified from here (no pull on the author's machine): hosted-image.yml checks that the copied
-# binary is a static ELF, and the reviewer reads that line with the printed digest.
-FROM alpine/socat:1.8.0.3 AS socat
+# The overlay forwarder (entrypoint.sh runs it only when YH_OVERLAY_FORWARD is set), built from
+# socat's release tarball: no maintained image ships a static socat, and the final stage is distroless
+# static. OpenSSL, readline and libwrap are off, so the binary is a plain static TCP relay.
+# PIN-PENDING digest: hosted-image.yml prints the alpine digest, pinned after review. Until then this
+# FROM has a tag and no digest, and `make hosted-deploy-check` fails its digest rule on purpose.
+FROM alpine:3.22.2 AS socat
+ARG SOCAT_VERSION=1.8.0.3
+# PIN-PENDING: printed by CI (hosted-image.yml prints the tarball's sha256). Empty fails the build.
+ARG SOCAT_SHA256=
+RUN apk add --no-cache build-base linux-headers \
+    && wget -q -O /tmp/socat.tar.gz "https://www.dest-unreach.org/socat/download/socat-${SOCAT_VERSION}.tar.gz" \
+    && echo "${SOCAT_SHA256}  /tmp/socat.tar.gz" | sha256sum -c - \
+    && tar -xzf /tmp/socat.tar.gz -C /tmp \
+    && cd "/tmp/socat-${SOCAT_VERSION}" \
+    && ./configure --disable-openssl --disable-readline --disable-libwrap LDFLAGS=-static \
+    && make socat \
+    && strip socat \
+    && mkdir -p /out && cp socat /out/socat
 
 FROM busybox:1.37.0-musl@sha256:f6a95d611e0a8780fabdb2aec43e31275b2720dfefa3e41b16835bfc42454478 AS busybox
 RUN mkdir /out && cp /bin/busybox /out/busybox \
@@ -43,7 +55,7 @@ FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c
 COPY --from=busybox /out/ /bin/
 COPY --from=litestream /usr/local/bin/litestream /usr/local/bin/litestream
 COPY --from=cloudflared /usr/local/bin/cloudflared /usr/local/bin/cloudflared
-COPY --from=socat /usr/bin/socat /usr/local/bin/socat
+COPY --from=socat /out/socat /usr/local/bin/socat
 COPY --from=build /out/yo-human-hosted /app/yo-human-hosted
 # /data is owned by 65532 here, but a platform volume mounted over it is usually root-owned, and the
 # server then cannot create its database: the volume must be chowned to 65532 once (setup.md's job).
