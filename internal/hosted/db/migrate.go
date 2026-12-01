@@ -55,6 +55,13 @@ func migrate(ctx context.Context, d *sql.DB) error {
 	if err != nil {
 		return err
 	}
+	return migrateWith(ctx, d, ms)
+}
+
+// migrationCommitted is a test seam: nil in production, a test sets it to count commits.
+var migrationCommitted func()
+
+func migrateWith(ctx context.Context, d *sql.DB, ms []migration) error {
 	var have int
 	if err := d.QueryRowContext(ctx, "PRAGMA user_version").Scan(&have); err != nil {
 		return fmt.Errorf("db: read user_version: %w", err)
@@ -91,6 +98,9 @@ func apply(ctx context.Context, d *sql.DB, m migration) error {
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("db: migration %s: %w", m.name, err)
+	}
+	if migrationCommitted != nil {
+		migrationCommitted()
 	}
 	return nil
 }
