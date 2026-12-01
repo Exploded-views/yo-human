@@ -44,7 +44,7 @@ cat >"$T/serve" <<EOF
 if [ -n "\${ENTRYPOINT_DATA_DIR:-}" ] && [ -e "\$ENTRYPOINT_DATA_DIR/bus.db" ]; then
   m=\$(ls -ldH "\$ENTRYPOINT_DATA_DIR/bus.db" | cut -c1-10)
   case \$m in
-  ????------) ;;
+  ?[r-][w-]-------) ;; # perm &^ 0600 == 0: no x bit for the owner, nothing for group or other
   *)
     echo "db: database file is looser than 0600" >&2
     echo refused >$O/serve.refused
@@ -204,14 +204,15 @@ fi
 
 # a symlink is not followed, even to a loose directory this user owns
 mkdir "$T/d-real" && chmod 755 "$T/d-real"
+: >"$T/d-real/bus.db" && chmod 644 "$T/d-real/bus.db"
 ln -s "$T/d-real" "$T/d-link"
-if dm symlink "$T/d-link"; then
-  [ "$(modeof "$T/d-real")" = drwxr-xr-x ] && ok "symlink: the target stays 0755" || fail "symlink: the target is $(modeof "$T/d-real")"
-  [ "$(chmod_calls)" = 0 ] && ok "symlink: chmod is not called" || fail "symlink: chmod was called through a symlink"
-  grep -q 'data directory is a symlink, left as is' "$O/ep.out" && ok "symlink: the line says nothing was changed" || fail "symlink: no 'left as is' line in the output"
-  kill -TERM "$ep"
-  finish 10
-fi
+# the target holds a loose bus.db, which serve refuses, so the entrypoint ends: no dm, a plain start
+start TUNNEL_TOKEN=$TOKEN ENTRYPOINT_DATA_DIR="$T/d-link" ENTRYPOINT_BUSYBOX="$T/bin/busybox"
+finish 20
+[ "$(modeof "$T/d-real")" = drwxr-xr-x ] && ok "symlink: the target stays 0755" || fail "symlink: the target is $(modeof "$T/d-real")"
+[ "$(modeof "$T/d-real/bus.db")" = -rw-r--r-- ] && ok "symlink: a bus.db in the target stays 0644" || fail "symlink: the bus.db in the target is $(modeof "$T/d-real/bus.db")"
+[ "$(chmod_calls)" = 0 ] && ok "symlink: chmod is not called" || fail "symlink: chmod was called through a symlink"
+grep -q 'data directory is a symlink, left as is' "$O/ep.out" && ok "symlink: the line says nothing was changed" || fail "symlink: no 'left as is' line in the output"
 
 # --- the database files: a restore creates them under the umask, and serve refuses anything looser
 # than 0600 (db.go checkFile), so the restore runs under 077 and the entrypoint tightens what is there ---
@@ -225,13 +226,40 @@ if dm restore-new "$T/d-new" LITESTREAM_STUB_CREATE=1; then
   077 | 0077) ok "restore-new: the restore ran under umask 077" ;;
   *) fail "restore-new: the restore saw umask '$(cat "$O/restore.umask" 2>/dev/null)', want 077" ;;
   esac
+  if grep -q 'database file' "$O/ep.out" || [ "$(chmod_calls)" != 0 ]; then fail "restore-new: a line was printed or chmod was called"; else ok "restore-new: silent, no chmod"; fi
   kill -TERM "$ep"
   finish 10
 fi
 
-# an existing volume holds 0644 files from before: all three end 0600, one line each
+# the restore also leaves -wal and -shm: all three end 0600 with no chmod
+mkdir "$T/d-side" && chmod 700 "$T/d-side"
+if dm restore-side "$T/d-side" LITESTREAM_STUB_CREATE=1 LITESTREAM_STUB_SIDE=1; then
+  for f in bus.db bus.db-wal bus.db-shm; do
+    [ "$(modeof "$T/d-side/$f")" = -rw------- ] && ok "restore-side: $f ends 0600" || fail "restore-side: $f is $(modeof "$T/d-side/$f"), want -rw-------"
+  done
+  [ -s "$O/serve.pid" ] && [ ! -e "$O/serve.refused" ] && ok "restore-side: serve starts" || fail "restore-side: serve refused the database file"
+  if grep -q 'database file' "$O/ep.out" || [ "$(chmod_calls)" != 0 ]; then fail "restore-side: a line was printed or chmod was called"; else ok "restore-side: silent, no chmod"; fi
+  kill -TERM "$ep"
+  finish 10
+fi
+
+# serve refuses anything past 0600, the owner's x bit included: a 0755 and a 0700 bus.db end 0600
+for xm in 755 700; do
+  mkdir "$T/d-x$xm" && chmod 700 "$T/d-x$xm"
+  : >"$T/d-x$xm/bus.db" && chmod $xm "$T/d-x$xm/bus.db"
+  if dm "x-$xm" "$T/d-x$xm"; then
+    [ "$(modeof "$T/d-x$xm/bus.db")" = -rw------- ] && ok "x-$xm: a $xm bus.db ends 0600" || fail "x-$xm: bus.db is $(modeof "$T/d-x$xm/bus.db"), want -rw-------"
+    [ -s "$O/serve.pid" ] && [ ! -e "$O/serve.refused" ] && ok "x-$xm: serve starts" || fail "x-$xm: serve refused the database file"
+    grep -q 'database file bus.db tightened to 0600' "$O/ep.out" && ok "x-$xm: the line says 0600, and it is true" || fail "x-$xm: no 'tightened to 0600' line"
+    kill -TERM "$ep"
+    finish 10
+  fi
+done
+
+# an existing volume holds 0644 files from before (and a 0666 -wal): all three end 0600, one line each
 mkdir "$T/d-old" && chmod 700 "$T/d-old"
 for f in bus.db bus.db-wal bus.db-shm; do : >"$T/d-old/$f" && chmod 644 "$T/d-old/$f"; done
+chmod 666 "$T/d-old/bus.db-wal"
 if dm old-files "$T/d-old"; then
   for f in bus.db bus.db-wal bus.db-shm; do
     [ "$(modeof "$T/d-old/$f")" = -rw------- ] && ok "old-files: $f ends 0600" || fail "old-files: $f is $(modeof "$T/d-old/$f"), want -rw-------"
