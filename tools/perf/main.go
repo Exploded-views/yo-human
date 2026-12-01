@@ -62,8 +62,9 @@ var scenarios = []Scenario{
 	// A fresh database, one approval posted, recorded and read, with no network: the whole command.
 	// It fsyncs, so on a shared runner its p95 misses at random (65 to 131 ms against a 20 to 55 ms
 	// norm). Its budget is a median of 31 runs after 3 warm-ups (median_ms in perf-budgets.json):
-	// 25 ms, 50 ms in CI. A CI runner's median is about 30 ms and a developer Mac's 18 to 20 ms, so the
-	// budget has 1.25x to 1.7x of room, and a real 2x slowdown (60 ms in CI, about 38 ms locally) fails.
+	// 25 ms, 50 ms in CI. A developer Mac's median is 18 to 21 ms, so a real 2x slowdown (about 38 ms)
+	// fails locally; in CI it fails whenever the CI median is above 25 ms. The CI medians are recorded
+	// in docs/tdd/perf-median-red.txt.
 	{Name: "hosted-selfcheck", Argv: []string{"dist/yo-human-hosted", "selfcheck"}},
 }
 

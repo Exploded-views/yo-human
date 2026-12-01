@@ -150,8 +150,10 @@ func TestAMedianWarmUpThatExitsWrongIsStillAnError(t *testing.T) {
 	}
 }
 
-// What a real 2x slowdown does to hosted-selfcheck against the committed budget. A CI runner's typical
-// median for the command is 30 ms (its single runs range 20 to 55 ms); a developer Mac's, 19 ms (18.4 to 20.1 ms over four runs).
+// What a real 2x slowdown does to hosted-selfcheck against the committed budget. A developer Mac's
+// median is 19 ms (18.4 to 20.5 ms over five runs): measured. A CI runner's is assumed to be 30 ms
+// (its single runs range 20 to 55 ms); the measured CI medians are in docs/tdd/perf-median-red.txt,
+// and a 2x slowdown fails in CI only when the real one is above 25 ms.
 const (
 	ciTypicalMedian    = 30 * time.Millisecond
 	localTypicalMedian = 19 * time.Millisecond

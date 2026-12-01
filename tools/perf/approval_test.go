@@ -90,6 +90,13 @@ func TestApprovalDoesNotWaiveARaisedMedian(t *testing.T) {
 	if len(vs) != 1 || vs[0].String() != "hosted-selfcheck: budget raised 20ms → 25ms" {
 		t.Errorf("got %v, want [hosted-selfcheck: budget raised 20ms → 25ms]", vs)
 	}
+	// A base median has no p95, so an entry without from_ms (zero) must not match it either.
+	loose := selfcheckApproval
+	loose.FromMs = 0
+	vs = CheckBaseApproved(selfcheck(Budget{MedianMs: 25}), selfcheck(Budget{MedianMs: 20}), []Approval{loose})
+	if len(vs) != 1 || vs[0].String() != "hosted-selfcheck: budget raised 20ms → 25ms" {
+		t.Errorf("entry with no from_ms: got %v, want the raise refused", vs)
+	}
 }
 
 // Once the base has the median the entry is inert: a raised median is still refused.

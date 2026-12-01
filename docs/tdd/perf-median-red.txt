@@ -87,3 +87,6 @@ FAIL
 FAIL
 # exit code: 1
 # F2 (TestApprovalDoesNotWaiveARaisedMedian: base median 20 to median 25 with the entry is refused) and F3 (the re-measure of a median scenario gets n=31 and 3 warm-ups) pass against the current code: they pin mutants the reviewer found alive (the dropped `v.Message == switchMessage` guard; the re-measure back to `measure(s, b.Runs)`). They are checked by mutation below.
+# mutants after the fix (each reverted afterwards, baseline passes):
+#   F2: `v.Message == switchMessage &&` dropped in CheckBaseApproved. The base-median-20 test alone did not kill it, since from_ms 30 never matches a base median (p95 0); the entry without from_ms (zero, equal to that p95 of 0) was added, and then: FAIL TestApprovalDoesNotWaiveARaisedMedian: entry with no from_ms: got [], want the raise refused
+#   F3: the re-measure back to `measure(s, b.Runs)`: FAIL TestMedianFailsWhenHalfTheRunsAreSlow: measured with n=[31 3] warmups=[3 0], want n=[31 31] and warmups=[3 3]
