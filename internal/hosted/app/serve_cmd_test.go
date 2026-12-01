@@ -16,19 +16,6 @@ import (
 	"github.com/Exploded-views/yo-human/internal/hosted/web"
 )
 
-func freeAddr(t *testing.T) string {
-	t.Helper()
-	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	addr := ln.Addr().String()
-	if err := ln.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return addr
-}
-
 // freeAddrs returns n distinct loopback addresses. It opens all n listeners before closing any, so
 // the ports differ by construction.
 func freeAddrs(t *testing.T, n int) []string {
