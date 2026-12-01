@@ -18,7 +18,7 @@ import (
 // The keys the trust display renders. Anything else a file sets is listed under "also sets", so
 // the display fails closed; a test checks that every schema property is here.
 var (
-	topKeys   = []string{"version", "human", "deadline", "incident_ttl", "quiet_hours", "shim", "channels", "levels"}
+	topKeys   = []string{"version", "human", "deadline", "incident_ttl", "quiet_hours", "shim", "hosted", "channels", "levels"}
 	levelKeys = []string{"name", "use_when", "ask", "quiet_hours", "retry", "reminder", "send"}
 	sendKeys  = []string{"channel", "interruption", "options"}
 )

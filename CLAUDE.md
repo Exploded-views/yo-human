@@ -12,7 +12,7 @@ Status: the M0 scaffold and M1 (v1 notify) exist: `notify`, `resolve`, `flush`, 
 - `make test`: `go test -race ./...`
 - `make e2e`: the real binary (built with `-tags e2e`) against fake ntfy, Bark and PagerDuty servers
 - `make nohooks`: builds every `RELEASE_TARGETS` target as the release does and checks that none holds either e2e test hook; `make nodeps`: no target's binary links the JSON Schema library
-- `make lint`: `gofmt` check, `go vet ./...`, and `scripts/lint.sh` (golangci-lint per `RELEASE_TARGETS` target with cgo off and on; depguard enforces the layers, the CLI's and hosted mode's: `internal/hosted/` never imports the CLI side or the reverse, and only `internal/hosted/egress` makes outbound HTTP calls), then `go vet` and `golangci-lint` with `-tags e2e`
+- `make lint`: `gofmt` check, `go vet ./...`, and `scripts/lint.sh` (golangci-lint per `RELEASE_TARGETS` target with cgo off and on; depguard enforces the layers, the CLI's and hosted mode's: `internal/hosted/` never imports the CLI side or the reverse, except that test files of `internal/cli` may import hosted mode to pin the wire shape; outbound HTTP calls are made only by `internal/hosted/egress` on the hosted side, and on the CLI side by the channels and by `internal/busclient` (the CLI's `--hosted` commands, standard library only, imported only by `internal/cli`)), then `go vet` and `golangci-lint` with `-tags e2e`
 - `make lint-rules-test`: each depguard and forbidigo rule against its probes in a temp module, through `scripts/lint.sh`
 - `make release-net-check`: per release target, `go list -deps ./cmd/yo-human` with the release settings imports no network package outside the channel implementations
 - `RELEASE_TARGETS`: the release GOOS/GOARCH list every release-side gate reads
