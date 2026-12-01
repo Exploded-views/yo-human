@@ -12,12 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Hosted MCP contract (`docs/hosted/mcp-contract.md`): documents version 2 of the result shape, which
   adds the error codes `too_many` and `no_allow` (`prefix_not_writer` and `reserved_by` already ship
   at version 1 with the crew message tools). Results carry
-  `"v": 2` once the bus code that returns them lands; until then they stay `"v": 1`. Also: Duet's
-  `untrusted` mark is set by the bus from the credential, not taken from the poster; the MCP
+  `"v": 2` once the bus code that returns them lands; until then they stay `"v": 1`. Also: the MCP
   listener's address row names the overlay forwarder behind the portal; and `escalate` stops a need
-  at time-sensitive. Cloudflare Access replaces OAuth for
-  Duet (the Duet token, prefix `yhq_`, tentative), and Duet's `post` allows `digest` only, tells a
-  need from aware by item kind and refuses an `approval` (these land with the b3 code). The
+  at time-sensitive (lands with Task 11b). Cloudflare Access replaces OAuth for Duet (the Duet
+  token, prefix `yhq_`, tentative; lands with the portal's token work), and, with the b3 code, the
+  bus sets Duet's `untrusted` mark from the credential, and Duet's `post` allows `digest` only, tells
+  a need from aware by item kind and refuses an `approval`. The
   hosted-mode spec records P2 A plus B, the P3-B ladder, the overlay exposure, Access and "duet push
   no page", and the ratified containment text (the host trigger and the owner's zone, with B2
   ciphertext-only).
