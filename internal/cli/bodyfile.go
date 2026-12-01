@@ -27,11 +27,12 @@ func sameRegular(before, after os.FileInfo) bool {
 // takes its alternatives from the same rule as the body flags: inline, or - for stdin.
 var outsideFix = map[string]string{
 	"--body-file": "copy the text into the project, or pass it on stdin with --body -",
-	"--args-file": "copy the JSON into the project, pass it inline with --args-json '<json>', or on stdin with --args-json -",
+	"--args-file": "copy the JSON into the project, pass it inline with --args-json '<json>', " +
+		"or on stdin with --args-json -",
 }
 
-// openBody opens --body-file (or the file flag flagName names) once: a regular file that is not a config or secrets file and not in
-// the user config directory. Every decision is made on the opened descriptor's identity, never on
+// openBody opens --body-file (or the file flag flagName names) once: a regular file that is not a
+// config or secrets file and not in the user config directory. Every decision is made on the opened descriptor's identity, never on
 // path text (a case-insensitive filesystem has many spellings of one path). A path that does not
 // stat as a regular file is refused without being opened; the descriptor must be a regular file
 // and that same file. Identity alone is not enough: a filesystem may hand a freed inode number to
