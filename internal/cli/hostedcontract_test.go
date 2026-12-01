@@ -50,6 +50,15 @@ func (nodeTokens) TouchNode(string, time.Time) error {
 	return nil
 }
 
+// A node-only fake holds no Duet portal token.
+func (nodeTokens) LiveDuetPortal() (bus.DuetPortal, bool, error) {
+	return bus.DuetPortal{}, false, nil
+}
+
+func (nodeTokens) TouchDuetPortal(string, time.Time) error {
+	return nil
+}
+
 // startRealBus serves the MCP handler on a loopback listener and returns its url, a node's token
 // and the bus, so a test can act as Duet.
 func startRealBus(t *testing.T) (url, token string, b *bus.Bus) {
