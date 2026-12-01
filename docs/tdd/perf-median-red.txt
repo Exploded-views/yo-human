@@ -45,7 +45,7 @@ FAIL
 
 # fix round: the median of 31 is index 15, so 15 slow samples do not move it and 16 do. The RED test used 15 slow as the failing case; it was corrected to 16 slow (15 fast), and a case that 15 slow still passes was added.
 # budget reasoning, hosted-selfcheck, median_ms 25 (no p95_ms): 31 timed runs after 3 discarded warm-ups.
-#   data: single runs on shared CI runners 20 to 55 ms, with p95 misses of 65.6 and 83.6 ms (ubuntu), 72 ms (macOS) and 131 ms once. No CI median has been measured yet: the 30 ms used in the test is an assumption from those single runs.
+#   data: single runs on shared CI runners 20 to 55 ms, with p95 misses of 65.6 and 83.6 ms (ubuntu), 72 ms (macOS) and 131 ms once. (The first version of this record assumed a 30 ms CI median; it is superseded by the measured CI medians below, and the test now uses those.)
 #   `make perf` on a developer Mac, five runs: median 18.4, 20.1, 18.5, 18.8 and 20.5 ms (p95 19.7 ms before the change).
 #   25 ms is 1.2x the worst local median. A 2x slowdown (about 38 ms) fails locally. In CI the limit is 25 ms x 2.0 = 50 ms, so a 2x slowdown fails there only when the CI median is above 25 ms.
 #   TestARealDoubleSlowdownOfSelfcheckFails pins that against the committed budget with a local median of 19 ms and the measured CI medians below: a 2x slowdown fails locally and on macos-latest, and passes on ubuntu-latest (the documented gap).
