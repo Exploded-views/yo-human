@@ -13,7 +13,8 @@ import (
 
 // admin is one admin command's streams and environment. The admin commands read only
 // YH_DB_PATH, never the server's full configuration, so they run where the GitHub and Bark
-// settings are not set.
+// settings are not set. `check` learns whether a Bark channel is configured from what serve
+// recorded in the database, not from its own environment.
 type admin struct {
 	name           string
 	env            func(string) string
@@ -92,6 +93,12 @@ func (a admin) result(err error) int {
 		return ExitFailed
 	case db.IsConflict(err):
 		a.say("a live token with that name already exists")
+		return ExitFailed
+	case errors.Is(err, db.ErrPrefixTaken):
+		a.say("that prefix already belongs to another session")
+		return ExitFailed
+	case errors.Is(err, db.ErrSessionFixed):
+		a.say("that session is already registered under another crew or prefix; only its role can change")
 		return ExitFailed
 	case errors.Is(err, errDegraded):
 		a.say("%v", err)

@@ -201,10 +201,13 @@ func TestSendBudgetWithoutACallDeadlineIsTheConfiguredDeadline(t *testing.T) {
 	if got := core.SendBudget(context.Background(), e.p, time.Now()); got != 400*time.Millisecond {
 		t.Errorf("budget = %v; want the configured deadline when the context has none", got)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Hour)
+	// The context's deadline is tighter than the configured one: the budget is what the context
+	// leaves, never the configured Deadline. started is fixed, so the answer does not depend on the clock.
+	started := time.Now()
+	ctx, cancel := context.WithDeadline(context.Background(), started.Add(100*time.Millisecond))
 	defer cancel()
-	if got := core.SendBudget(ctx, e.p, time.Now()); got <= 0 || got > time.Hour {
-		t.Errorf("budget = %v; want what is left of the context's deadline", got)
+	if got := core.SendBudget(ctx, e.p, started); got != 100*time.Millisecond {
+		t.Errorf("budget = %v; want the 100ms the context leaves, not the configured %v", got, e.cfg.Deadline)
 	}
 }
 

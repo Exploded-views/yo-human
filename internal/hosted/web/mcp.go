@@ -30,10 +30,17 @@ func (s *service) getServer(r *http.Request) *mcp.Server {
 // servers builds the three servers once. Each is shared by every request of its principal kind.
 func (s *service) servers(b *bus.Bus) (duet, node, empty *mcp.Server) {
 	duet = newServer("Duet's connection to the human's inbox: read what needs the owner, record what the owner said, post to the crews. " + dataNote)
-	node = newServer("An agent's connection to the human's inbox: post to the owner, follow your crew's answers, reply in threads, push status. " + dataNote)
+	crewNote := ""
+	if s.cfg.CrewTools {
+		crewNote = "Send, read and follow messages between the sessions of your own crew. "
+	}
+	node = newServer("An agent's connection to the human's inbox: post to the owner, follow your crew's answers, reply in threads, push status. " + crewNote + dataNote)
 	empty = newServer(dataNote)
 	s.duetTools(duet, b)
 	s.nodeTools(node, b)
+	if s.cfg.CrewTools {
+		s.crewTools(node, b)
+	}
 	return duet, node, empty
 }
 

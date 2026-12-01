@@ -222,11 +222,27 @@ func TestHeldPageRetriedLateIsMarkedWithItsQueueTime(t *testing.T) {
 // A page deferred behind the incident lock and admitted late is still the page queued earlier: its
 // retries say when that was.
 func TestAdmittedPageKeepsItsQueueTime(t *testing.T) {
+	checkAdmittedPageKeepsItsQueueTime(t, 0)
+}
+
+// The admission takes 300ms (slow disk on a slow runner), longer than the 200ms deadline: the page
+// still says when it was queued, whichever flush sends it.
+func TestAdmittedPageKeepsItsQueueTimeWhenTheAdmissionIsSlow(t *testing.T) {
+	checkAdmittedPageKeepsItsQueueTime(t, 300*time.Millisecond)
+}
+
+func checkAdmittedPageKeepsItsQueueTime(t *testing.T, slowAdmission time.Duration) {
+	t.Helper()
 	e := newEnv(t, lateCfg(), one)
 	var ts titleLog
 	ts.install(e, 1)
-	_, release := deferred(t, e) // queued at 12:00
+	core.BeforeAdmit(e.p, func() { time.Sleep(slowAdmission) })
+	_, release := deferred(t, e) // queued at 12:00; it needed a short deadline to be left waiting
 	release()
+	// The flushes run in real time against the deadline, which says nothing about what is checked
+	// here (the fake clock moves the rest): a long one keeps a slow runner from cutting the admission
+	// short of its send.
+	e.cfg.Deadline = time.Minute
 	e.flushAt(20 * time.Minute) // admitted at 12:20: sent late, fails
 	e.flushAt(2 * time.Minute)  // retried
 	for i, got := range ts.seen {
