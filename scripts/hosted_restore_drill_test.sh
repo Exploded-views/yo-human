@@ -49,8 +49,8 @@ fi
 mkdir -p "$t/stubbin" "$t/empty" "$t/wrapbin" "$t/curlbin"
 
 # The stub litestream. replicate -config FILE -exec CMD runs CMD for the first database in FILE,
-# passes TERM on to it, and copies the database to the replica on its own sync (see below), not when
-# CMD exits, as the real litestream does; restore -config FILE
+# passes TERM on to it, and copies the database to the replica as the real litestream does (see
+# below: nothing before its first sync tick, then on every tick and once more at exit); restore -config FILE
 # -if-db-not-exists -if-replica-exists DB copies it back, and does nothing when DB exists or the
 # replica is empty, as the real flags do. STUB_MODE: ok, norestore (restores nothing, exits 0),
 # save (ok, and keeps a copy of the database at STUB_SAVE), fixed (restores the database at
@@ -99,18 +99,20 @@ replicate)
   mkdir -p "$rep"
   ( eval "exec $cmd" ) &
   c=$!
-  # Replication as the real litestream 0.5.17 behaves in the drill: it syncs on its interval (1 s),
-  # NOT at shutdown, so a database stopped right after its last write is not in the replica. The
-  # stub copies the database to the replica only once the database and its WAL have been unchanged
-  # for STUB_QUIET seconds (default 0.5), and never at exit.
+  # Replication as the real litestream 0.5.17 behaves in the drill (its debug log): the database is
+  # "not ready: page size not initialized" until litestream's first sync tick, about 1 s after it
+  # starts; only then is anything replicated. A stop before that replicates nothing, even though
+  # shutdown does a final sync once the database is ready. The stub copies the database at its
+  # first tick (STUB_INIT seconds after start, default 3) and then on every tick, and copies once
+  # more at exit only if that first tick has happened.
   (
+    sleep "${STUB_INIT:-3}"
     while :; do
-      sleep 0.2
-      age=$(perl -MTime::HiRes=stat,time -e '$a = 9999; for (@ARGV) { @s = stat($_); next unless @s; $x = time - $s[9]; $a = $x if $x < $a } print $a' "$db" "$db-wal")
-      if [ "$(perl -e 'print $ARGV[0] >= $ARGV[1] ? 1 : 0' "$age" "${STUB_QUIET:-0.5}")" = 1 ] && [ -f "$db" ]; then
+      if [ -f "$db" ]; then
         cp "$db" "$rep/bus.db"
         if [ -f "$db-wal" ]; then cp "$db-wal" "$rep/bus.db-wal"; fi
       fi
+      sleep 0.3
     done
   ) &
   s=$!
@@ -124,6 +126,10 @@ replicate)
   wait $c
   trap - TERM INT
   kill "$s" 2>/dev/null
+  if [ -f "$rep/bus.db" ] && [ -f "$db" ]; then
+    cp "$db" "$rep/bus.db"
+    if [ -f "$db-wal" ]; then cp "$db-wal" "$rep/bus.db-wal"; fi
+  fi
   if [ "$mode" = save ]; then cp "$db" "$STUB_SAVE"; fi
   exit 0
   ;;

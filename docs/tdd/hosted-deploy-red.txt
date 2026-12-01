@@ -296,3 +296,44 @@ ok   trapstop (exit 129)
 skip realdrill: YH_DRILL_REAL unset
 hosted_restore_drill_test: 7 failure(s)
 exit=1
+
+# Round 4, CORRECTION OF THE CAUSE (ruling: re-diagnosed against litestream's own debug log and its v0.5.17 source).
+# The round 4 block above says litestream 0.5.17 does "not sync at shutdown". That is wrong: it does. Its shutdown (signal, wait for the exec child, then Close, which does a final sync) works once the database is ready. What failed is that the database was NOT READY yet. litestream initialises a database at its first sync tick, about 1 s after it starts, and a database that is not initialised is skipped; a stop before that replicates nothing.
+# The drill sends exactly one TERM, to litestream's pid only (kill -TERM "$pid"), and a KILL of the group only after YH_DRILL_STOP_SECS (default 20 s); the failing run shut down in 6 ms, with no KILL and no second signal.
+# Evidence, excerpts of the kept replicate.log of a run with the drill's wait switched off (YH_DRILL_SYNC_WINDOW=0) and litestream's log level raised to debug (<drill-dir> stands for the kept temp directory):
+#   19:43:54.712 level=INFO msg=litestream version=0.5.17 level=debug
+#   19:43:54.717 level=INFO msg="replicating to" type=file sync-interval=1s path=<drill-dir>/replica
+#   19:43:54.717 level=DEBUG msg="db not ready, skipping" system=store db=bus.db level=2 path=<drill-dir>/data/bus.db error="db not ready: page size not initialized"
+#   19:43:55.157 level=INFO msg="signal received, litestream shutting down" signal=terminated
+#   19:43:55.157 level=INFO msg="sending signal to exec process"
+#   19:43:55.157 level=INFO msg="waiting for exec process to close"
+#   19:43:55.163 level=INFO msg="litestream shut down"
+# No "sync" or "replica sync" line at all: 0.44 s after start the database was still not ready, and Close had nothing to sync. The same drill with its wait on, for contrast (the first tick one second after start, then the shutdown sync):
+#   19:44:13.731 level=DEBUG msg=sync system=store db=bus.db txid=0000000000000001 offset=32 snap=true
+#   19:44:13.776 level=DEBUG msg="ltx file uploaded" system=store db=bus.db replica=file level=0 minTXID=0000000000000001 maxTXID=0000000000000001 size=11424
+#   19:44:18.378 level=INFO msg="signal received, litestream shutting down" signal=terminated
+#   19:44:18.383 level=DEBUG msg=sync system=store db=bus.db txid=0000000000000002 offset=115392
+#   19:44:18.384 level=DEBUG msg="replica sync" system=store db=bus.db replica=file txid.replica=0000000000000001 txid.db=0000000000000001
+#   19:44:18.392 level=INFO msg="litestream shut down"
+# So the stub is corrected to behave that way: it copies nothing until its first tick (STUB_INIT seconds, default 3), then on every tick, and once more at exit only if that first tick has happened. The stubbed drill passes against the drill as committed in round 4 (its replica wait covers the first tick); the stub's first tick is placed after the point where a drill without that wait would stop, so mutant D8 (the wait removed) is killed by it.
+# Same command as above, stubbed litestream, after the stub change:
+
+== round 4, corrected stub: perl -e 'alarm 240; exec @ARGV' sh scripts/hosted_restore_drill_test.sh ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+ok   drill-pass (exit 0)
+ok   prod-form (exit 0)
+ok   restore-nothing (exit 1)
+ok   posts-two (exit 1)
+ok   restore-two-items (exit 1)
+ok   check-without-integrity (exit 1)
+ok   check-bad-integrity (exit 1)
+ok   ready-not-ok (exit 1)
+ok   busy-port-23535 (exit 0)
+ok   busy-port-23536 (exit 0)
+ok   killpath (exit 0)
+ok   hup (exit 129)
+ok   trapstop (exit 129)
+skip realdrill: YH_DRILL_REAL unset
+hosted_restore_drill_test: all cases pass
+exit=0
