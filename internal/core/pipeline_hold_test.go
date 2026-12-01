@@ -185,7 +185,9 @@ func TestBacklogEntryTakenByAnotherProcessIsSkippedWhenTheFirstSendIsSlow(t *tes
 
 func checkBacklogEntryTakenByAnotherProcess(t *testing.T, slow time.Duration) {
 	t.Helper()
-	cfg := levelsCfg(time.Second, page(retry5, "a"))
+	// A flush starts no backlog send with under a quarter of its deadline left, and the deadline runs
+	// in real time. The deadline is not what is checked here, so it is one a slow runner cannot spend.
+	cfg := levelsCfg(time.Minute, page(retry5, "a"))
 	cfg.IncidentTTL, cfg.Levels[0].Reminder = time.Hour, time.Second     // the second notify is a reminder: the same incident
 	e := newEnvW(t, cfg, map[string]channel.Capabilities{"a": human}, 1) // one at a time, so the second entry is still queued when the first is sent
 	e.fakes["a"].SendFunc = failWith(channel.Transient, "down")
