@@ -71,3 +71,17 @@ scripts/hosted_entrypoint_host_test.sh: line 97: 16434 Killed: 9               e
 FAIL refused: missing binary: want exit 78, got 137 (timed out: 1)
 hosted_entrypoint_host_test: 36 failure(s)
 exit=1
+
+# Follow-up: the forwarder port must differ from YH_LISTEN_APPROVE (default :8080), 2026-11-30. Existing forwarder cases now set YH_LISTEN_APPROVE=:8082.
+
+$ sh scripts/hosted_entrypoint_host_test.sh
+scripts/hosted_entrypoint_host_test.sh: line 97: 23730 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: the default approval port (8080): want exit 78, got 137 (timed out: 1)
+FAIL refused: the default approval port (8080): a child started
+FAIL refused: the default approval port: the message does not name YH_OVERLAY_FORWARD and YH_LISTEN_APPROVE
+scripts/hosted_entrypoint_host_test.sh: line 97: 31050 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: the approval port, set: want exit 78, got 137 (timed out: 1)
+FAIL refused: the approval port, set: a child started
+FAIL refused: the approval port, set: the message does not name YH_OVERLAY_FORWARD and YH_LISTEN_APPROVE
+hosted_entrypoint_host_test: 6 failure(s)
+exit=1

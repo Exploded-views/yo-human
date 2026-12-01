@@ -340,7 +340,7 @@ if running fwd-unset TUNNEL_TOKEN=$TOKEN FORWARD_BIN=/fakebin/fwd; then
   kill -TERM "$ep"
   finish 10
 fi
-if running fwd-set TUNNEL_TOKEN=$TOKEN YH_GITHUB_CLIENT_SECRET=$GHSEC YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_MCP=127.0.0.1:9100 FORWARD_BIN=/fakebin/fwd; then
+if running fwd-set TUNNEL_TOKEN=$TOKEN YH_GITHUB_CLIENT_SECRET=$GHSEC YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_APPROVE=:8082 YH_LISTEN_MCP=127.0.0.1:9100 FORWARD_BIN=/fakebin/fwd; then
   waitfor /out/fwd.pid || fail "fwd-set: the forwarder did not start"
   want='-t 60 TCP-LISTEN:8080,bind=0.0.0.0,fork,reuseaddr TCP:127.0.0.1:9100'
   [ "$(cat /out/fwd.args)" = "$want" ] && ok "ash: the forwarder's argv" || fail "fwd-set: argv is '$(cat /out/fwd.args)'"
@@ -354,7 +354,7 @@ if running fwd-set TUNNEL_TOKEN=$TOKEN YH_GITHUB_CLIENT_SECRET=$GHSEC YH_OVERLAY
   [ "$timed" = 0 ] && [ "$rc" != 0 ] && ok "ash: killing the forwarder exits non-zero ($rc)" || fail "fwd-kill: want a non-zero exit, got $rc"
   if alive "$sv"; then fail "fwd-kill: serve kept running"; fi
 fi
-if running fwd-kill-serve TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 FORWARD_BIN=/fakebin/fwd; then
+if running fwd-kill-serve TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_APPROVE=:8082 FORWARD_BIN=/fakebin/fwd; then
   waitfor /out/fwd.pid || fail "fwd-kill-serve: the forwarder did not start"
   fw=$(cat /out/fwd.pid)
   kill -9 "$(cat /out/serve.pid)"

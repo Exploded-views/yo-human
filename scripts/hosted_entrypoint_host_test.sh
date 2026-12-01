@@ -125,7 +125,7 @@ if running unset TUNNEL_TOKEN=$TOKEN YH_LISTEN_MCP=127.0.0.1:9100 "$FWD"; then
 fi
 
 # --- set: the forwarder starts with the right listen and the target from YH_LISTEN_MCP ---
-if running set TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_MCP=127.0.0.1:9100 "$FWD"; then
+if running set TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_APPROVE=:8082 YH_LISTEN_MCP=127.0.0.1:9100 "$FWD"; then
   waitfor "$O/fwd.pid" || fail "set: the forwarder did not start"
   [ "$(cat "$O/fwd.args")" = "$WANT_ARGS" ] && ok "set: the forwarder's argv" || fail "set: the forwarder's argv is '$(cat "$O/fwd.args")', want '$WANT_ARGS'"
   kill -TERM "$ep"
@@ -135,7 +135,7 @@ if running set TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_MCP
 fi
 
 # --- set, YH_LISTEN_MCP unset: the target is serve's default listener ---
-if running default-target TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 "$FWD"; then
+if running default-target TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_APPROVE=:8082 "$FWD"; then
   waitfor "$O/fwd.pid" || fail "default-target: the forwarder did not start"
   want='-t 60 TCP-LISTEN:8080,bind=0.0.0.0,fork,reuseaddr TCP:127.0.0.1:8081'
   [ "$(cat "$O/fwd.args")" = "$want" ] && ok "default-target: serve's default listener" || fail "default-target: argv is '$(cat "$O/fwd.args")', want '$want'"
@@ -144,7 +144,7 @@ if running default-target TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 "$
 fi
 
 # --- killing the forwarder stops serve and cloudflared, and exits non-zero ---
-if running kill-fwd TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 "$FWD"; then
+if running kill-fwd TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_APPROVE=:8082 "$FWD"; then
   waitfor "$O/fwd.pid" || fail "kill-fwd: the forwarder did not start"
   sv=$(cat "$O/serve.pid")
   cf=$(cat "$O/cloudflared.pid")
@@ -156,7 +156,7 @@ if running kill-fwd TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 "$FWD"; 
 fi
 
 # --- killing serve stops the forwarder, and exits non-zero ---
-if running kill-serve TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 "$FWD"; then
+if running kill-serve TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_APPROVE=:8082 "$FWD"; then
   waitfor "$O/fwd.pid" || fail "kill-serve: the forwarder did not start"
   fw=$(cat "$O/fwd.pid")
   kill -9 "$(cat "$O/serve.pid")"
@@ -167,7 +167,7 @@ fi
 
 # --- the forwarder's environment holds no app secret and no tunnel token ---
 if running secrets TUNNEL_TOKEN=$TOKEN YH_GITHUB_CLIENT_SECRET=$GHSEC LITESTREAM_SECRET_ACCESS_KEY=$REPKEY \
-  YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_MCP=127.0.0.1:9100 "$FWD"; then
+  YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_APPROVE=:8082 YH_LISTEN_MCP=127.0.0.1:9100 "$FWD"; then
   waitfor "$O/fwd.env" || fail "secrets: the forwarder did not start"
   if [ ! -s "$O/fwd.env" ]; then
     fail "secrets: no forwarder environment to check"
@@ -197,9 +197,18 @@ refused() {
   if [ -e "$O/serve.pid" ] || [ -e "$O/cloudflared.pid" ] || [ -e "$O/fwd.pid" ] || [ -e "$O/litestream.pid" ]; then fail "refused: $rn: a child started"; fi
   if grep -q "$TOKEN" "$O/ep.out"; then fail "refused: $rn: the token is in the output"; fi
 }
+# approval_named NAME: the last refusal's message names both settings
+approval_named() {
+  grep -q YH_OVERLAY_FORWARD "$O/ep.out" && grep -q YH_LISTEN_APPROVE "$O/ep.out" && ok "refused: $1 names both settings" || fail "refused: $1: the message does not name YH_OVERLAY_FORWARD and YH_LISTEN_APPROVE"
+}
 refused "the MCP port (8081)" 0.0.0.0:8081
 refused "the MCP port, another host" 10.0.0.5:8081
 refused "the port of YH_LISTEN_MCP" 0.0.0.0:9100 YH_LISTEN_MCP=127.0.0.1:9100
+# the approval listener's port (YH_LISTEN_APPROVE, default :8080) is taken: both settings are named
+refused "the default approval port (8080)" 0.0.0.0:8080
+approval_named "the default approval port"
+refused "the approval port, set" 0.0.0.0:9000 YH_LISTEN_APPROVE=127.0.0.1:9000
+approval_named "the approval port, set"
 refused "no host" 8080
 refused "an empty host" :8080
 refused "an empty port" 0.0.0.0:
@@ -209,7 +218,7 @@ refused "a port over 65535" 0.0.0.0:70000
 refused "two colons" a:b:8080
 refused "a space" '0.0.0.0 :8080'
 # a forwarder binary that is not there
-start TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 FORWARD_BIN="$T/bin/none"
+start TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_APPROVE=:8082 FORWARD_BIN="$T/bin/none"
 finish 10
 [ "$timed" = 0 ] && [ "$rc" = 78 ] && ok "refused: a missing forwarder binary exits 78" || fail "refused: missing binary: want exit 78, got $rc (timed out: $timed)"
 
