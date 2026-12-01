@@ -1,0 +1,188 @@
+# M3.5 slice s1 mutation checks. Each mutant is one line, applied by hand to the committed code, tested with
+# go test -count=1 -failfast -timeout 300s ./internal/hosted/bus/ -run 'TestSend|TestState|TestInbox|TestThread|TestCrew'
+# (or the db / web package where named), and restored exactly with the edit tool. The baseline passes. Raw failing lines follow each mutant.
+# Mutants 1 to 22 are carried over from the first build of this slice: they are historical runs (with their timings), kept because the
+# lines they mutate did not change when the series was rebuilt on a fresh branch.
+
+mutant 1: the same-crew check dropped (crew_send.go member: `if !found || r.Crew != crew {` -> `if !found {`)
+--- FAIL: TestInboxReaderMustBeASessionOfTheCallersCrew (0.03s)
+    crew_inbox_test.go:53: err = <nil> (<nil>), want a *bus.Error with code forbidden
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	1.279s
+exit=1
+KILLED by TestInboxReaderMustBeASessionOfTheCallersCrew
+
+mutant 2: the id prefix check dropped (crew_send.go resolve: `idPrefix(m.ID) != w.Prefix` -> `idPrefix(m.ID) == ""`)
+--- FAIL: TestSendIDPrefixMustBeTheWriters (0.01s)
+    crew_send_test.go:45: err = <nil> (<nil>), want a *bus.Error with code prefix_not_writer
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.883s
+exit=1
+KILLED by TestSendIDPrefixMustBeTheWriters
+
+mutant 3: reserved by lets `owner` through (crew_check.go checkBy: `slices.Contains(reservedBy, m.By)` -> `slices.Contains(reservedBy[1:], m.By)`)
+--- FAIL: TestSendReservedByIsRefused (0.01s)
+    crew_send_test.go:59: code = invalid (by), want reserved_by
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.827s
+exit=1
+KILLED by TestSendReservedByIsRefused
+
+mutant 4: a lower rev is not stale (crew_send.go sendLong: `case m.Rev < cur.Rev:` -> `case m.Rev < cur.Rev-1:`)
+--- FAIL: TestSendRevRules (0.01s)
+    crew_send_test.go:121: code = internal (the bus), want stale_revision
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.735s
+exit=1
+KILLED by TestSendRevRules
+
+mutant 5: the same rev with the same content is not unchanged (crew_send.go sendLong: `m.Rev == cur.Rev && sameContent(cur, m)` -> `m.Rev == cur.Rev && false`)
+--- FAIL: TestSendRevRules (0.01s)
+    crew_send_test.go:110: Send task aa-1: invalid: rev (valid: a higher rev: this rev was sent with other content)
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.749s
+exit=1
+KILLED by TestSendRevRules
+
+mutant 6: the same rev with other content is not refused (crew_send.go sendLong: `case m.Rev == cur.Rev:` -> `case false:`)
+--- FAIL: TestSendRevRules (0.01s)
+    crew_send_test.go:114: code = internal (the bus), want invalid
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.762s
+exit=1
+KILLED by TestSendRevRules
+
+mutant 7: a higher rev leaves the old rev open (crew_send.go sendLong: `return res, x.CrewSetState(m.Crew, m.ID, cur.Rev, StateRootSuperseded)` -> `return res, nil`)
+--- FAIL: TestCrewStoreFailureIsInternalAndRollsBack (0.04s)
+    crew_faulty_test.go:172: err = <nil> (<nil>), want a *bus.Error with code internal
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.259s
+exit=1
+KILLED by TestCrewStoreFailureIsInternalAndRollsBack (the first failure, with -failfast: its "send: supersede" case expects the CrewSetState call that the mutant drops)
+
+mutant 8: a done counts from anyone (crew_rules.go nextState: `if s.By == root.To {` under `case MsgDone:` -> `if true {`)
+--- FAIL: TestStateDoneCountsOnlyFromTo (0.01s)
+    crew_state_test.go:40: done from a non-to: done, want open
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.846s
+exit=1
+KILLED by TestStateDoneCountsOnlyFromTo
+
+mutant 9: an ack counts from anyone (crew_rules.go nextState: `if s.By == root.To && root.State == StateRootOpen {` -> `if root.State == StateRootOpen {`)
+--- FAIL: TestStateAckAndNackCountOnlyFromTo (0.02s)
+    crew_state_test.go:26: ack from a session that is not the to: state = acked, want open
+    crew_state_test.go:26: nack from a session that is not the to: state = acked, want open
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.813s
+exit=1
+KILLED by TestStateAckAndNackCountOnlyFromTo
+
+mutant 10: a revoke counts from anyone, not only the sender (crew_rules.go nextState: `if s.By == root.By {` -> `if true {`)
+--- FAIL: TestStateSenderClosesOnlyByRevokeOrHigherRev (0.01s)
+    crew_state_test.go:63: revoke from a non-sender: revoked, want open
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.983s
+exit=1
+KILLED by TestStateSenderClosesOnlyByRevokeOrHigherRev
+
+mutant 11: the short-kind key ignores the kind (crew_send.go sendShort: `x.CrewLatestShort(m.Crew, m.Writer, m.Kind, m.Re)` -> `x.CrewLatestShort(m.Crew, m.Writer, MsgAck, m.Re)`)
+--- FAIL: TestSendShortKindsAreKeyedByWriterKindAndRe (0.01s)
+    crew_send_test.go:147: done first = [superseded  0  a], want [created  0  a]
+    crew_send_test.go:150: done a repeat with the same body = [superseded 8], want [unchanged 7]
+    crew_send_test.go:155: done another writer = superseded, want created
+    (12 more lines for nack, revoke and blocked, the same four failures each, left out here)
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.761s
+exit=1
+KILLED by TestSendShortKindsAreKeyedByWriterKindAndRe
+
+mutant 12: the short-kind key ignores the writer (crew_send.go sendShort: `x.CrewLatestShort(m.Crew, m.Writer, m.Kind, m.Re)` -> `x.CrewLatestShort(m.Crew, "b", m.Kind, m.Re)`)
+--- FAIL: TestSendShortKindsAreKeyedByWriterKindAndRe (0.01s)
+    crew_send_test.go:155: ack another writer = superseded, want created
+    crew_send_test.go:155: done another writer = superseded, want created
+    crew_send_test.go:155: nack another writer = superseded, want created
+    crew_send_test.go:155: revoke another writer = superseded, want created
+    crew_send_test.go:155: blocked another writer = superseded, want created
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.832s
+exit=1
+KILLED by TestSendShortKindsAreKeyedByWriterKindAndRe
+
+mutant 13: due is not required on a task (crew_check.go checkTimes: `(m.Kind == MsgAsk || m.Kind == MsgTask) && m.Due.IsZero()` -> `m.Kind == MsgAsk && m.Due.IsZero()`)
+--- FAIL: TestSendRequiredFields (0.01s)
+    crew_send_test.go:209: task without due: what = "rev", want "due"
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.894s
+exit=1
+KILLED by TestSendRequiredFields
+
+mutant 14: eta is not required on a task (crew_check.go checkTimes: `case m.Kind == MsgTask && m.Eta.IsZero():` -> `case false:`)
+--- FAIL: TestSendRequiredFields (0.01s)
+    crew_send_test.go:209: task without eta: what = "rev", want "eta"
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.761s
+exit=1
+KILLED by TestSendRequiredFields
+
+mutant 15: the cursor moves on read, not only on ack (crew_inbox.go readInbox: after `msgs, err = x.CrewInbox(r)` the stored cursor is set to the last seq returned)
+--- FAIL: TestInboxFiltersByKindsAndScope (0.01s)
+    crew_inbox_test.go:78: kinds=info,task scope=one: []
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.402s
+exit=1
+KILLED by TestInboxFiltersByKindsAndScope (the first read of b's inbox moved the cursor past the messages the second read wanted; TestInboxReadingNeverMovesTheCursorOnlyAckDoes is the test written for it)
+
+mutant 16: an ack past the crew's newest message is accepted (crew_inbox.go ackCursor: `if ack > last {` -> `if ack > last+1000 {`)
+--- FAIL: TestInboxAckAndSinceMustBeSane (0.01s)
+    crew_inbox_test.go:137: err = <nil> (<nil>), want a *bus.Error with code invalid
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.431s
+exit=1
+KILLED by TestInboxAckAndSinceMustBeSane
+
+mutant 17: an ack can lower the stored cursor (db/crew.go CrewSetCursor: `acked = MAX(acked, excluded.acked)` -> `acked = excluded.acked`); run with go test ./internal/hosted/db/ ./internal/hosted/bus/ -run 'TestCrew|TestInbox'
+--- FAIL: TestCrewCursorOnlyRises (0.01s)
+    crew_test.go:287: the cursor after setting = 3, want 5
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	0.247s
+ok  	github.com/Exploded-views/yo-human/internal/hosted/bus	0.811s
+exit=1
+KILLED by the db test TestCrewCursorOnlyRises. The bus run SURVIVED: the bus test's `ack 0` call checked only that call (the bus returns max(cursor, ack) for it), not a later plain read; the test is strengthened in the next commit and the mutant re-run below (mutant 17b).
+
+mutant 17b: mutant 17 again, against the strengthened bus test (a plain read after `ack 0`), go test ./internal/hosted/bus/ -run TestInbox
+--- FAIL: TestInboxSinceOverridesTheCursorAndAckNeverLowersIt (0.01s)
+    crew_inbox_test.go:118: a plain read after ack 0 = 2, want 1
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.288s
+exit=1
+KILLED by TestInboxSinceOverridesTheCursorAndAckNeverLowersIt
+
+mutant 18: visibility across crews: a thread read by id ignores the crew (db/crew.go CrewLatest: `WHERE crew = ? AND id = ?` -> `WHERE ? <> '' AND id = ?`)
+--- FAIL: TestCrewMessagesNeverCrossCrews (0.01s)
+    crew_visibility_test.go:24: err = <nil> (<nil>), want a *bus.Error with code not_found
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	1.107s
+exit=1
+KILLED by TestCrewMessagesNeverCrossCrews
+
+mutant 19: visibility across crews: the inbox query ignores the crew (db/crew.go inboxQuery: `WHERE crew = ? AND seq > ?` -> `WHERE ? <> '' AND seq > ?`)
+ok  	github.com/Exploded-views/yo-human/internal/hosted/bus	1.140s
+exit=0
+SURVIVED in the bus package: with `to` limited to the sender's crew and a session in one crew only, no message addressed to a session of crew A is ever stored in crew B, so the filter is defence in depth there. Run against the db package:
+--- FAIL: TestCrewInboxListsAReadersMessages (0.01s)
+    crew_test.go:255: b = [aa-1atask xx-1xtask], want [aa-1atask]
+    crew_test.go:255: after the first seq = [xx-1xtask], want []
+    crew_test.go:255: the other crew's b = [aa-1atask xx-1xtask], want [xx-1xtask]
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	0.271s
+exit=1
+KILLED by the db test TestCrewInboxListsAReadersMessages (a row of another crew addressed to a session of the same name)
+
+mutant 20: the inbox returns the reader's own messages (db/crew.go inboxQuery: `AND writer <> ?` -> `AND ? <> ''`)
+ok  	github.com/Exploded-views/yo-human/internal/hosted/bus	1.111s
+exit=0
+SURVIVED the existing tests: none of them had a message the reader wrote that is also addressed to it or names its own thread. A test is added (TestInboxNeverHoldsTheReadersOwnMessages: a's own revoke of its root, whose to defaults to a, and an info to itself) and the mutant re-run:
+
+mutant 20b: mutant 20 again, against the new test, go test ./internal/hosted/bus/ -run TestInbox
+--- FAIL: TestInboxNeverHoldsTheReadersOwnMessages (0.01s)
+    crew_inbox_test.go:39: a's own messages in a's inbox = 2, want 0
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.241s
+exit=1
+KILLED by TestInboxNeverHoldsTheReadersOwnMessages
+
+mutant 21: a blocked acks the root (crew_rules.go nextState: `case MsgAck, MsgNack:` -> `case MsgAck, MsgNack, MsgBlocked:`)
+--- FAIL: TestStateAckedStaysAckedOnAnotherAckAndBlockedChangesNothing (0.01s)
+    crew_state_test.go:92: blocked: acked, want open
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.901s
+exit=1
+KILLED by TestStateAckedStaysAckedOnAnotherAckAndBlockedChangesNothing
+
+mutant 22: a done is attributed to the writer, not to by (crew_rules.go nextState: `if s.By == root.To {` under `case MsgDone:` -> `if s.Writer == root.To {`)
+--- FAIL: TestStateIsAttributedToByNotWriter (0.01s)
+    crew_state_test.go:128: a done by=b via=c: open, want done (it counts as b's)
+    crew_state_test.go:135: a done by=c via=b: done, want open
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.919s
+exit=1
+KILLED by TestStateIsAttributedToByNotWriter
+
+# Summary: 22 mutants plus 17b and 20b. Killed on the first run: 1 to 16, 17 (by the db test), 18, 19 (by the db test), 21 and 22. Survived the first run: 17 in the bus package, 19 in the bus package and 20; 17b and 20b are the re-runs against the strengthened and the new bus tests, both killed. Every mutant was restored with the edit tool; `git diff` of the code files is empty after the pass.
