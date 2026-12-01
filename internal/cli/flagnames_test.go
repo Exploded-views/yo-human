@@ -59,13 +59,14 @@ func TestEveryFileRefusalNamesItsOwnFlags(t *testing.T) {
 	rows := []struct {
 		name, text, file string
 		textVal          string
+		noun             string // the noun a stdin refusal uses
 		verb             []string
 		notBody          bool // stderr must not name --body-file
 		notBodyAtAll     bool // stderr must not name --body
 	}{
-		{"body", "--body", "--body-file", "x", []string{"send", "--hosted", "--as", "me", "--kind", "info"}, false, false},
-		{"detail", "--detail", "--detail-file", "x", []string{"send", "--hosted", "--as", "me", "--kind", "info"}, true, false},
-		{"args", "--args-json", "--args-file", "{}", []string{"call", "--hosted", "inbox"}, true, true},
+		{"body", "--body", "--body-file", "x", "body", []string{"send", "--hosted", "--as", "me", "--kind", "info"}, false, false},
+		{"detail", "--detail", "--detail-file", "x", "detail", []string{"send", "--hosted", "--as", "me", "--kind", "info"}, true, false},
+		{"args", "--args-json", "--args-file", "{}", "JSON", []string{"call", "--hosted", "inbox"}, true, true},
 	}
 	for _, row := range rows {
 		t.Run(row.name, func(t *testing.T) {
@@ -113,6 +114,26 @@ func TestEveryFileRefusalNamesItsOwnFlags(t *testing.T) {
 			r = run(row.file, "big.txt")
 			r.fails(t, "over the cap", ExitUsage, row.file)
 			check("over the cap", r)
+			const tooLongFix = "fix: shorten it, or link to the full text"
+			expect(t, fixLine(r.err) == tooLongFix, "over the cap fix = %q, want %q", fixLine(r.err), tooLongFix)
+
+			protectedFile := write(t, s.userConfig(), userConfigBody)
+			r = run(row.file, protectedFile)
+			r.fails(t, "protected", ExitUsage, row.file+" ")
+			mustContain(t, "protected stderr", r.err, "is in the user config directory")
+			mustContain(t, "protected fix", fixLine(r.err), row.text)
+			check("protected", r)
+
+			over := strings.Repeat("x", maxBodyBytes+1)
+			r = s.do(over, append(append([]string{}, row.verb...), row.text, "-")...)
+			r.fails(t, "stdin over the cap", ExitUsage, "the "+row.noun+" on stdin is too long")
+			expect(t, fixLine(r.err) == tooLongFix, "stdin fix = %q, want %q", fixLine(r.err), tooLongFix)
+			check("stdin over the cap", r)
+
+			r = run(row.text, over)
+			r.fails(t, "inline over the cap", ExitUsage, row.text+" is too long")
+			expect(t, fixLine(r.err) == tooLongFix, "inline fix = %q, want %q", fixLine(r.err), tooLongFix)
+			check("inline over the cap", r)
 
 			expect(t, len(b.seen()) == 0, "a refused call reached the bus: %+v", b.seen())
 		})
