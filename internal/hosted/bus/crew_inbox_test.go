@@ -30,6 +30,16 @@ func TestInboxHoldsWhatIsAddressedToTheReader(t *testing.T) {
 	}
 }
 
+// A reader's own messages are not news to it, even where they name its own thread or its own name.
+func TestInboxNeverHoldsTheReadersOwnMessages(t *testing.T) {
+	e := newCrews(t)
+	e.send(t, crewTok, task("a", "aa-1", "b"))
+	e.send(t, crewTok, short(bus.MsgRevoke, "a", "aa-1@1", "withdrawn")) // to defaults to the root's writer: a
+	e.send(t, crewTok, info("a", "aa-2", "a"))                           // addressed to itself
+	same(t, "a's own messages in a's inbox", e.count(t, read("a")), 0)
+	same(t, "the same messages in b's inbox", e.count(t, read("b")), 1)
+}
+
 func TestInboxHoldsRepliesInThreadsTheReaderWrote(t *testing.T) {
 	e := newCrews(t)
 	e.send(t, crewTok, task("a", "aa-1", "b"))
@@ -115,6 +125,7 @@ func TestInboxSinceOverridesTheCursorAndAckNeverLowersIt(t *testing.T) {
 	q = read("b")
 	q.Ack = ptr(0)
 	same(t, "ack 0 does not lower the cursor", e.count(t, q), 1)
+	same(t, "a plain read after ack 0", e.count(t, read("b")), 1)
 	e.send(t, crewTok, task("a", "aa-3", "c"))
 	same(t, "c's cursor is its own", e.count(t, read("c")), 1)
 }
