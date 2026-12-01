@@ -186,3 +186,139 @@ exit=1
 KILLED by TestStateIsAttributedToByNotWriter
 
 # Summary: 22 mutants plus 17b and 20b. Killed on the first run: 1 to 16, 17 (by the db test), 18, 19 (by the db test), 21 and 22. Survived the first run: 17 in the bus package, 19 in the bus package and 20; 17b and 20b are the re-runs against the strengthened and the new bus tests, both killed. Every mutant was restored with the edit tool; `git diff` of the code files is empty after the pass.
+
+# Review fixes (Opus FIX on the first head): mutants of the fix commit, same method. Each is one line, applied to the committed code,
+# tested with go test -count=1 -failfast, and restored exactly with the edit tool.
+# Mutants 23 to 30 and 34 to 37 are carried over from the first build (the mutated lines are unchanged in the rebuilt series). Mutants 31 to 33
+# mutate lines the scan cap redesign changed (see "Second review" below), so they are re-run there as 31b to 33b against the new code.
+
+mutant 23: the crew tools are registered whatever the setting (web/mcp.go servers: `if s.cfg.CrewTools {` -> `if true {`)
+--- FAIL: TestCrewToolsAreOffUnlessEnabled (0.11s)
+    tools_crew_test.go:216: node tools with the crew tools off = [answers inbox item post relay reply send status_push thread], want [answers item post relay reply status_push]
+    tools_crew_test.go:218: send is an unknown tool = false, want true
+    tools_crew_test.go:218: inbox is an unknown tool = false, want true
+    tools_crew_test.go:218: thread is an unknown tool = false, want true
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/web	1.365s
+exit=1
+KILLED by TestCrewToolsAreOffUnlessEnabled
+
+mutant 24: the setting never reaches the listeners (app/serve_cmd.go webConfig: `CrewTools: cfg.CrewTools` -> `CrewTools: true`)
+--- FAIL: TestWebConfigFollowsTheCrewToolsSwitch (0.00s)
+    crew_config_test.go:33: CrewTools=false: web config {PublicURL:https://bus.example.com ApproveOrigin:https://approve.example.com OriginAllow:[] ToolDeadline:0s Log:0x396709dcd1f0 Approve:<nil> CrewTools:true}
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.263s
+exit=1
+KILLED by TestWebConfigFollowsTheCrewToolsSwitch
+
+mutant 25: the crew tools default to on (app/config.go: `l.oneOf("YH_CREW_TOOLS", "off", "off", "on")` -> `l.oneOf("YH_CREW_TOOLS", "on", "off", "on")`)
+--- FAIL: TestCrewToolsDefaultOffAndTakeOnAndOff (0.00s)
+    crew_config_test.go:18: "": CrewTools=true err=<nil>, want false
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.244s
+exit=1
+KILLED by TestCrewToolsDefaultOffAndTakeOnAndOff
+
+mutant 26: a walled swarm is not refused (bus/crew_send.go crewNode: `if b.isWalled(p.Swarm) {` -> `if false {`)
+--- FAIL: TestWalledSwarmIsRefusedByEveryCrewTool (0.01s)
+    crew_review_test.go:15: err = <nil> (<nil>), want a *bus.Error with code forbidden
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	1.002s
+exit=1
+KILLED by TestWalledSwarmIsRefusedByEveryCrewTool (send); the same crewNode guards inbox and thread, whose refusals the test asserts too
+
+mutant 27: a blocked from the to does not ack (bus/crew_rules.go nextState: `case MsgAck, MsgNack, MsgBlocked:` -> `case MsgAck, MsgNack:`)
+--- FAIL: TestStateBlockedFromTheToCountsAsAckedAndFromAnyoneElseDoesNot (0.01s)
+    crew_state_test.go:98: blocked from the to: open, want acked
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	1.321s
+exit=1
+KILLED by TestStateBlockedFromTheToCountsAsAckedAndFromAnyoneElseDoesNot (this inverts old mutant 21, which added blocked to the case and was killed by the old test that said it changes nothing)
+
+mutant 28: a short kind may carry sup (bus/crew_check.go checkShortExtras: `case m.Sup != "":` -> `case false:`)
+--- FAIL: TestSendRequiredFields (0.01s)
+    crew_send_test.go:206: err = <nil> (<nil>), want a *bus.Error with code invalid
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	1.156s
+exit=1
+KILLED by TestSendRequiredFields
+
+mutant 29: a short kind may carry a bad needs (bus/crew_check.go checkShortExtras: the needs case -> `case false:`)
+--- FAIL: TestSendRequiredFields (0.11s)
+    crew_send_test.go:206: err = <nil> (<nil>), want a *bus.Error with code invalid
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	26.749s
+exit=1
+KILLED by TestSendRequiredFields
+
+mutant 30: thread by scope returns the replies (bus/crew_thread.go threads: `if id == "" {` -> `if false {`)
+--- FAIL: TestCrewStoreFailureIsInternalAndRollsBack (0.24s)
+    crew_faulty_test.go:179: err = <nil> (<nil>), want a *bus.Error with code internal
+--- FAIL: TestThreadByScopeBoundsTheResponse (0.01s)
+    crew_thread_test.go:62: by scope: replies and count = [2 2], want [0 2]
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	4.493s
+--- FAIL: TestThreadTool (0.03s)
+    tools_crew_test.go:202: by scope: replies and reply_count = [[map[... kind:ack ... re:aa-1@1 ...]] 1], want [[] 1]
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/web	4.073s
+exit=1
+KILLED by TestThreadByScopeBoundsTheResponse, TestThreadTool and TestCrewStoreFailureIsInternalAndRollsBack
+
+mutant 31: the db never reports a capped scan (db/crew.go CrewInbox: `Capped: n >= q.Scan` -> `Capped: false`)
+--- FAIL: TestCrewInboxScanIsBounded (0.01s)
+    crew_test.go:286: cap before the match = [false 3 false <nil>], want [false 3 true <nil>]
+    crew_test.go:286: cap exactly at the end = [false 6 false <nil>], want [false 6 true <nil>]
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	1.245s
+panic: test timed out after 5m0s
+	running tests:
+		TestInboxWaitKeepsScanningWithoutSleepingWhileTheScanIsCapped (4m59s)
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	300.204s
+exit=1
+KILLED by TestCrewInboxScanIsBounded (db) and, in the bus, TestInboxWaitKeepsScanningWithoutSleepingWhileTheScanIsCapped (a test timeout: the long poll never continues past the cap)
+
+mutant 32: the long poll does not continue past a capped scan (bus/crew_inbox.go waitInbox: `case page.Capped:` -> `case false:`)
+panic: test timed out after 40s
+	running tests:
+		TestInboxWaitKeepsScanningWithoutSleepingWhileTheScanIsCapped (40s)
+exit=2 (go test -timeout 40s, the fake timer never fires: the poll sleeps with matching mail past the cap)
+KILLED by TestInboxWaitKeepsScanningWithoutSleepingWhileTheScanIsCapped
+
+mutant 33: a filtered read's next is the last seq looked at (bus/crew_inbox.go waitInbox next: `if filtered {` -> `if filtered && false {`; the bare `if false {` does not compile, filtered is unused)
+--- FAIL: TestFilteredReadIsNotAnAckPoint (0.02s)
+    crew_review_test.go:88: kinds filter = [2 3], want [2 0]
+    crew_review_test.go:91: scope filter = 3, want 0
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	4.410s
+exit=1
+KILLED by TestFilteredReadIsNotAnAckPoint
+
+mutant 34: no session name is reserved (bus/crew_check.go ReservedSession: `return slices.Contains(reservedSessions, s)` -> `return false && slices.Contains(reservedSessions, s)`)
+--- FAIL: TestReservedSessionNamesAndPrefixes (0.00s)
+    crew_review_test.go:40: ReservedSession("owner") = false
+    crew_review_test.go:40: ReservedSession("duet") = false
+    crew_review_test.go:40: ReservedSession("all") = false
+    (and eight more names)
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	4.039s
+--- FAIL: TestRegistrySetRefusals (0.01s)
+    registry_cmd_test.go:59: a reserved session name: code=0 out="" err=""
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.871s
+exit=1
+KILLED by TestReservedSessionNamesAndPrefixes and TestRegistrySetRefusals
+
+mutant 35: no id prefix is reserved (bus/crew_check.go ReservedPrefix: `return slices.Contains(reservedPrefixes, s)` -> `return false && slices.Contains(reservedPrefixes, s)`)
+--- FAIL: TestReservedSessionNamesAndPrefixes (0.00s)
+    crew_review_test.go:50: ReservedPrefix("w") = false
+    crew_review_test.go:50: ReservedPrefix("ob") = false
+    crew_review_test.go:50: ReservedPrefix("th") = false
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	4.198s
+--- FAIL: TestRegistrySetRefusals (0.01s)
+    registry_cmd_test.go:59: a reserved prefix: code=0 out="" err=""
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	6.052s
+exit=1
+KILLED by TestReservedSessionNamesAndPrefixes and TestRegistrySetRefusals
+
+mutant 36: the resolved by is not checked against the reserved authors (bus/crew_send.go resolveNames: `if slices.Contains(reservedBy, m.By) {` -> `if false && slices.Contains(reservedBy, m.By) {`)
+--- FAIL: TestResolvedByIsCheckedAgainstTheReservedAuthors (0.01s)
+    crew_review_test.go:33: err = <nil> (<nil>), want a *bus.Error with code reserved_by
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	3.800s
+exit=1
+KILLED by TestResolvedByIsCheckedAgainstTheReservedAuthors
+
+mutant 37: rev has no upper bound (bus/crew_check.go checkIdent: `case m.Rev < 1 || m.Rev > MaxRev:` -> `case m.Rev < 1:`)
+--- FAIL: TestSendRequiredFields (0.01s)
+    crew_send_test.go:206: err = <nil> (<nil>), want a *bus.Error with code invalid
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	4.656s
+exit=1
+KILLED by TestSendRequiredFields
+

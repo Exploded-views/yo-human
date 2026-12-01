@@ -13,7 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   three new MCP tools, `send`, `inbox` and `thread` (`docs/hosted/mcp-contract.md`, "Crew
   messages"). Results stay `v: 1`: the tools are additive. New error codes `prefix_not_writer` and
   `reserved_by`. `yo-human-hosted registry set|list` manages the crews' sessions, id prefixes and
-  roles (local only, never over MCP). Cross-crew addressing is not allowed yet.
+  roles (local only, never over MCP). Cross-crew addressing is not allowed yet. The tools are off
+  unless `YH_CREW_TOOLS=on`, to be set only on a bus whose MCP listener is reachable solely by
+  sessions on its own host; a walled swarm is refused (`forbidden`). `registry set` refuses reserved
+  session names and the id prefixes `w`, `ob` and `th`. An inbox read looks at no more than 1,000
+  messages, and a filtered read's `next` is its starting cursor; `thread` by scope returns a
+  `reply_count` and no replies.
 
 ## [v0.3.0] - 2026-11-04
 
