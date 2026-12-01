@@ -56,6 +56,12 @@ if [ -n "$fwd" ]; then
     echo "YH_OVERLAY_FORWARD must not use the MCP listener's port" >&2
     exit 78
   fi
+  # serve's approval listener is YH_LISTEN_APPROVE, default :8080 (the port after the last colon)
+  fwd_approve=${YH_LISTEN_APPROVE:-:8080}
+  if [ "$fwd_port" = "${fwd_approve##*:}" ]; then
+    echo "YH_OVERLAY_FORWARD must not use the port of YH_LISTEN_APPROVE (default :8080); set YH_LISTEN_APPROVE to another port" >&2
+    exit 78
+  fi
   if [ ! -x "$FORWARD_BIN" ]; then
     echo "the forwarder binary is missing" >&2
     exit 78

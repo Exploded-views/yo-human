@@ -118,7 +118,9 @@ set, and the Fly example does not set it.
   container exits non-zero. Its environment is `PATH` and `HOME`: no `YH_*` value and no tunnel token.
 - A value that is not `host:port`, or whose port is the MCP listener's (8081 by default), is refused
   at start with exit 78.
-- Set `YH_LISTEN_APPROVE` to a port other than the forwarder's: its default, `:8080`, would collide
-  with `0.0.0.0:8080`, and the forwarder would fail to bind.
+- Set `YH_LISTEN_APPROVE` to a port other than the forwarder's (for example `:8082`): its default,
+  `:8080`, collides with `0.0.0.0:8080`. A `YH_OVERLAY_FORWARD` whose port equals that of
+  `YH_LISTEN_APPROVE` (or its default) is refused at start with exit 78, and the message names both
+  settings.
 - The forwarder gives the overlay the MCP listener, so serve's own checks still apply to every
   request: the `Host` check and the bearer token.
