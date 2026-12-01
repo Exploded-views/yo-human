@@ -23,13 +23,20 @@ func sameRegular(before, after os.FileInfo) bool {
 	return after.Mode().IsRegular() && os.SameFile(before, after)
 }
 
-// openBody opens --body-file once: a regular file that is not a config or secrets file and not in
+// outsideFix is the fix for a file outside the project, by the flag that named it. --args-file
+// takes its alternatives from the same rule as the body flags: inline, or - for stdin.
+var outsideFix = map[string]string{
+	"--body-file": "copy the text into the project, or pass it on stdin with --body -",
+	"--args-file": "copy the JSON into the project, pass it inline with --args-json '<json>', or on stdin with --args-json -",
+}
+
+// openBody opens --body-file (or the file flag flagName names) once: a regular file that is not a config or secrets file and not in
 // the user config directory. Every decision is made on the opened descriptor's identity, never on
 // path text (a case-insensitive filesystem has many spellings of one path). A path that does not
 // stat as a regular file is refused without being opened; the descriptor must be a regular file
 // and that same file. Identity alone is not enough: a filesystem may hand a freed inode number to
 // the FIFO that replaced the file, so SameFile can hold for a swapped-in FIFO.
-func (e *env) openBody(file string) (*os.File, error) {
+func (e *env) openBody(file, flagName string) (*os.File, error) {
 	fi, err := os.Stat(file)
 	if err != nil {
 		return nil, problem.Usagef("--body-file %s cannot be opened", "the path of a readable file", "check the path", problem.Clip(file))
@@ -56,8 +63,8 @@ func (e *env) openBody(file string) (*os.File, error) {
 	}
 	if !e.insideProject(file) {
 		_ = f.Close()
-		return nil, problem.Usagef("--body-file %s is outside the working directory and the project", "a file inside the working directory or the project (the directory holding .yo-human.yaml)",
-			"copy the text into the project, or pass it on stdin with --body -", problem.Clip(file))
+		return nil, problem.Usagef("%s %s is outside the working directory and the project", "a file inside the working directory or the project (the directory holding .yo-human.yaml)",
+			outsideFix[flagName], flagName, problem.Clip(file))
 	}
 	return f, nil
 }

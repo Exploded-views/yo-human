@@ -296,7 +296,7 @@ func (e *env) parseCall(args []string) (hostedCall, error) {
 	set := setFlags(hp.fs)
 	call := hostedCall{tool: hp.pos[0], args: map[string]any{}, base: hp.timeout}
 	if set["args-json"] || set["args-file"] {
-		raw, err := e.bodyOf(*argsJSON, *argsFile, set["args-json"], set["args-file"])
+		raw, err := e.bodyFrom(*argsJSON, *argsFile, "--args-file", set["args-json"], set["args-file"])
 		if err != nil {
 			return hostedCall{}, err
 		}
