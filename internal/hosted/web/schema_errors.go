@@ -35,6 +35,9 @@ type toolArgs struct {
 // fixed text with no field.
 func schemaErrorFor(ctx context.Context, next mcp.MethodHandler, req *mcp.CallToolRequest) *bus.Error {
 	generic := &bus.Error{Code: bus.CodeInvalid, What: "arguments", Valid: "the tool's input schema, from tools/list", Fix: genericFix}
+	if req == nil || req.Params == nil { // fail closed: never the SDK's text
+		return generic
+	}
 	res, err := next(ctx, "tools/list", &mcp.ListToolsRequest{Session: req.Session, Params: &mcp.ListToolsParams{}})
 	list, ok := res.(*mcp.ListToolsResult)
 	if err != nil || !ok {
@@ -58,8 +61,8 @@ func schemaErrorFor(ctx context.Context, next mcp.MethodHandler, req *mcp.CallTo
 // then a wrong type, each in sorted order. valid lists the properties, the required ones marked.
 func (ta toolArgs) errorFor(raw json.RawMessage) *bus.Error {
 	e := &bus.Error{Code: bus.CodeInvalid, What: "arguments", Valid: ta.valid(), Fix: genericFix}
-	var given map[string]json.RawMessage
-	if json.Unmarshal(raw, &given) != nil {
+	given, isObject := objectOf(raw)
+	if !isObject {
 		e.Fix = "send the arguments as one JSON object"
 		return e
 	}
@@ -89,6 +92,15 @@ func (ta toolArgs) errorFor(raw json.RawMessage) *bus.Error {
 		}
 	}
 	return e
+}
+
+// objectOf is the arguments' top-level keys. Omitted arguments are {}, as the SDK validates them.
+func objectOf(raw json.RawMessage) (map[string]json.RawMessage, bool) {
+	if len(raw) == 0 {
+		return nil, true
+	}
+	var m map[string]json.RawMessage
+	return m, json.Unmarshal(raw, &m) == nil
 }
 
 // valid is the tool's property names, the required ones first and marked, then the rest, each sorted.

@@ -44,6 +44,29 @@ func TestSchemaErrorFallsBackToTheFixedText(t *testing.T) {
 	}
 }
 
+// TestSchemaErrorFailsClosedOnANilCall: no call, or a call with no params, is the fixed text, never
+// the SDK's own.
+func TestSchemaErrorFailsClosedOnANilCall(t *testing.T) {
+	for name, req := range map[string]*mcp.CallToolRequest{"nil call": nil, "nil params": {}} {
+		e := schemaErrorFor(context.Background(), listing(), req)
+		if e.What != "arguments" || e.Valid != fixedValid || e.Fix != genericFix {
+			t.Errorf("%s: %+v, want the fixed text", name, e)
+		}
+	}
+}
+
+// TestSchemaErrorOmittedArgumentsAreEmpty: omitted or null arguments are {}, so the missing
+// required key is named.
+func TestSchemaErrorOmittedArgumentsAreEmpty(t *testing.T) {
+	schema := map[string]any{"properties": map[string]any{"a": map[string]any{"type": "string"}}, "required": []string{"a"}}
+	for _, args := range []string{"", "null"} {
+		e := schemaErrorFor(context.Background(), listing(&mcp.Tool{Name: "t", InputSchema: schema}), callOf("t", args))
+		if e.What != "arguments.a" {
+			t.Errorf("arguments %q: %+v, want arguments.a", args, e)
+		}
+	}
+}
+
 func TestSchemaErrorForAnObjectlessCall(t *testing.T) {
 	schema := map[string]any{"properties": map[string]any{"a": map[string]any{"type": "string"}}, "required": []string{"a"}}
 	e := schemaErrorFor(context.Background(), listing(&mcp.Tool{Name: "t", InputSchema: schema}), callOf("t", `[1]`))

@@ -28,3 +28,13 @@ FAIL
 Passing at once: TestSchemaErrorKeepsTheCall (a call the schema accepts is unchanged; the old code
 never touched it). The never-echo-a-value assertions pass at once too: the old text carried no field
 and no value at all.
+
+Review round (PR #90, R1 and R2), against 7b4f3ac:
+--- FAIL: TestSchemaErrorFailsClosedOnANilCall
+    panic: runtime error: invalid memory address or nil pointer dereference (schemaErrorFor with a nil call; the
+    middleware's `call != nil` guard also let the SDK's own text pass for such a call)
+--- FAIL: TestSchemaErrorOmittedArgumentsAreEmpty
+    arguments "": invalid: arguments (valid: the tool's arguments: a (required)), want arguments.a
+    (omitted arguments failed the object decode and gave the "not an object" fix; "null" already named the key)
+Passing at once: TestSchemaErrorNamesAMissingKeyWithNoArguments (the Go client sends an object for nil
+arguments, so the omitted-arguments path is covered by the internal test).

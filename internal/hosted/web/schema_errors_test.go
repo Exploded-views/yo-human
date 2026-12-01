@@ -55,6 +55,13 @@ func TestSchemaErrorNamesAMissingKey(t *testing.T) {
 	mustContain(t, "fix", e["fix"].(string), "reader", "add")
 }
 
+// TestSchemaErrorNamesAMissingKeyWithNoArguments: a call with no arguments at all names the key.
+func TestSchemaErrorNamesAMissingKeyWithNoArguments(t *testing.T) {
+	h := newHarness(t).registerCrews()
+	e := mustFail(t, h.session(h.node), "inbox", nil, "invalid")
+	eq(t, "what", e["what"], "arguments.reader")
+}
+
 // TestSchemaErrorNamesAWrongType: a wrong type on a known key is named, and the value never
 // appears anywhere in the result, even one that reads as an instruction.
 func TestSchemaErrorNamesAWrongType(t *testing.T) {

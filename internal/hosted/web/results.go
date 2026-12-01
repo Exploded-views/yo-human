@@ -120,7 +120,7 @@ func schemaErrors(next mcp.MethodHandler) mcp.MethodHandler {
 	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
 		res, err := next(ctx, method, req)
 		call, _ := req.(*mcp.CallToolRequest)
-		if r, ok := res.(*mcp.CallToolResult); ok && err == nil && method == "tools/call" && call != nil && r != nil && r.IsError && r.StructuredContent == nil {
+		if r, ok := res.(*mcp.CallToolResult); ok && err == nil && method == "tools/call" && r != nil && r.IsError && r.StructuredContent == nil {
 			return errorResult(schemaErrorFor(ctx, next, call)), nil
 		}
 		return res, err
