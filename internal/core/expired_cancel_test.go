@@ -39,9 +39,20 @@ func (h hangingCancel) Cancel(ctx context.Context, _ channel.Receipt) error {
 // The new page goes out first. A cancel of the expired generation that hangs must not eat the
 // deadline the page needs.
 func TestAnExpiredGenerationsCancelRunsAfterTheNewPage(t *testing.T) {
+	cancelRunsAfterThePage(t, 0)
+}
+
+// The same on a slow disk: the admission takes longer than the deadline's first part.
+func TestAnExpiredGenerationsCancelRunsAfterTheNewPageOnASlowDisk(t *testing.T) {
+	cancelRunsAfterThePage(t, 400*time.Millisecond)
+}
+
+func cancelRunsAfterThePage(t *testing.T, slow time.Duration) {
+	t.Helper()
 	e := expiredThenLoud(t)
 	e.cfg.Deadline = 300 * time.Millisecond
 	p := newWith(e, map[string]channel.Channel{"n": hangingCancel{e.fakes["n"]}})
+	core.AfterEnqueue(p, func() { time.Sleep(slow) })
 	r, err := p.Notify(context.Background(), channel.Message{Level: "page", Title: "t", DedupKey: "k"})
 	if r.Status != core.StatusDelivered || err != nil {
 		t.Errorf("Notify = %q, %v; want delivered: the page goes out before the old generation's cancel", r.Status, err)
