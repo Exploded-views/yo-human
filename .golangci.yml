@@ -254,14 +254,15 @@ linters:
               desc: web and oauth only serve; outbound calls live in internal/hosted/egress
             - pkg: net/rpc
               desc: web and oauth only serve; outbound calls live in internal/hosted/egress
-        # The CLI side never imports hosted mode; the two share only internal/version. Tests are
-        # free: the CLI's contract test starts the real bus handler to pin the wire shape.
+        # The CLI side never imports hosted mode; the two share only internal/version. The one
+        # exception is the test files of internal/cli: its contract test starts the real bus
+        # handler to pin the wire shape. Any other test file is still refused.
         cli-side-not-hosted:
           files:
             - $all
             - "!**/internal/hosted/**"
             - "!**/cmd/yo-human-hosted/**"
-            - "!$test"
+            - "!**/internal/cli/**_test.go"
           deny:
             - pkg: github.com/Exploded-views/yo-human/internal/hosted/
               desc: the CLI side does not import hosted mode
