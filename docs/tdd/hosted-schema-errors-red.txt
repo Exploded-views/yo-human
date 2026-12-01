@@ -1,0 +1,40 @@
+yh-271: schema errors name the field. Tests in internal/hosted/web/schema_errors_test.go against the
+old schemaErrors (every failure is what "arguments", valid "the tool's input schema, from tools/list",
+fix "send every required argument, no others, each of the right type").
+
+$ go test ./internal/hosted/web/ -run 'TestSchemaError'
+
+--- FAIL: TestSchemaErrorNamesAnExtraKey
+    what = arguments, want arguments.crew
+    valid = "the tool's input schema, from tools/list", want it to contain "reader (required)" (and since, ack, wait_seconds, kinds, scope)
+    fix = "send every required argument, no others, each of the right type", want it to contain "crew" and "drop"
+--- FAIL: TestSchemaErrorNamesAMissingKey
+    what = arguments, want arguments.reader
+    valid ... want it to contain "reader (required)"
+    fix ... want it to contain "reader" and "add"
+--- FAIL: TestSchemaErrorNamesAWrongType
+    what = arguments, want arguments.wait_seconds
+    fix ... want it to contain "wait_seconds"
+--- FAIL: TestSchemaErrorNeverEchoesAnUnsafeKey
+    (a space, a quote, 41 chars, an uppercase, an injection, a digit lead) what = "arguments", want it to contain "an unknown key"; fix want "drop"
+    what of a 40 character key = arguments, want arguments.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+--- FAIL: TestSchemaErrorFirstIsStable
+    what = arguments, want arguments.alpha (five times)
+--- FAIL: TestSchemaErrorOnAnotherTool
+    what = arguments, want arguments.bogus
+    valid ... want it to contain "id (required)" and "scope"
+FAIL
+
+Passing at once: TestSchemaErrorKeepsTheCall (a call the schema accepts is unchanged; the old code
+never touched it). The never-echo-a-value assertions pass at once too: the old text carried no field
+and no value at all.
+
+Review round (PR #90, R1 and R2), against 7b4f3ac:
+--- FAIL: TestSchemaErrorFailsClosedOnANilCall
+    panic: runtime error: invalid memory address or nil pointer dereference (schemaErrorFor with a nil call; the
+    middleware's `call != nil` guard also let the SDK's own text pass for such a call)
+--- FAIL: TestSchemaErrorOmittedArgumentsAreEmpty
+    arguments "": invalid: arguments (valid: the tool's arguments: a (required)), want arguments.a
+    (omitted arguments failed the object decode and gave the "not an object" fix; "null" already named the key)
+Passing at once: TestSchemaErrorNamesAMissingKeyWithNoArguments (the Go client sends an object for nil
+arguments, so the omitted-arguments path is covered by the internal test).

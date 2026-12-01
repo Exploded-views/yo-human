@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   hosted-mode spec records P2 A plus B, the P3-B ladder, the overlay exposure, Access and "duet push
   no page", and the ratified containment text (the host trigger and the owner's zone, with B2
   ciphertext-only).
+- Hosted MCP schema errors name the field: a call the input schema refuses now says which key is
+  unknown, missing or of the wrong type (`what: "arguments.<key>"`), lists the tool's properties with
+  the required ones marked in `valid`, and says what to do in `fix`. A key is echoed only when it
+  matches the property-name shape and a value never is. What is accepted does not change.
 
 ### Added
 
