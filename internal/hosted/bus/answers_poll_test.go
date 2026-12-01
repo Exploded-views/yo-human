@@ -70,11 +70,11 @@ func TestAnswersLongPollWakesOnCommit(t *testing.T) {
 	ft := newFakeTimer(t, e.b)
 	res := poll(e.b, context.Background(), cinode, 0, 20*time.Second)
 	ft.waitStarted(t) // the waiter has read the store, found nothing and is waiting
-	start := time.Now()
 	e.post(t, duet, toCrew("wake-up"))
+	start := time.Now() // after the commit: its fsync is not the wake being timed
 	r := within(t, res, 5*time.Second, "waiter")
-	if took := time.Since(start); took > 200*time.Millisecond {
-		t.Errorf("waiter returned %v after the commit, want within 200ms", took)
+	if took := time.Since(start); took > wakeBound {
+		t.Errorf("waiter returned %v after the commit, want within %v", took, wakeBound)
 	}
 	if r.err != nil || len(r.u.Events) != 1 || r.u.Events[0].Handle != "wake-up" {
 		t.Errorf("result = %+v: the wake must bring what the store holds", r)

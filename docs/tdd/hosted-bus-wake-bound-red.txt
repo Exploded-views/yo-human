@@ -1,0 +1,37 @@
+ev-2489: bus wake tests timed the write inside the wake bound (CI ubuntu: 207.4ms and 439.6ms against 200ms).
+
+RED, against the old wakeOnWrite (clock started before write(), 200ms bound), with a write made
+slow by slowCommitStore (the first Tx after arming takes 300ms more, as a slow fsync does):
+
+$ go test -race ./internal/hosted/bus/ -run TestWakeBoundExcludesASlowWrite -count=1
+--- FAIL: TestWakeBoundExcludesASlowWrite (0.47s)
+    answers_wake_test.go:57: waiter returned 318.001958ms after the write, want within 200ms
+FAIL
+
+GREEN, after the fix (clock starts after write() returns, bound wakeBound = 2s, fake timer asserted
+stopped once and never fired):
+
+$ go test -race ./internal/hosted/bus/ -run 'TestWakeBound|WakesOn' -count=1 -v
+--- PASS: TestAnswersLongPollWakesOnCommit
+--- PASS: TestAnswersLongPollWakesOnReply
+--- PASS: TestWakeBoundExcludesASlowWrite (0.46s)
+--- PASS: TestAnswersLongPollWakesOnAnswer
+--- PASS: TestAnswersLongPollWakesOnApproval
+--- PASS: TestAnswersLongPollWakesOnSupersede
+--- PASS: TestAnswersLongPollWakesOnRelay
+--- PASS: TestInboxLongPollWakesOnASendToTheReader
+PASS
+
+Mutant (answers.go Answers: the wake case replaced by a channel nothing closes, so the waiter can
+only return on timeout), after the fix, still fails:
+
+    answers_poll_test.go:75: waiter: no return within 5s
+--- FAIL: TestAnswersLongPollWakesOnCommit (5.01s)
+    answers_wake_test.go:66: waiter: no return within 5s
+--- FAIL: TestWakeBoundExcludesASlowWrite (5.31s)
+    answers_wake_test.go:80: waiter: no return within 5s
+--- FAIL: TestAnswersLongPollWakesOnAnswer (5.01s)
+    answers_wake_test.go:93: waiter: no return within 5s
+--- FAIL: TestAnswersLongPollWakesOnApproval (5.01s)
+FAIL
+(mutant reverted; the production file is unchanged by this commit)
