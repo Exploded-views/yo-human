@@ -66,8 +66,9 @@ func (e *env) busClient(timeout time.Duration) (*busclient.Client, string, error
 // from the CLI's existing rules. The bus's `invalid` is a usage error (64) and `internal`, a
 // protocol failure or a timeout are 70, which may have left a write committed. Every other code,
 // one this CLI has never heard of included, is a refusal or an unreachable bus (69), printed by
-// name. A refused token is `unauthorized`, a config problem (78). An unreachable bus on a post may also have committed, so it gets the note too. The bus's own
-// text is scrubbed of the token, in case a bus echoes the header it was sent.
+// name. A refused token is `unauthorized`, a config problem (78). An unreachable bus on a post may
+// also have committed, so it gets the note too. The bus's own text is scrubbed of the token, in
+// case a bus echoes the header it was sent.
 func busProblem(err error, tool, token string) error {
 	be := &busclient.Error{Code: busclient.CodeProtocol, What: "an error that is not the bus client's", Valid: "a *busclient.Error", Fix: "report this as a bug"}
 	errors.As(err, &be)
