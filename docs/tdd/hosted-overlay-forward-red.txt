@@ -107,3 +107,8 @@ exit=1
 $ sh scripts/hosted_placeholders_test.sh
 hosted_placeholders_test: all cases pass
 exit=0
+
+$ sh scripts/hosted_placeholders_test.sh (after adding the upstream-host cases)
+FAIL url-socat-upstream: want exit 0, got 1
+hosted_placeholders_test: 1 failure(s)
+exit=1
