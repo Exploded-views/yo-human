@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"os"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/Exploded-views/yo-human/internal/hosted/bus"
 	"github.com/Exploded-views/yo-human/internal/hosted/db"
+	_ "modernc.org/sqlite" // the driver, to damage a database file the way a failing disk would
 )
 
 // queuePage inserts one pending page row created and due age ago.
@@ -63,6 +65,34 @@ func TestCheckWithAllFourBarkVariablesStillCallsAnOverdueRowStuck(t *testing.T) 
 	code, out, _ := a.run("check")
 	if code != ExitDegraded || !strings.Contains(out, "delivery: stuck\n") || strings.Contains(out, "none configured") {
 		t.Errorf("code=%d out=%q, want delivery: stuck and exit 1", code, out)
+	}
+}
+
+// Characterization: with Bark fully set and nothing wrong, check prints no delivery line.
+func TestCheckWithAllFourBarkVariablesAndHealthyDeliveryPrintsNoDeliveryLine(t *testing.T) {
+	a := newAdmin(t).withBark()
+	a.seedDB()
+	code, out, _ := a.run("check")
+	if code != ExitOK || strings.Contains(out, "delivery") {
+		t.Errorf("code=%d out=%q, want exit 0 and no delivery line", code, out)
+	}
+}
+
+// An outbox that cannot be read is a store failure, not "0 queued".
+func TestCheckWithNoBarkReportsAnUnreadableOutboxAsAStoreFailure(t *testing.T) {
+	a := newAdmin(t)
+	a.seedDB()
+	raw, err := sql.Open("sqlite", a.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.Exec(`DROP TABLE outbox`); err != nil {
+		t.Fatal(err)
+	}
+	_ = raw.Close()
+	code, out, errs := a.run("check")
+	if code != ExitStore || strings.Contains(out, "none configured") || errs == "" {
+		t.Errorf("code=%d out=%q err=%q, want exit 74 and no none-configured line", code, out, errs)
 	}
 }
 
