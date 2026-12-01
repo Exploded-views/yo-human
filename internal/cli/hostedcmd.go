@@ -34,7 +34,8 @@ const (
 )
 
 // hostedTimeout is how long post, item, reply, call, send and thread wait for the bus when
-// --timeout is not given; answers and inbox add their wait. It stays inside the 10 second timeout of a Claude Code hook.
+// --timeout is not given; answers and inbox add their wait. It stays inside the 10 second timeout
+// of a Claude Code hook.
 var hostedTimeout = 8 * time.Second
 
 // timeoutFor is the request timeout for a call with these arguments: the base, plus the wait the
@@ -296,7 +297,7 @@ func (e *env) parseCall(args []string) (hostedCall, error) {
 	set := setFlags(hp.fs)
 	call := hostedCall{tool: hp.pos[0], args: map[string]any{}, base: hp.timeout}
 	if set["args-json"] || set["args-file"] {
-		raw, err := e.bodyOf(*argsJSON, *argsFile, set["args-json"], set["args-file"])
+		raw, err := e.bodyFrom(*argsJSON, *argsFile, "--args-file", set["args-json"], set["args-file"])
 		if err != nil {
 			return hostedCall{}, err
 		}
