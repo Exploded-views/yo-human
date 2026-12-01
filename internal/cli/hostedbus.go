@@ -29,7 +29,7 @@ func (e *env) busClient(timeout time.Duration) (*busclient.Client, string, error
 	url, token := os.Getenv("YH_BUS_URL"), os.Getenv("YH_BUS_TOKEN")
 	if url != "" && token == "" {
 		return nil, "", problem.Configf("YH_BUS_URL needs YH_BUS_TOKEN: the stored token goes only to hosted.url from your system or user config",
-			"YH_BUS_URL and YH_BUS_TOKEN both in the environment, or neither, with hosted.url in your user config and the "+nodeEntry+" secret",
+			"YH_BUS_URL and YH_BUS_TOKEN both in the environment, or neither, with hosted.url in your system or user config and the "+nodeEntry+" secret",
 			"export YH_BUS_TOKEN as well, or unset YH_BUS_URL")
 	}
 	if url == "" {
@@ -40,8 +40,8 @@ func (e *env) busClient(timeout time.Duration) (*busclient.Client, string, error
 		url = cfg.Hosted.URL
 	}
 	if url == "" {
-		return nil, "", problem.Configf("no bus url is set", "YH_BUS_URL in the environment, or hosted.url in your user config",
-			"export YH_BUS_URL=https://<the bus's host> with YH_BUS_TOKEN, or tell the human to set hosted.url in their user config")
+		return nil, "", problem.Configf("no bus url is set", "YH_BUS_URL in the environment, or hosted.url in your system or user config",
+			"export YH_BUS_URL=https://<the bus's host> with YH_BUS_TOKEN, or tell the human to set hosted.url in their system or user config")
 	}
 	if token == "" {
 		vals, err := e.secretValues()
@@ -57,7 +57,7 @@ func (e *env) busClient(timeout time.Duration) (*busclient.Client, string, error
 	c, err := busclient.New(url, token, timeout)
 	if err != nil {
 		return nil, "", problem.Configf("the bus url is not usable: %s", "an https URL with a host and no user name (plain http only for a loopback bus)",
-			"set YH_BUS_URL, or hosted.url in your user config, to the bus's https URL", strings.TrimPrefix(err.Error(), "busclient: "))
+			"set YH_BUS_URL, or hosted.url in your system or user config, to the bus's https URL", strings.TrimPrefix(err.Error(), "busclient: "))
 	}
 	return c, token, nil
 }
