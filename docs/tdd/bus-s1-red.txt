@@ -31,3 +31,41 @@ FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	0.450s
 FAIL
 exit=1
 
+# RED 2 of 6: the `registry` admin command and bus.ValidPrefix (a stub that returns false); no `registry` command exists yet
+$ go test -count=1 -timeout 300s ./internal/hosted/app/ -run 'TestRegistry'
+--- FAIL: TestRegistrySetAndList (0.00s)
+    registry_cmd_test.go:25: set [b crew bb member]: code=64 out="" err="yo-human-hosted: unknown command \"registry\""
+--- FAIL: TestRegistrySetRefusals (0.00s)
+    registry_cmd_test.go:56: a prefix owned by another session: code=64 out="" err="yo-human-hosted: unknown command \"registry\""
+    registry_cmd_test.go:56: a session in another crew: code=64 out="" err="yo-human-hosted: unknown command \"registry\""
+    registry_cmd_test.go:56: a session with another prefix: code=64 out="" err="yo-human-hosted: unknown command \"registry\""
+    registry_cmd_test.go:56: a bad session: code=64 out="" err="yo-human-hosted: unknown command \"registry\""
+    registry_cmd_test.go:56: a bad crew: code=64 out="" err="yo-human-hosted: unknown command \"registry\""
+    registry_cmd_test.go:56: a bad prefix: code=64 out="" err="yo-human-hosted: unknown command \"registry\""
+    registry_cmd_test.go:56: a bad role: code=64 out="" err="yo-human-hosted: unknown command \"registry\""
+--- FAIL: TestRegistryUsage (0.00s)
+    registry_cmd_test.go:69: -h: code=64
+--- FAIL: TestRegistryListNeedsADatabaseAndSetFailsOnABrokenOne (0.00s)
+    registry_cmd_test.go:76: list with no database: code=64 out="" err="yo-human-hosted: unknown command \"registry\""
+    registry_cmd_test.go:79: unable to open database file (14)
+--- FAIL: TestRegistryUsageLineListsTheCommand (0.00s)
+    registry_cmd_test.go:91: the usage text does not list the registry command
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.250s
+FAIL
+exit=1
+
+$ go test -count=1 -timeout 300s ./internal/hosted/bus/ -run 'TestValidPrefix'
+--- FAIL: TestValidPrefix (0.00s)
+    crew_prefix_test.go:13: ValidPrefix("a") = false
+    crew_prefix_test.go:13: ValidPrefix("aa") = false
+    crew_prefix_test.go:13: ValidPrefix("ab") = false
+    crew_prefix_test.go:13: ValidPrefix("lead-a") = false
+    crew_prefix_test.go:13: ValidPrefix("a1") = false
+    crew_prefix_test.go:13: ValidPrefix("a-1") = false
+    crew_prefix_test.go:22: a 32 character prefix is refused
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.197s
+FAIL
+exit=1
+
