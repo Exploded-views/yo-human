@@ -70,7 +70,7 @@ var scenarios = []Scenario{
 	// norm). Its budget is a median of 31 runs after 3 warm-ups (median_ms in perf-budgets.json):
 	// 25 ms, 50 ms in CI. A developer Mac's median is 18 to 21 ms, so a real 2x slowdown (about 38 ms)
 	// fails locally. In CI it fails on macos-latest (median 37.6 ms, limit 50 ms). On ubuntu-latest
-	// (median 19.9 ms) the limit is the linux runner overlay in perf-budgets.json (28 ms), not the
+	// (median 17.7 ms) the limit is the linux runner overlay in perf-budgets.json (25 ms), not the
 	// default times the headroom. The CI medians are recorded in docs/tdd/perf-median-red.txt and
 	// docs/tdd/perf-runner-red.txt.
 	{Name: "hosted-selfcheck", Argv: []string{"dist/yo-human-hosted", "selfcheck"}},
@@ -267,7 +267,7 @@ func measureAll(stdout, stderr io.Writer, scs []Scenario, b Budgets, ci bool, me
 		}
 		again := OverBudget(s.Name, samples, b, ci)
 		_, _ = fmt.Fprintf(stdout, "%s: over budget, re-measured: %s %s (%s)\n", s.Name, bud.Stat(), ms(bud.Of(samples)), remeasureVerdict(again))
-		if err := appendSummary(os.Getenv("GITHUB_STEP_SUMMARY"), s.Name, bud, firstMiss[s.Name], bud.Of(samples), again); err != nil {
+		if err := appendSummary(os.Getenv("GITHUB_STEP_SUMMARY"), s.Name, bud, firstMiss[s.Name], bud.Of(samples), again, ci && b.Runners[runnerGOOS].WarnOnly); err != nil {
 			_, _ = fmt.Fprintln(stderr, "perf: step summary:", err)
 		}
 		results[s.Name] = samples
@@ -283,8 +283,9 @@ func remeasureVerdict(stillOver bool) string {
 }
 
 // appendSummary adds one Markdown line about a re-measured scenario to the file at path, which is
-// $GITHUB_STEP_SUMMARY. An empty path writes nothing.
-func appendSummary(path, name string, bud Budget, first, second time.Duration, stillOver bool) error {
+// $GITHUB_STEP_SUMMARY. An empty path writes nothing. On a warn-only runner a miss that stands is
+// a warning, not a failure.
+func appendSummary(path, name string, bud Budget, first, second time.Duration, stillOver, warnOnly bool) error {
 	if path == "" {
 		return nil
 	}
@@ -293,7 +294,10 @@ func appendSummary(path, name string, bud Budget, first, second time.Duration, s
 		return err
 	}
 	outcome := "passed on the re-measure; the first miss was probably a runner stall"
-	if stillOver {
+	switch {
+	case stillOver && warnOnly:
+		outcome = "warned: over budget on the re-measure too"
+	case stillOver:
 		outcome = "FAILED: over budget on the re-measure too"
 	}
 	_, werr := fmt.Fprintf(f, "- perf `%s`: first %s %s, re-measured %s %s, budget %dms: %s\n", name, bud.Stat(), ms(first), bud.Stat(), ms(second), bud.Ms(), outcome)

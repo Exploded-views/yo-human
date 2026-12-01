@@ -98,7 +98,8 @@ func TestRunPrintsTheOverlayBudgetAndRemeasuresOnAMiss(t *testing.T) {
 	}
 }
 
-// The ubuntu CI medians (and p95s) the overlay is built from, in ms, and what a 2x shift does.
+// The medians the overlay is built from, in ms (21 attempts of the perf (ubuntu-26.04) job on
+// bb4c298, ci run 46727112280, attempts 1-21), and what a 2x shift does.
 func TestATwoTimesShiftOfEachLinuxMedianFailsExceptUnderTheFloor(t *testing.T) {
 	asRunner(t, "linux")
 	b, err := ReadBudgets("../../perf-budgets.json")
@@ -114,14 +115,14 @@ func TestATwoTimesShiftOfEachLinuxMedianFailsExceptUnderTheFloor(t *testing.T) {
 		{"version-startup", 2.0, 5, false},
 		{"levels", 3.3, 5, true},
 		{"status", 3.4, 5, true},
-		{"notify-usage-error", 1.9, 5, false},
-		{"notify-held-local", 5.3, 8, true},
-		{"notify-suppressed", 5.4, 8, true},
-		{"hosted-post", 0.7, 5, false},
-		{"hosted-revise", 0.9, 5, false},
+		{"notify-usage-error", 2.0, 5, false},
+		{"notify-held-local", 6.1, 9, true},
+		{"notify-suppressed", 6.1, 9, true},
+		{"hosted-post", 0.5, 5, false},
+		{"hosted-revise", 0.7, 5, false},
 		{"hosted-answers-wake", 1.1, 5, false},
-		{"hosted-nudge-tick", 0.9, 5, false},
-		{"hosted-selfcheck", 19.9, 28, true},
+		{"hosted-nudge-tick", 0.7, 5, false},
+		{"hosted-selfcheck", 17.7, 25, true},
 	} {
 		if got := b.Runners["linux"].Budgets[c.name].Ms(); got != c.overlay {
 			t.Errorf("%s: linux overlay = %dms, want %dms", c.name, got, c.overlay)

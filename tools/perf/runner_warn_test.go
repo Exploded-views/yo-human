@@ -36,6 +36,9 @@ func TestWarnOnlyRunnerReportsAMissAsAWarningAndExitsZero(t *testing.T) {
 	if !strings.Contains(summary, "perf x: p95 25.0ms over budget 20.0ms (warn-only on this runner)") {
 		t.Errorf("step summary %q lacks the warning text", summary)
 	}
+	if strings.Contains(summary, "FAILED") || !strings.Contains(summary, "warned: over budget on the re-measure too") {
+		t.Errorf("step summary %q; want the re-measure line to say it warned, not FAILED", summary)
+	}
 	if strings.Contains(out, "x: p95 25.0ms > budget") {
 		t.Errorf("stdout %q still prints the failure", out)
 	}

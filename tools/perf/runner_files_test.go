@@ -36,6 +36,22 @@ func TestTheCommittedWarnOnlyApprovalIsTheOwnersPerfA(t *testing.T) {
 	if a := approvals[1]; a.Runner != "darwin" || !a.WarnOnly || a.OwnerWords != "perf a" || a.Date != "2026-12-01" || a.Item != "" || len(a.Scenarios) != 0 {
 		t.Errorf("second runner approval = %+v, want exactly darwin, warn_only, \"perf a\", 2026-12-01, no item", a)
 	}
+	const source = "21 attempts of the perf (ubuntu-26.04) job on bb4c298, ci run 46727112280, attempts 1-21"
+	if approvals[0].Source != source || approvals[1].Source != "" {
+		t.Errorf("sources = %q and %q, want the ubuntu-26.04 measurements on linux and none on darwin", approvals[0].Source, approvals[1].Source)
+	}
+}
+
+// The source is documentation: an approval with another source, or none, still allows the same change.
+func TestTheSourceBindsNothing(t *testing.T) {
+	cur, base := overlayed(2.0, newLinux), overlayed(2.0, nil)
+	for _, src := range []string{"", "anything at all"} {
+		a := linuxApproval
+		a.Source = src
+		if vs := CheckBaseRunners(cur, base, []RunnerApproval{a}); len(vs) != 0 {
+			t.Errorf("source %q: got %v, want none", src, runnerViolations(vs))
+		}
+	}
 }
 
 func committedChange(t *testing.T) (cur, base Budgets, approvals []RunnerApproval) {

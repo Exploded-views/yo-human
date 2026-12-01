@@ -96,6 +96,9 @@ type RunnerApproval struct {
 	Date       string                    `json:"date"`
 	Scenarios  map[string]RunnerApproved `json:"scenarios,omitempty"`
 	WarnOnly   bool                      `json:"warn_only,omitempty"`
+
+	// Source says where the budgets come from. It is documentation: no check reads it.
+	Source string `json:"source,omitempty"`
 }
 
 // RunnerApproved is one scenario of a RunnerApproval: the base's effective CI ceiling and the new budget.

@@ -22,13 +22,13 @@
         "levels": { "p95_ms": 5 },
         "status": { "p95_ms": 5 },
         "notify-usage-error": { "p95_ms": 5 },
-        "notify-held-local": { "p95_ms": 8 },
-        "notify-suppressed": { "p95_ms": 8 },
+        "notify-held-local": { "p95_ms": 9 },
+        "notify-suppressed": { "p95_ms": 9 },
         "hosted-post": { "p95_ms": 5 },
         "hosted-revise": { "p95_ms": 5 },
         "hosted-answers-wake": { "p95_ms": 5 },
         "hosted-nudge-tick": { "p95_ms": 5 },
-        "hosted-selfcheck": { "median_ms": 28 }
+        "hosted-selfcheck": { "median_ms": 25 }
       }
     }
   },
