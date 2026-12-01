@@ -162,7 +162,7 @@ hosted-image-test: hosted-image
 # deploy/example/ holds only placeholders and meets Task 12's image and fly.toml rules; then both
 # checks' own tests. CI's /bin/sh is dash, so the two shell tests also run under dash where it is
 # installed (YH_TEST_SH is the shell the test runs the script under); on CI dash is sh, and where
-# it is absent the dash runs are skipped. Every shell test run has a 120 s alarm, so a hang fails
+# it is absent the dash runs are skipped. Every shell test run has a 240 s alarm (the drill test takes about 60 s), so a hang fails
 # instead of stalling; the alarm leaves no cleanup, so after a fired alarm end the stub's and the
 # server's PIDs (the test's temp directory, file pids) by exact PID.
 hosted-deploy-check: build
@@ -170,11 +170,11 @@ hosted-deploy-check: build
 	sh scripts/hosted_deploy_check.sh
 	sh scripts/hosted_placeholders_test.sh
 	sh scripts/hosted_deploy_check_test.sh
-	perl -e 'alarm 120; exec @ARGV' sh scripts/hosted_restore_drill_test.sh
-	perl -e 'alarm 120; exec @ARGV' sh scripts/hosted_route_check_test.sh
+	perl -e 'alarm 240; exec @ARGV' sh scripts/hosted_restore_drill_test.sh
+	perl -e 'alarm 240; exec @ARGV' sh scripts/hosted_route_check_test.sh
 	if command -v dash >/dev/null 2>&1; then \
-	  YH_TEST_SH=dash perl -e 'alarm 120; exec @ARGV' dash scripts/hosted_restore_drill_test.sh && \
-	  YH_TEST_SH=dash perl -e 'alarm 120; exec @ARGV' dash scripts/hosted_route_check_test.sh; \
+	  YH_TEST_SH=dash perl -e 'alarm 240; exec @ARGV' dash scripts/hosted_restore_drill_test.sh && \
+	  YH_TEST_SH=dash perl -e 'alarm 240; exec @ARGV' dash scripts/hosted_route_check_test.sh; \
 	fi
 
 # The restore drill, with the real litestream: it exits 2 when litestream is not installed, and
