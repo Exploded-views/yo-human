@@ -14,5 +14,23 @@
     "hosted-nudge-tick": { "p95_ms": 5 },
     "hosted-selfcheck": { "median_ms": 25 }
   },
+  "runners": {
+    "darwin": { "warn_only": true },
+    "linux": {
+      "budgets": {
+        "version-startup": { "p95_ms": 5 },
+        "levels": { "p95_ms": 5 },
+        "status": { "p95_ms": 5 },
+        "notify-usage-error": { "p95_ms": 5 },
+        "notify-held-local": { "p95_ms": 11 },
+        "notify-suppressed": { "p95_ms": 11 },
+        "hosted-post": { "p95_ms": 5 },
+        "hosted-revise": { "p95_ms": 5 },
+        "hosted-answers-wake": { "p95_ms": 15 },
+        "hosted-nudge-tick": { "p95_ms": 5 },
+        "hosted-selfcheck": { "median_ms": 25 }
+      }
+    }
+  },
   "binary_bytes": 10000000
 }
