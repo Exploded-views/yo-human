@@ -1,7 +1,7 @@
 ## Amendment Log
 
 ### v1.3.0 — 2026-11-30
-- **Amended Principle IV (single network path, and the hosted/CLI import rule)**: `internal/busclient` is the CLI's `--hosted` commands' one allowed outbound HTTP client, besides the channels; and only the test files of `internal/cli` may import hosted mode (to pin the wire shape against the real bus handler), the exception narrowed to those files
+- **Amended Principle IV (single network path, and the hosted/CLI import rule)**: `internal/busclient` is the CLI's `--hosted` commands' one allowed outbound HTTP client, besides the channels; and only the test files of `internal/cli` may import hosted mode (to pin the wire shape against the real bus handler)
 - **Rationale**: scripts, hooks and agent sessions post to the hosted bus and read it back with one `yo-human ... --hosted` command, which needs an HTTP client in the CLI side. The owner chose "bus client A" (a stdlib-only package of its own, over a channel type or a second binary) in ev-2260. The owner approved this text and version on <PENDING>, relayed by the orchestrator
 - **Impact**: `.golangci.yml` (a `busclient-imports` and a `busclient-only-via-cli` depguard rule, the HTTP-client exception in forbidigo and `internal-no-network`, and `cli-side-not-hosted` narrowed to `internal/cli` test files), `scripts/release_net_check.sh`, `CLAUDE.md`, `docs/hosted/cli.md` and `README.md`
 
