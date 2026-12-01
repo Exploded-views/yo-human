@@ -1,7 +1,7 @@
 # Running one instance on a single Mac
 
 This runs `yo-human-hosted` on one machine for local crews: agents on the same Mac reach the bus
-over loopback. It is not the deployed setup (`setup.md`, a later slice of Task 12). Nothing leaves
+over loopback. It is not the deployed setup: [setup.md](setup.md) deploys one on Fly. Nothing leaves
 the machine, and nothing outside it can reach the bus.
 
 ## What works today, and what does not
