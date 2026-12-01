@@ -13,7 +13,8 @@ import (
 
 // admin is one admin command's streams and environment. The admin commands read only
 // YH_DB_PATH, never the server's full configuration, so they run where the GitHub and Bark
-// settings are not set.
+// settings are not set. The one exception is `check`, which also reads the four YH_BARK_*
+// variables to tell "no channel configured" from "delivery stuck".
 type admin struct {
 	name           string
 	env            func(string) string

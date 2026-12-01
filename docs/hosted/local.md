@@ -11,8 +11,12 @@ the machine, and nothing outside it can reach the bus.
   built yet, so every Duet request is refused.
 - **Bark nudges need your Bark server.** With `YH_BARK_URL`, `YH_BARK_USER`, `YH_BARK_PASSWORD` and
   `YH_BARK_DEVICE_KEY` all set, `serve` sends quiet nudges and Duet's messages to your phone; with none
-  set it says so and sends nothing. `yo-human-hosted outbox test` queues a test push, and
-  `yo-human-hosted check` exits 1 and prints the delivery counts while delivery is not healthy.
+  set it says so and sends nothing; a page from a node still queues, and waits there. `yo-human-hosted
+  outbox test` queues a test push. With Bark set, `yo-human-hosted check` exits 1 and prints the
+  delivery counts while delivery is not healthy. With none set, `check` prints
+  `delivery: none configured (N queued)`, where N is the number of queued messages (0 included), and
+  exits 0 when the database is sound: with no worker, a queued message is not a fault. With only some
+  of the four set, `check` refuses as `serve` does, naming the variables and no value (exit 78).
   `YH_BARK_URL` must be an absolute `https` URL (`http` only for a loopback host). A pending message
   that keeps failing, or a nudge that keeps failing, counts as unhealthy once it is 10 minutes old.
 - **Duet's replies in a thread on an item addressed to you push to your phone.** `YH_DUET_REPLY_PUSH`
