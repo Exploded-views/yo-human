@@ -174,14 +174,16 @@ func TestARealDoubleSlowdownOfSelfcheckFails(t *testing.T) {
 	b := selfcheckBudgets(t)
 	for _, c := range []struct {
 		name        string
+		goos        string // the runner whose overlay (or lack of one) applies
 		ci          bool
 		typical     time.Duration
 		doubleFails bool // false: the documented gap, a 2x slowdown passes
 	}{
-		{"macos-latest", true, macosMedian, true},
-		{"ubuntu-latest", true, ubuntuMedian, false},
-		{"local", false, localTypicalMedian, true},
+		{"macos-latest", "darwin", true, macosMedian, true},
+		{"ubuntu-latest", "linux", true, ubuntuMedian, false},
+		{"local", "darwin", false, localTypicalMedian, true},
 	} {
+		asRunner(t, c.goos)
 		at := func(d time.Duration) []Violation {
 			s := make([]time.Duration, 31)
 			for i := range s {

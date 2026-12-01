@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -98,7 +99,20 @@ type Budgets struct {
 	// BinaryBytes is the most the built binary may weigh. Zero means no budget, which only a base
 	// file from before the budget has. CI headroom does not apply: the size does not vary by load.
 	BinaryBytes int64 `json:"binary_bytes"`
+
+	// Runners holds per-runner overlays keyed by GOOS. In CI, on a GOOS with an entry, the entry's
+	// budget for a scenario replaces the default as an absolute ceiling, with no headroom.
+	Runners map[string]Runner `json:"runners,omitempty"`
 }
+
+// Runner is one runner's overlay: CI ceilings measured on that runner, each in the same statistic
+// as the scenario's default budget.
+type Runner struct {
+	Budgets map[string]Budget `json:"budgets"`
+}
+
+// runnerGOOS is the runner the overlay is looked up for; a test replaces it.
+var runnerGOOS = runtime.GOOS
 
 // Violation is one failed check, printed as "scenario: message".
 type Violation struct {

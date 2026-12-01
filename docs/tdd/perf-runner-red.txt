@@ -1,0 +1,26 @@
+# what this is: tools/perf per-runner budgets, the ubuntu half (ev-2595, ev-2600), against stubs (Budgets.Runners and Runner exist but are ignored: Check and OverBudget apply default x headroom everywhere, ReadBudgets validates no overlay, ReadRunnerApprovals returns nothing, CheckBaseRunners returns nil), RED
+# command: go test ./tools/perf/ -count=1
+--- FAIL: TestOverlayIsAnAbsoluteCeilingInCIOnItsRunner
+    runner_test.go:42: linux CI, 6ms vs overlay 5ms (default x headroom is 20ms): got []
+    runner_test.go:45: OverBudget (the re-measure trigger) does not use the overlay
+--- FAIL: TestRunPrintsTheOverlayBudgetAndRemeasuresOnAMiss
+    runner_test.go:92: exit 0 after 1 measurements, stdout "x: p95 8.0ms, budget 10ms (ci=true)\n"; want 1 after 2 (one re-measure) naming budget 5ms
+--- FAIL: TestATwoTimesShiftOfEachLinuxMedianFailsExceptUnderTheFloor
+    runner_test.go:122: <each of the 11 scenarios>: linux overlay = 0ms, want its value (5, 5, 5, 5, 8, 8, 5, 5, 5, 5, 28)
+    runner_test.go:141: levels, status, notify-held-local, notify-suppressed, hosted-selfcheck: a 2x shift gave [], want it to fail
+--- FAIL: TestReadBudgetsRefusesABadOverlay
+    runner_test.go:161: median for a p95 scenario, p95 for a median scenario, both statistics, zero, negative, unknown scenario: err <nil>, want one naming linux and the scenario
+--- FAIL: TestANewOverlayNeedsTheOwnersApproval, TestOnlyTheExactApprovalAllowsANewOverlay (all ten variants: another runner, budget, from_ms, absent or other scenario, no or blank words, no item, no or malformed date), TestFromMsIsTheBasesEffectiveCICeiling, TestAnotherRunnerNeedsItsOwnApproval, TestARaisedOverlayFailsEvenWithAnApproval, TestARemovedOverlayFails, TestTheApprovalIsInertOnceTheBaseHasTheOverlay, TestANewScenarioInAnExistingRunnerNeedsApproval: got [], want the refusals
+--- FAIL: TestOnlyLinuxHasAnOverlay: runners = map[], want exactly the 11 linux entries and no darwin one
+--- FAIL: TestReadRunnerApprovals: got [], <nil>; want the entry; malformed file: no error
+--- FAIL: TestTheCommittedOverlayPassesTheBaseRuleWithTheCommittedApproval and TestTheCommittedApprovalBindsEachBaseCeilingAndNewBudget: runner approvals = [], want exactly the owner's linux one
+--- FAIL: TestRunChecksRunnerOverlaysAgainstTheBase: no approvals file: exit 0; want 1 naming the added overlay
+# passing against the stubs (they pin behaviour that must not change): the darwin and not-CI cases (default x headroom, no overlay), a scenario with no overlay entry keeping its headroom, a lowered or unchanged overlay needing no approval, and the existing TestARealDoubleSlowdownOfSelfcheckFails, which now pins the runner (darwin for macos-latest and local, linux for ubuntu-latest) so it does not change with the host.
+#
+# why these numbers: the ubuntu-latest CI jobs of about 30 recent runs, first measurements, each in the scenario's own statistic (p95 of 20 runs, or the median for hosted-selfcheck), in ms:
+#   version-startup median 2.0, levels 3.3, status 3.4, notify-usage-error 1.9, notify-held-local 5.3, notify-suppressed 5.4, hosted-post 0.7, hosted-revise 0.9, hosted-answers-wake 1.1, hosted-nudge-tick 0.9, hosted-selfcheck 19.9
+# The default budget times the 2.0 CI headroom was written for macos-latest and is 3 to 10 times too loose here (version-startup: 20 ms against 2.0 ms). The linux overlay is about 1.4x the ubuntu value, with an absolute floor of 5 ms, because a sub-millisecond or 2 ms scenario on a shared runner has noise of its own that a 1.4x ceiling would fail on:
+#   version-startup 5 (2.0 x 1.4 = 2.8, floor), levels 5 (4.6), status 5 (4.8), notify-usage-error 5 (2.7, floor), notify-held-local 8 (7.4), notify-suppressed 8 (7.6), hosted-post 5 (1.0, floor), hosted-revise 5 (1.3, floor), hosted-answers-wake 5 (1.5, floor), hosted-nudge-tick 5 (1.3, floor), hosted-selfcheck median 28 (27.9)
+# A 2x shift of each ubuntu value fails its overlay except where it stays under the floor: version-startup (4.0), notify-usage-error (3.8), hosted-post (1.4), hosted-revise (1.8), hosted-answers-wake (2.2) and hosted-nudge-tick (1.8) pass, a documented gap that the floor buys; levels (6.6), status (6.8), notify-held-local (10.6), notify-suppressed (10.8) and hosted-selfcheck (39.8) fail. The test asserts which.
+# The overlay values are absolute CI ceilings (measured CI numbers): no headroom is applied. The one re-measure after a miss is kept: a scenario over its overlay is measured again after the 5 s pause and fails only if it is over twice. There is no darwin entry: macOS stays at default x headroom until the owner decides.
+# The base rule: the effective CI ceiling of a scenario on a runner is the overlay value if present, else default x headroom. A new overlay (or a new scenario in one), a raised overlay value or a removed one fails --base-budgets; only a new overlay can be approved, by a runner_approvals entry in perf-approvals.json that binds the runner, the owner's words, the item, the date and per scenario the base's effective ceiling (from_ms) and the new budget (budget_ms). It is inert once the base has the overlay. An existing overlay can still tighten freely.

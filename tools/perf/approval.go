@@ -77,3 +77,24 @@ func CheckBaseApproved(cur, base Budgets, approvals []Approval) []Violation {
 	}
 	return vs
 }
+
+// RunnerApproval is the owner's approval of a new per-runner overlay (see Budgets.Runners).
+type RunnerApproval struct {
+	Runner     string                    `json:"runner"`
+	Item       string                    `json:"item"`
+	OwnerWords string                    `json:"owner_words"`
+	Date       string                    `json:"date"`
+	Scenarios  map[string]RunnerApproved `json:"scenarios"`
+}
+
+// RunnerApproved is one scenario of a RunnerApproval: the base's effective CI ceiling and the new budget.
+type RunnerApproved struct {
+	FromMs   int `json:"from_ms"`
+	BudgetMs int `json:"budget_ms"`
+}
+
+// ReadRunnerApprovals loads the runner approvals of an approvals file.
+func ReadRunnerApprovals(path string) ([]RunnerApproval, error) { return nil, nil }
+
+// CheckBaseRunners judges the runner overlays of cur against base.
+func CheckBaseRunners(cur, base Budgets, approvals []RunnerApproval) []Violation { return nil }
