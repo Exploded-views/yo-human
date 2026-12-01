@@ -119,6 +119,17 @@ func TestFlushRetriesWithBackoffThenDeadLetters(t *testing.T) {
 }
 
 func TestNewMessageBeforeBacklog(t *testing.T) {
+	checkNewMessageBeforeBacklog(t, 0)
+}
+
+// A send slow to give up after the deadline (300ms here, standing in for slow store work on a slow
+// runner) must not change what the call does.
+func TestNewMessageBeforeBacklogWhenWorkAfterTheDeadlineIsSlow(t *testing.T) {
+	checkNewMessageBeforeBacklog(t, 300*time.Millisecond)
+}
+
+func checkNewMessageBeforeBacklog(t *testing.T, afterDeadline time.Duration) {
+	t.Helper()
 	cfg := levelsCfg(200*time.Millisecond, page(retry5, "a"))
 	e := newEnv(t, cfg, map[string]channel.Capabilities{"a": human})
 	e.fakes["a"].SendFunc = failWith(channel.Transient, "down")
@@ -128,6 +139,7 @@ func TestNewMessageBeforeBacklog(t *testing.T) {
 	e.clk.Advance(time.Minute) // all 50 are due
 	e.fakes["a"].SendFunc = func(ctx context.Context, _ channel.Message, _ channel.SendSpec) (channel.Receipt, error) {
 		<-ctx.Done()
+		time.Sleep(afterDeadline)
 		return channel.Receipt{}, ctx.Err()
 	}
 	before := len(e.fakes["a"].Sent)
