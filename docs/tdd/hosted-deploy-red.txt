@@ -1,0 +1,50 @@
+# H1 Task 12, slice 12c (restore drill and route check): the RED record, regenerated on the rebuilt branch. Round 1: both tests against stub scripts that exit 0 having done nothing. Raw output, then exit=N.
+
+== round 1 RED: perl -e 'alarm 120; exec @ARGV' sh scripts/hosted_restore_drill_test.sh ==
+FAIL nolitestream: want exit 2, got 0
+FAIL usage: want exit 2, got 0
+ok   drill-pass (exit 0)
+FAIL restore-nothing: want exit 1, got 0
+FAIL posts-two: want exit 1, got 0
+FAIL restore-two-items: no 2-item database was kept
+FAIL check-without-integrity: want exit 1, got 0
+FAIL check-bad-integrity: want exit 1, got 0
+skip realdrill: YH_DRILL_REAL unset
+hosted_restore_drill_test: 7 failure(s)
+exit=1
+
+== round 1 RED: perl -e 'alarm 120; exec @ARGV' sh scripts/hosted_route_check_test.sh ==
+ok   good-one-ip (exit 0)
+ok   good-two-ips (exit 0)
+ok   good-ipv6 (exit 0)
+ok   direct-name-51-and-404 (exit 0)
+FAIL direct-name-valid-200: want exit 1, got 0
+FAIL direct-name-wellknown-200: want exit 1, got 0
+FAIL direct-name-exit-7: want exit 1, got 0
+FAIL direct-name-exit-28: want exit 1, got 0
+FAIL direct-name-exit-6: want exit 1, got 0
+FAIL direct-unverified-401: want exit 1, got 0
+FAIL direct-unverified-200: want exit 1, got 0
+FAIL host-swap-200: want exit 1, got 0
+FAIL host-swap-exit-7: want exit 1, got 0
+FAIL reverse-approve-200: want exit 1, got 0
+FAIL reverse-passkey-200: want exit 1, got 0
+FAIL reverse-exit-7: want exit 1, got 0
+FAIL positive-mcp-no-header: want exit 1, got 0
+FAIL positive-mcp-200: want exit 1, got 0
+FAIL positive-healthz-500: want exit 1, got 0
+FAIL second-ip-direct-name: want exit 1, got 0
+FAIL second-ip-direct-name: the FAIL line lacks the address
+FAIL second-ip-host-swap: want exit 1, got 0
+FAIL second-ip-unverified: want exit 1, got 0
+FAIL ipv6-direct-name: want exit 1, got 0
+FAIL no-ip: want exit 2, got 0
+FAIL no-args: want exit 2, got 0
+FAIL two-positionals: want exit 2, got 0
+FAIL four-positionals: want exit 2, got 0
+FAIL ip-without-value: want exit 2, got 0
+FAIL unknown-flag: want exit 2, got 0
+hosted_route_check_test: 26 failure(s)
+exit=1
+
+Passed at once (the stub scripts exit 0): the accepting cases of both tests (drill-pass; good-one-ip, good-two-ips, good-ipv6, direct-name-51-and-404).

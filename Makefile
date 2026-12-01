@@ -6,7 +6,7 @@ VERSION := $(shell git describe --tags --always --dirty | sed 's/^v//')
 COMMIT  := $(shell git rev-parse --short=12 HEAD)
 LDFLAGS := -s -w -X $(MODULE)/internal/version.Version=$(VERSION) -X $(MODULE)/internal/version.Commit=$(COMMIT)
 
-.PHONY: build smoke test e2e nohooks nodeps lint lint-rules-test release-net-check tools hooks hooks-check hooks-test workflows ci ci-base cover cover-profile floors floors-rise perf secrets secrets-test scripts-test vuln release-check hosted-image hosted-image-test hosted-deploy-check
+.PHONY: build smoke test e2e nohooks nodeps lint lint-rules-test release-net-check tools hooks hooks-check hooks-test workflows ci ci-base cover cover-profile floors floors-rise perf secrets secrets-test scripts-test vuln release-check hosted-image hosted-image-test hosted-deploy-check hosted-drill
 
 # The release's settings: CGO_ENABLED=0; no GOFLAGS, GOEXPERIMENT, GOAMD64, GOARM64 or go env
 # file from the developer's setup; no go.work.
@@ -161,11 +161,18 @@ hosted-image-test: hosted-image
 
 # deploy/example/ holds only placeholders and meets Task 12's image and fly.toml rules; then both
 # checks' own tests.
-hosted-deploy-check:
+hosted-deploy-check: build
 	sh scripts/hosted_placeholders.sh
 	sh scripts/hosted_deploy_check.sh
 	sh scripts/hosted_placeholders_test.sh
 	sh scripts/hosted_deploy_check_test.sh
+	sh scripts/hosted_restore_drill_test.sh
+	sh scripts/hosted_route_check_test.sh
+
+# The restore drill, with the real litestream: it exits 2 when litestream is not installed, and
+# never passes without a real restore. Its own stubbed test is in hosted-deploy-check.
+hosted-drill: build
+	sh scripts/hosted_restore_drill.sh
 
 ci: hooks-check hooks-test workflows lint lint-rules-test release-net-check test e2e smoke nohooks nodeps floors perf secrets secrets-test scripts-test hosted-deploy-check
 
