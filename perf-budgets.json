@@ -15,6 +15,7 @@
     "hosted-selfcheck": { "median_ms": 25 }
   },
   "runners": {
+    "darwin": { "warn_only": true },
     "linux": {
       "budgets": {
         "version-startup": { "p95_ms": 5 },

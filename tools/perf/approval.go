@@ -137,7 +137,41 @@ func runnerApproved(approvals []RunnerApproval, runner, scenario string, fromMs,
 // overlay entry (a new runner, or a new scenario in one) fails unless an approval binds it exactly.
 // A lowered overlay passes.
 func CheckBaseRunners(cur, base Budgets, approvals []RunnerApproval) []Violation {
-	return append(checkOverlaysKept(cur, base), checkOverlaysAdded(cur, base, approvals)...)
+	vs := append(checkOverlaysKept(cur, base), checkOverlaysAdded(cur, base, approvals)...)
+	return append(vs, checkWarnOnlyAdded(cur, base, approvals)...)
+}
+
+// The owner's decision "perf a" of 2026-12-01: the one approval that allows a runner to go warn-only.
+const (
+	warnOnlyWords = "perf a"
+	warnOnlyDate  = "2026-12-01"
+)
+
+// allowsWarnOnly reports whether the entry approves making runner warn-only: it names that runner
+// with warn_only true and carries the owner's exact words and date. It has no item and binds no scenario.
+func (a RunnerApproval) allowsWarnOnly(runner string) bool {
+	return a.Runner == runner && a.WarnOnly && len(a.Scenarios) == 0 &&
+		strings.TrimSpace(a.OwnerWords) == warnOnlyWords && a.Date == warnOnlyDate
+}
+
+// checkWarnOnlyAdded fails a runner whose warn_only went from false or absent to true, unless an
+// approval binds it. True to false is a tightening and needs none; once the base has warn_only the
+// approval is inert.
+func checkWarnOnlyAdded(cur, base Budgets, approvals []RunnerApproval) []Violation {
+	var vs []Violation
+	for _, runner := range sortedKeys(cur.Runners) {
+		if !cur.Runners[runner].WarnOnly || base.Runners[runner].WarnOnly {
+			continue
+		}
+		allowed := false
+		for _, a := range approvals {
+			allowed = allowed || a.allowsWarnOnly(runner)
+		}
+		if !allowed {
+			vs = append(vs, Violation{runnerKey(runner, "warn_only"), "warn_only added: timing misses on this runner would stop failing; needs the owner's approval in perf-approvals.json"})
+		}
+	}
+	return vs
 }
 
 // checkOverlaysKept fails a base overlay entry that cur removed, raised or switched to the median.

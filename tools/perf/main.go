@@ -6,6 +6,9 @@
 // perf-budgets.json may hold a per-runner overlay ("runners", keyed by GOOS): in CI, on a GOOS with an
 // entry, the entry's budget for a scenario replaces the default as an absolute ceiling, with no headroom.
 //
+// A runner entry with "warn_only": true makes a timing miss that survives the re-measure, in CI on that
+// GOOS, a ::warning:: annotation (also written to $GITHUB_STEP_SUMMARY) and exit 0; every other failure stands.
+//
 // Each command scenario first runs once untimed, so cold caches do not count. A scenario whose p95
 // (or median) is over budget is measured once more, from a fresh temp dir, after every scenario has been
 // measured once and a 5s pause, so one runner stall cannot cover both measurements. It fails only
@@ -125,15 +128,72 @@ func runWith(args []string, stdout, stderr io.Writer, scs []Scenario, ci bool, m
 		return 2
 	}
 	missed := WithFirstMiss(Check(results, b, ci), firstMiss, b)
-	vs = append(vs, missed...)
+	failed, warned := splitWarnOnly(missed, results, b, ci)
+	vs = append(vs, failed...)
 	for _, v := range vs {
 		_, _ = fmt.Fprintln(stdout, v)
 	}
+	reportWarnings(stdout, stderr, warned, results, b, ci)
 	printMedianSamples(stdout, missed, results, b)
-	if len(vs) > 0 {
+	return exitCode(len(vs))
+}
+
+// exitCode is 1 when anything failed, else 0.
+func exitCode(failures int) int {
+	if failures > 0 {
 		return 1
 	}
 	return 0
+}
+
+// splitWarnOnly separates the timing misses a warn-only runner reports as warnings from the
+// violations that fail the run. Outside CI, or on a runner with no warn_only, every violation fails.
+// Only a violation of a scenario that has both a budget and a result is a timing miss: a missing
+// budget or scenario always fails.
+func splitWarnOnly(vs []Violation, results map[string][]time.Duration, b Budgets, ci bool) (failed, warned []Violation) {
+	if !ci || !b.Runners[runnerGOOS].WarnOnly {
+		return vs, nil
+	}
+	for _, v := range vs {
+		_, hasResult := results[v.Scenario]
+		_, hasBudget := b.Budgets[v.Scenario]
+		if hasResult && hasBudget {
+			warned = append(warned, v)
+		} else {
+			failed = append(failed, v)
+		}
+	}
+	return failed, warned
+}
+
+// reportWarnings prints a GitHub annotation for each warned scenario and adds the same text to
+// $GITHUB_STEP_SUMMARY when it is set.
+func reportWarnings(stdout, stderr io.Writer, warned []Violation, results map[string][]time.Duration, b Budgets, ci bool) {
+	for _, v := range warned {
+		bud := b.Budgets[v.Scenario]
+		limit, _ := limitFor(v.Scenario, bud, b, ci)
+		text := fmt.Sprintf("perf %s: %s %s over budget %s (warn-only on this runner)", v.Scenario, bud.Stat(), ms(bud.Of(results[v.Scenario])), ms(limit))
+		_, _ = fmt.Fprintln(stdout, "::warning::"+text)
+		if err := appendSummaryLine(os.Getenv("GITHUB_STEP_SUMMARY"), "- "+text); err != nil {
+			_, _ = fmt.Fprintln(stderr, "perf: step summary:", err)
+		}
+	}
+}
+
+// appendSummaryLine adds one line to the file at path, which is $GITHUB_STEP_SUMMARY. An empty path writes nothing.
+func appendSummaryLine(path, line string) error {
+	if path == "" {
+		return nil
+	}
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	_, werr := fmt.Fprintln(f, line)
+	if cerr := f.Close(); werr == nil {
+		werr = cerr
+	}
+	return werr
 }
 
 // checkAgainstBase is the --base-budgets check: cur may not loosen the base's budgets, and a

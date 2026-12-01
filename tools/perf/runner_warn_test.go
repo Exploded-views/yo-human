@@ -92,6 +92,40 @@ func TestAWarnOnlyEntryNeedsNoBudgets(t *testing.T) {
 	}
 }
 
+func TestAnUnwritableSummaryIsReportedAndTheWarningStillPrints(t *testing.T) {
+	asRunner(t, "darwin")
+	t.Setenv("GITHUB_STEP_SUMMARY", filepath.Join(t.TempDir(), "no", "such", "dir", "s.md"))
+	b, err := ReadBudgets(writeBudgets(t, warnBody))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out, errb strings.Builder
+	reportWarnings(&out, &errb, []Violation{{"x", "p95 25.0ms > budget 20.0ms"}}, map[string][]time.Duration{"x": {dur(25)}}, b, true)
+	if !strings.Contains(out.String(), warnLine) || !strings.Contains(errb.String(), "step summary") {
+		t.Errorf("stdout %q, stderr %q; want the warning and a step-summary error", out.String(), errb.String())
+	}
+	if err := appendSummaryLine("", "x"); err != nil {
+		t.Errorf("no path: %v, want nil", err)
+	}
+}
+
+func TestBaseCheckErrorsAreReported(t *testing.T) {
+	good := writeBudgets(t, warnBody)
+	b, err := ReadBudgets(good)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := checkAgainstBase(b, filepath.Join(t.TempDir(), "none.json"), good); err == nil {
+		t.Error("missing base file: no error")
+	}
+	if _, err := checkAgainstBase(b, good, t.TempDir()); err == nil {
+		t.Error("approvals path is a directory: no error")
+	}
+	if OverBudget("nope", []time.Duration{dur(99)}, b, true) {
+		t.Error("a scenario with no budget is over budget")
+	}
+}
+
 // The base rule for warn_only.
 
 func withWarn(b Budgets, warn bool) Budgets {

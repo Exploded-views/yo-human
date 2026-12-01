@@ -17,9 +17,6 @@ func TestTheCommittedOverlayPassesTheBaseRuleWithTheCommittedApproval(t *testing
 		approvals[0].OwnerWords != linuxApproval.OwnerWords || approvals[0].Date != linuxApproval.Date {
 		t.Fatalf("runner approvals = %+v, want the owner's linux one, then the darwin warn_only one", approvals)
 	}
-	if a := approvals[1]; a.Runner != "darwin" || !a.WarnOnly || a.OwnerWords != "perf a" || a.Date != "2026-12-01" || a.Item != "" || len(a.Scenarios) != 0 {
-		t.Errorf("second runner approval = %+v, want exactly darwin, warn_only, \"perf a\", 2026-12-01, no item", a)
-	}
 	if vs := CheckBaseRunners(cur, base, approvals); len(vs) != 0 {
 		t.Errorf("committed files: got %v, want none", runnerViolations(vs))
 	}
@@ -28,6 +25,16 @@ func TestTheCommittedOverlayPassesTheBaseRuleWithTheCommittedApproval(t *testing
 	}
 	if vs := CheckBaseRunners(cur, base, approvals[:1]); len(vs) != 1 {
 		t.Errorf("with only the linux approval: got %v, want the darwin warn_only refused", runnerViolations(vs))
+	}
+}
+
+func TestTheCommittedWarnOnlyApprovalIsTheOwnersPerfA(t *testing.T) {
+	_, _, approvals := committedChange(t)
+	if len(approvals) != 2 {
+		t.Fatalf("runner approvals = %+v, want two", approvals)
+	}
+	if a := approvals[1]; a.Runner != "darwin" || !a.WarnOnly || a.OwnerWords != "perf a" || a.Date != "2026-12-01" || a.Item != "" || len(a.Scenarios) != 0 {
+		t.Errorf("second runner approval = %+v, want exactly darwin, warn_only, \"perf a\", 2026-12-01, no item", a)
 	}
 }
 
