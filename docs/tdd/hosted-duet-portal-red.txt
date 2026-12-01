@@ -1,0 +1,90 @@
+$ go test ./internal/hosted/auth ./internal/hosted/db ./internal/hosted/app ./internal/hosted/web
+# F1-portal RED (ruling ev-2300): against compile stubs only (PrefixDuetPortal is a valid prefix but Verify has no yhq_ case; db.InsertDuetPortal returns an error, LiveDuetPortal and TouchDuetPortal return nothing; no migration 0006; no create-duet verb; no header rule in web). The stubs exist only so go vet passes. Passed at once (characterization): TestNodeTokenWithoutEdgeHeaderGets200, TestInvalidPortalTokenGets401WithoutNamingIt. scripts/secrets_test.sh now expects yhq_ to be caught (and yhz_ not); it is run by make ci-base, not in this record.
+--- FAIL: TestVerifyDuetPortalIsDuet (0.00s)
+    portal_test.go:39: p={Kind: Name: Swarm:} exp=0001-01-01 00:00:00 +0000 UTC err=auth: invalid token, want Duet with no expiry
+--- FAIL: TestVerifyDuetPortalTouchesAtMostOncePerMinute (0.00s)
+    portal_test.go:52: auth: invalid token
+--- FAIL: TestVerifyDuetPortalTouchFailureDoesNotFailAuth (0.00s)
+    portal_test.go:69: a failed last-used write failed the request: auth: invalid token
+--- FAIL: TestVerifyDuetPortalStoreFailureIsNotInvalid (0.00s)
+    portal_test.go:131: err=auth: invalid token, want a store error that holds no token
+--- FAIL: TestPortalHashIsComparedInConstantTime (0.00s)
+    portal_test.go:141: open portal.go: no such file or directory
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/auth	0.077s
+--- FAIL: TestOpenMigratesAndReopens (0.01s)
+    db_test.go:40: user_version = 5, want 6
+--- FAIL: TestDuetPortalRoundTrip (0.01s)
+    portal_test.go:19: first insert: revoked=0 err=stub
+--- FAIL: TestDuetPortalOnlyOneLive (0.01s)
+    portal_test.go:36: stub
+--- FAIL: TestDuetPortalReplaceRevokesInTheSameStep (0.01s)
+    portal_test.go:52: stub
+--- FAIL: TestDuetPortalReplaceWithNothingLive (0.01s)
+    portal_test.go:71: replace with nothing to replace: revoked=0 err=stub
+--- FAIL: TestDuetPortalFailedReplaceKeepsTheOld (0.01s)
+    portal_test.go:78: stub
+--- FAIL: TestDuetPortalHashIsNoOtherKind (0.01s)
+    portal_test.go:90: stub
+--- FAIL: TestRevokeDuetRevokesThePortalToken (0.01s)
+    portal_test.go:106: stub
+--- FAIL: TestRevokeByNameRevokesThePortalToken (0.01s)
+    portal_test.go:128: stub
+--- FAIL: TestPortalTokenNameSharesTheLiveNameSpace (0.01s)
+    portal_test.go:141: a portal token named like a node: err=stub, want a conflict
+--- FAIL: TestListTokensShowsThePortalKind (0.01s)
+    portal_test.go:147: stub
+--- FAIL: TestTokenStoreReportsQueryFailures (0.01s)
+    tokens_errors_test.go:50: RevokeDuet on a missing table: err=<nil>, want a plain store error
+--- FAIL: TestTokenStoreReportsUnreadableTimes (0.01s)
+    tokens_errors_test.go:68: INSERT INTO tokens (name, kind, swarm, shown, hash, created) VALUES ('p', 'duet-portal', '', 'yhq_abcd', 'bad-p', 'not a time'): constraint failed: CHECK constraint failed: kind IN ('node', 'desk-starter') (275)
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	0.929s
+--- FAIL: TestCreateDuetPrintsExactlyOneToken (0.00s)
+    token_duet_test.go:23: code=64 err="yo-human-hosted: token create-duet: usage: yo-human-hosted token <create|create-desk-starter|list|revoke> [flags]\n"
+--- FAIL: TestDuetPortalTokenVerifiesAsDuetOnly (0.00s)
+    token_duet_test.go:33: [token create-duet --name portal]: code=64 err="yo-human-hosted: token create-duet: usage: yo-human-hosted token <create|create-desk-starter|list|revoke> [flags]\n"
+--- FAIL: TestCreateDuetRefusedWhileOneIsLive (0.00s)
+    token_duet_test.go:51: [token create-duet --name portal]: code=64 err="yo-human-hosted: token create-duet: usage: yo-human-hosted token <create|create-desk-starter|list|revoke> [flags]\n"
+--- FAIL: TestCreateDuetReplaceRevokesTheOld (0.00s)
+    token_duet_test.go:70: [token create-duet --name portal]: code=64 err="yo-human-hosted: token create-duet: usage: yo-human-hosted token <create|create-desk-starter|list|revoke> [flags]\n"
+--- FAIL: TestCreateDuetReplaceWithNothingLive (0.00s)
+    token_duet_test.go:89: [token create-duet --name portal --replace]: code=64 err="yo-human-hosted: token create-duet: usage: yo-human-hosted token <create|create-desk-starter|list|revoke> [flags]\n"
+--- FAIL: TestDuetAllRevokesThePortalToken (0.01s)
+    token_duet_test.go:98: [token create-duet --name portal]: code=64 err="yo-human-hosted: token create-duet: usage: yo-human-hosted token <create|create-desk-starter|list|revoke> [flags]\n"
+--- FAIL: TestRevokeByNameRevokesThePortalToken (0.00s)
+    token_duet_test.go:114: [token create-duet --name portal]: code=64 err="yo-human-hosted: token create-duet: usage: yo-human-hosted token <create|create-desk-starter|list|revoke> [flags]\n"
+--- FAIL: TestTokenListShowsThePortalTokenAsDuetPortal (0.00s)
+    token_duet_test.go:136: [token create-duet --name portal]: code=64 err="yo-human-hosted: token create-duet: usage: yo-human-hosted token <create|create-desk-starter|list|revoke> [flags]\n"
+--- FAIL: TestTokenListShowsWhenThePortalTokenWasRevoked (0.00s)
+    token_duet_test.go:161: [token create-duet --name portal]: code=64 err="yo-human-hosted: token create-duet: usage: yo-human-hosted token <create|create-desk-starter|list|revoke> [flags]\n"
+--- FAIL: TestCreateDuetNeverStoresOrLogsTheToken (0.00s)
+    token_duet_test.go:173: code=64
+--- FAIL: TestTokenUsageNamesCreateDuet (0.00s)
+    token_duet_test.go:214: usage = "yo-human-hosted: token bogus: usage: yo-human-hosted token <create|create-desk-starter|list|revoke> [flags]\n", want it to name create-duet
+--- FAIL: TestCreateDuetNameClashWithLiveNodeIsRefused (0.00s)
+    token_duet_test.go:223: code=64 out="" err="yo-human-hosted: token create-duet: usage: yo-human-hosted token <create|create-desk-starter|list|revoke> [flags]\n"
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.849s
+--- FAIL: TestNodeTokenWithEdgeHeaderGets403 (0.01s)
+    portal_test.go:32: a node with a JWT assertion header: 200, want 403
+    portal_test.go:32: a node with a JWT assertion header: 200, want 403
+    portal_test.go:32: a node with a user email header: 200, want 403
+    portal_test.go:32: a node with a user email header: 200, want 403
+    portal_test.go:41: a node with both headers: 200, want 403
+--- FAIL: TestEmptyEdgeHeaderStillCounts (0.01s)
+    portal_test.go:50: a node with an empty user email header: 200, want 403
+    portal_test.go:50: a node with an empty JWT assertion header: 200, want 403
+--- FAIL: TestEdgeHeaderCaseIsNotASignalGap (0.01s)
+    portal_test.go:64: a node with header "cf-access-jwt-assertion": 200, want 403
+    portal_test.go:64: a node with header "CF-ACCESS-AUTHENTICATED-USER-EMAIL": 200, want 403
+--- FAIL: TestDuetPortalTokenAcceptedWithAndWithoutEdgeHeaders (0.01s)
+    portal_test.go:84: the portal token with no edge header: 401, want 200
+    portal_test.go:88: the portal token with a JWT assertion header: 401, want 200
+    portal_test.go:88: the portal token with a user email header: 401, want 200
+--- FAIL: TestPortalTokenHasTheDuetToolSet (0.01s)
+    portal_test.go:101: connect: calling "initialize": sending "initialize": Unauthorized
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/web	3.304s
+FAIL
+exit=1

@@ -21,6 +21,9 @@ type TokenStore interface {
 	DeskByHash(h string) (bus.Desk, bool, error)
 	StarterByHash(h string) (bus.Starter, bool, error)
 	TouchNode(name string, at time.Time) error
+	// LiveDuetPortal is the one live Duet portal token, hash included (there is at most one).
+	LiveDuetPortal() (bus.DuetPortal, bool, error)
+	TouchDuetPortal(name string, at time.Time) error
 }
 
 // touchEvery is how stale a node's last-used time may be before Verify writes a new one, so a
@@ -42,7 +45,8 @@ func NewVerifier(s TokenStore, now func() time.Time, deskTTL time.Duration) *Ver
 // Verify returns the principal token names and when the credential stops being valid (zero
 // when it does not expire). The principal's kind comes from the store that matched, found by
 // the token's prefix; a hash is looked up in that one store and compared only as a database
-// key, never against another secret. The store has no context in its signature (the plan's),
+// key, except the Duet portal token's, whose one live hash is compared in constant time
+// (portal.go). The store has no context in its signature (the plan's),
 // so ctx is unused.
 func (v *Verifier) Verify(_ context.Context, token string) (bus.Principal, time.Time, error) {
 	if !wellFormed(token) {
@@ -63,6 +67,8 @@ func (v *Verifier) Verify(_ context.Context, token string) (bus.Principal, time.
 		p, exp, err = v.desk(h)
 	case PrefixStarter:
 		p, err = v.starter(h)
+	case PrefixDuetPortal:
+		p, err = v.portal(h)
 	default: // refresh and executor tokens are not bearer credentials for this verifier
 		err = ErrInvalid
 	}

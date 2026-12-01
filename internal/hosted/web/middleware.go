@@ -19,10 +19,12 @@ const maxBody = 64 << 10
 const principalKey = "principal"
 
 // mcpPipeline is POST /mcp, the middleware outermost first: the body limit, the Origin allow-list,
-// the bearer token (a desk starter is refused), the per-request deadline, then the MCP handler.
+// the bearer token (a desk starter is refused, and so is a node token that came through the
+// Cloudflare edge), the per-request deadline, then the MCP handler.
 // The host check has already run in serveMCP, before any of these.
 func (s *service) mcpPipeline(v *auth.Verifier, inner http.Handler) http.Handler {
 	h := s.deadline(inner)
+	h = refuseNodeFromEdge(h)
 	h = refuseDeskStarter(h)
 	h = mcpauth.RequireBearerToken(verifier(v), &mcpauth.RequireBearerTokenOptions{
 		ResourceMetadataURL: s.cfg.PublicURL + "/.well-known/oauth-protected-resource/mcp",
@@ -90,6 +92,28 @@ func refuseDeskStarter(next http.Handler) http.Handler {
 		if principalOf(mcpauth.TokenInfoFromContext(r.Context())).Kind == bus.PrincipalDeskStart {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// edgeHeaders are the request headers that reach the bus only through the Cloudflare edge: Access
+// sets them. A request that carries any came in through the public path.
+var edgeHeaders = []string{"Cf-Access-Jwt-Assertion", "Cf-Access-Authenticated-User-Email"}
+
+// refuseNodeFromEdge: a node token arriving with an edge header is refused with 403, and the body
+// names no token. Nodes reach the bus over the LAN, never the public hostname, so a node token on
+// the public path is a leaked one; the Duet portal token is what the edge admits. The header's
+// presence is the signal, not its value.
+func refuseNodeFromEdge(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if principalOf(mcpauth.TokenInfoFromContext(r.Context())).Kind == bus.PrincipalNode {
+			for _, k := range edgeHeaders {
+				if _, ok := r.Header[k]; ok {
+					http.Error(w, "forbidden", http.StatusForbidden)
+					return
+				}
+			}
 		}
 		next.ServeHTTP(w, r)
 	})

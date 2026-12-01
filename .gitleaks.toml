@@ -13,10 +13,11 @@ regexTarget = "secret"
 regexes = ['''^([A-Z0-9]+-)*FAKE(-[A-Z0-9]+)*$''']
 
 # The tokens yo-human-hosted mints: node (yhn_), OAuth access (yha_), refresh (yhr_), desk
-# starter (yhd_), desk human (yhh_) and executor (yhx_), each 52 lowercase base32 characters.
+# starter (yhd_), desk human (yhh_), executor (yhx_) and Duet portal (yhq_), each 52 lowercase
+# base32 characters.
 # Lowercase only, as minted: an upper-cased copy isn't a valid token and isn't matched.
 [[rules]]
 id = "yo-human-token"
 description = "a yo-human-hosted bearer or refresh token"
-regex = '''yh[narhdx]_[a-z2-7]{52}'''
-keywords = ["yhn_", "yha_", "yhr_", "yhd_", "yhh_", "yhx_"]
+regex = '''yh[narhdxq]_[a-z2-7]{52}'''
+keywords = ["yhn_", "yha_", "yhr_", "yhd_", "yhh_", "yhx_", "yhq_"]
