@@ -76,12 +76,24 @@ func deferred(t *testing.T, e *env) (core.Result, func()) {
 // It sends nothing (that could page twice), keeps the message in the queue for the incident check,
 // and says to flush (exit 75); the flush admits it once the lock is free.
 func TestAKeyedNotifyBehindAHeldLockIsQueuedForAFlush(t *testing.T) {
+	keyedNotifyBehindAHeldLock(t, 0)
+}
+
+// The same when the flush's incident check is slow, as a slow disk makes it: the flush is not what
+// the short deadline was for.
+func TestAKeyedNotifyBehindAHeldLockIsAdmittedByASlowFlush(t *testing.T) {
+	keyedNotifyBehindAHeldLock(t, 300*time.Millisecond)
+}
+
+func keyedNotifyBehindAHeldLock(t *testing.T, slowAdmission time.Duration) {
+	t.Helper()
 	e := newEnv(t, incCfg(0, "a"), one)
 	r, release := deferred(t, e)
 	if r.Status != core.StatusQueued || r.Next == nil || r.Next.Do != "yo-human flush" || sentCount(e, "a") != 0 {
 		t.Fatalf("Notify = %+v, sent %d; want queued with a flush as the next step, and nothing sent", r, sentCount(e, "a"))
 	}
 	release()
+	core.BeforeAdmit(e.p, func() { time.Sleep(slowAdmission) })
 	admittedOnce(t, e)
 }
 
@@ -191,7 +203,18 @@ func TestEntryInstancesOfAWaitingMessageAreItsLevels(t *testing.T) {
 // Recovering stale entries needs the lock. Behind a held lock it waits for a later call; a notify
 // that needs no incident check still goes out.
 func TestRecoveryBehindAHeldLockIsPostponed(t *testing.T) {
+	recoveryBehindAHeldLock(t, 0)
+}
+
+// The same on a slow disk: the page's send starts late.
+func TestRecoveryBehindAHeldLockIsPostponedOnASlowDisk(t *testing.T) {
+	recoveryBehindAHeldLock(t, 300*time.Millisecond)
+}
+
+func recoveryBehindAHeldLock(t *testing.T, slow time.Duration) {
+	t.Helper()
 	e := newEnv(t, levelsCfg(200*time.Millisecond, page(retry5, "a")), one)
+	core.AfterEnqueue(e.p, func() { time.Sleep(slow) })
 	if err := e.st.Enqueue(store.Pending{Key: "OLD.a", Data: []byte(`{"instance":"a"}`)}); err != nil {
 		t.Fatal(err)
 	}
