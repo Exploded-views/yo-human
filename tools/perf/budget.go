@@ -8,10 +8,15 @@ import (
 	"time"
 )
 
-// Budget is one scenario's p95 wall-time ceiling.
+// Budget is one scenario's wall-time ceiling: a p95, or, for a noisy fsync-bound scenario that
+// opts in with median_ms, a median.
 type Budget struct {
-	P95Ms int `json:"p95_ms"`
+	P95Ms    int `json:"p95_ms,omitempty"`
+	MedianMs int `json:"median_ms,omitempty"`
 }
+
+// Median is the middle of the sorted samples. (stub)
+func Median(samples []time.Duration) time.Duration { return 0 }
 
 // Budgets is perf-budgets.json (crewkit's schema), plus the binary's size.
 type Budgets struct {

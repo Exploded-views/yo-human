@@ -1,0 +1,44 @@
+# what this is: tools/perf stubs for the opt-in median statistic (Median returns 0, Budget.MedianMs is read but unused, Scenario.Warmup is ignored, CheckBase and ReadBudgets know only p95_ms), RED
+# command: go test ./tools/perf/ -run 'Median|WarmUp|FirstRun|Selfcheck|Statistic|RawSorted|P95ScenarioFailure|StepSummaryNames|ReadBudgetsNeeds|QuietSwitch|DoubleSlow' -count=1
+--- FAIL: TestMedianIsTheMiddleSample (0.00s)
+    median_test.go:50: median of 1,3,5,7,9ms = 0s, want 5ms
+    median_test.go:56: median of one sample = 0s, want 4ms
+--- FAIL: TestMedianIgnoresUpToHalfMinusOneOutliers (0.00s)
+    median_test.go:72: exit 2 after 0 measurements, output ""; want exit 0 after 1 (14 outliers of 31 do not move the median)
+--- FAIL: TestMedianFailsWhenHalfTheRunsAreSlow (0.00s)
+    median_test.go:80: exit 2 after 0 measurements, output ""; want exit 1 after 2 (15 slow of 31 put the median at 200ms)
+    median_test.go:83: output "" lacks the median violation naming both measurements
+--- FAIL: TestMedianScenarioLineNamesTheMedian (0.00s)
+    median_test.go:90: output "" lacks "x: median 20.0ms, budget 25ms (ci=false)"
+--- FAIL: TestOnlyAMedianScenarioGetsTheMedianPlan (0.00s)
+    median_test.go:100: median scenario measured with n=[] warmups=[], want n=31 and 3 warm-ups
+--- FAIL: TestWarmUpRunsAreDiscarded (0.01s)
+    median_test.go:118: 3 runs logged, 2 samples; want 5 runs (3 warm-up + 2 timed) and 2 samples
+--- FAIL: TestAFirstRunSpikeDoesNotCount (0.94s)
+    median_test.go:132: sample 314.646459ms includes a warm-up spike: [314.646459ms 315.730291ms]
+    median_test.go:132: sample 315.730291ms includes a warm-up spike: [314.646459ms 315.730291ms]
+--- FAIL: TestARealDoubleSlowdownOfSelfcheckFails (0.00s)
+    median_test.go:178: CI: a 2x slowdown (60ms) passes: the budget is too loose
+--- FAIL: TestOnlySelfcheckIsJudgedByItsMedian (0.00s)
+    median_test.go:198: hosted-selfcheck budget = {P95Ms:30 MedianMs:0}, want a median budget only
+--- FAIL: TestFailurePrintsTheRawSortedSamples (0.00s)
+    median_test.go:211: exit 2, output ""; want exit 1 and exactly one line "x: samples (ms, sorted): 20.0 20.0 30.0 90.0 200.0\n"
+--- FAIL: TestStepSummaryNamesTheMedian (0.00s)
+    median_test.go:244: summary "", open .../summary.md: no such file or directory; want a line naming both medians
+--- FAIL: TestReadBudgetsNeedsExactlyOneStatistic (0.00s)
+    median_test.go:256: both: err <nil>, want an error naming bad
+    median_test.go:261: a median budget: {Runs:3 CIHeadroom:2 Budgets:map[x:{P95Ms:0 MedianMs:25}] BinaryBytes:0}, .../perf-budgets.json: x: p95_ms must be > 0; want it read
+--- FAIL: TestCheckBaseStatisticSwitch (0.00s)
+    median_test.go:291: p95 to a lower median: got [], want exactly [a: statistic switched p95 → median]
+    median_test.go:291: p95 to the same median: got [], want exactly [a: statistic switched p95 → median]
+    median_test.go:291: median raised: got [], want exactly [a: budget raised 25ms → 30ms]
+    median_test.go:291: median to a higher p95: got [a: budget raised 0ms → 40ms], want exactly [a: budget raised 25ms → 40ms]
+    median_test.go:301: median to p95 equal: got [a: budget raised 0ms → 25ms], want none
+    median_test.go:301: median to lower p95: got [a: budget raised 0ms → 20ms], want none
+--- FAIL: TestRunRefusesAQuietSwitchToMedianAgainstTheBase (0.00s)
+    median_test.go:317: exit 2, stdout ""; want 1 naming the switch
+FAIL
+FAIL	github.com/Exploded-views/yo-human/tools/perf	1.136s
+FAIL
+# exit code: 1
+# the unchanged-behaviour tests (TestP95ScenarioFailureIsUnchanged, TestPassingMedianScenarioPrintsNoSamples) pass against the stubs, as they must: they pin what stays the same

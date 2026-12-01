@@ -65,7 +65,7 @@ func TestScenarioWithoutBudgetFails(t *testing.T) {
 }
 
 func TestBudgetWithoutScenarioFails(t *testing.T) {
-	b := Budgets{Runs: 20, CIHeadroom: 2.0, Budgets: map[string]Budget{"x": {30}, "y": {30}}}
+	b := Budgets{Runs: 20, CIHeadroom: 2.0, Budgets: map[string]Budget{"x": {P95Ms: 30}, "y": {P95Ms: 30}}}
 	vs := Check(map[string][]time.Duration{"x": {1}}, b, false)
 	if len(vs) != 1 || vs[0].Scenario != "y" || !strings.Contains(vs[0].Message, "no scenario") {
 		t.Errorf("got %v, want one \"no scenario\" violation for y", vs)

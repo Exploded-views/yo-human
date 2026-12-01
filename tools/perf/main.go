@@ -31,6 +31,7 @@ type Scenario struct {
 	Setup  func(dir string) error               // run once into the temp dir, before timing
 	Exit   int                                  // the exit code the command is expected to return; zero unless it is a failure path
 	Sample func(n int) ([]time.Duration, error) // when set, returns the n timings itself and Argv is not run
+	Warmup int                                  // untimed runs before the timed ones; zero means one (stub: ignored)
 }
 
 // fixtureEnv is a fixture home, so a run reads neither the developer's config nor their state.
