@@ -134,7 +134,7 @@ for these fixtures and 4da411f for the fix.)
 
 Two hard layers: the workflow file must be LF and printable ASCII (a lone CR, NEL or U+2028 hides
 YAML structure from the line rules), and the check holds the file's sha256 and refuses any other
-content. The fixtures run with HOSTED_PUBLISH_CHECK_PIN=skip, set only in the test script; the cases on
+content. The fixtures run with the pin skipped by an environment variable that only the test script sets; the cases on
 the real workflow and its copies enforce the pin. The cheap fixes: the token line only as the exact
 untrimmed line in the login step (the job env with a `docker login` note must not count), no
 exempt `${{` line inside a run block, and checkout as the only action.
@@ -163,3 +163,37 @@ hosted_publish_check_test: 18 failure(s)
 
 The real workflow passes, the unmodified fixtures pass, and `pin-skip-fixture` and `pin-skip-unused`
 pass at once (the 4da411f check has no pin and no skip).
+
+Correction (round 5): the `FAIL login-text-is-not-login: want exit 1, got 0` line above was the run of
+the fixture as first written, a step with `note: docker login` and no token line. That fixture had
+nothing to refuse, so it failed on every check, the fixed one included. The fixture was then EDITED
+after this RED run: the decoy step got the exact token line, which made the case pass at the fix, but
+for the wrong reason (the real login step still held a token, so the count of token lines was 2).
+
+# Round 5 (review of 4d69fc8, FIX)
+
+F1: the case now overrides the real login step's token (`x: y`), so the decoy's line is the only
+token line and only the rule "a login is run content, not a value" can refuse it.
+Run against the 4da411f check (the round-4 edits to the check undone: no byte or pin layer, trimmed
+token and owner lines, any `docker login` text counts as a login, any owner/repo action) with the
+corrected test:
+
+FAIL login-text-is-not-login: want exit 1, got 0     (the decoy's `note: docker login` makes it a login step)
+
+(the other lines of that run are the round-4 list again, plus the three skip cases below.) The
+round-4 fixture as it stood after the edit, with a token in both steps, exits 1 on that same check:
+`ok   login-text-is-not-login (exit 1)`, the count of two token lines.
+
+Mutant, on the fixed check: the `cont &&` guard on `login_step` deleted (`if (index(line, "docker login"))`):
+
+FAIL pin-skip-on-real-workflow: want exit 1, got 0     (the round-5 RED case, not from the mutant)
+FAIL login-text-is-not-login: want exit 1, got 0       (killed by the corrected fixture)
+hosted_publish_check_test: 2 failure(s)
+
+New RED cases, against the round-4 check at 4d69fc8: the pin skip must be refused on the real workflow.
+
+FAIL pin-skip-on-real-workflow: want exit 1, got 0
+hosted_publish_check_test: 1 failure(s)
+
+(`pin-skip-upper-case` and `pin-skip-trailing-space`, the near-miss values that replace the duplicate
+of `pin-one-byte`, and the `git ls-files` search for other uses of the skip pass at once.)

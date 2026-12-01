@@ -357,11 +357,19 @@ if cmp -s "$real" "$t/pin-one-byte.yml"; then echo "FAIL pin-one-byte: the copy 
 ( pinmode=''; check pin-one-byte 1 "$t/pin-one-byte.yml" && expect pin-one-byte 'workflow-hash' )
 { cat "$real"; printf '%s\n' '# a comment'; } >"$t/pin-comment.yml"
 ( pinmode=''; check pin-added-comment 1 "$t/pin-comment.yml" && expect pin-added-comment 'workflow-hash' )
-( pinmode=''; check pin-skip-only-exact 1 "$t/pin-one-byte.yml" )
+( pinmode=SKIP; check pin-skip-upper-case 1 "$t/pin-one-byte.yml" )
+( pinmode='skip '; check pin-skip-trailing-space 1 "$t/pin-one-byte.yml" )
+# the skip cannot reach the real workflow, whatever the environment says
+( pinmode=skip; check pin-skip-on-real-workflow 1 "$real" && expect pin-skip-on-real-workflow 'workflow-hash' )
 ( pinmode=skip; check pin-skip-fixture 0 "$t/pin-one-byte.yml" )
 ( pinmode=yes; check pin-skip-not-yes 1 "$t/pin-one-byte.yml" )
 # the skip is for this test script alone: no Makefile, workflow or other script sets it
-users=$(cd "$root" && grep -rl HOSTED_PUBLISH_CHECK_PIN Makefile .github scripts tools 2>/dev/null | grep -v -e '^scripts/hosted_publish_check.sh$' -e '^scripts/hosted_publish_check_test.sh$')
+# (every tracked file is searched; the check script reads the variable and this script sets it)
+if tracked=$(cd "$root" && git ls-files) && [ -n "$tracked" ]; then
+  users=$(cd "$root" && git ls-files | grep -v -e '^scripts/hosted_publish_check.sh$' -e '^scripts/hosted_publish_check_test.sh$' | xargs grep -l HOSTED_PUBLISH_CHECK_PIN 2>/dev/null)
+else
+  users="git ls-files failed or listed nothing"
+fi
 if [ -n "$users" ]; then echo "FAIL pin-skip-unused: set or named in: $users"; echo x >>"$t/fails"; else echo "ok   pin-skip-unused"; fi
 
 # round 4: the cheap fixes to the line rules
@@ -380,7 +388,10 @@ if [ -n "$users" ]; then echo "FAIL pin-skip-unused: set or named in: $users"; e
 ( EXTRA='      - name: owner
         env:
         OWNER: ${{ github.repository_owner }}'; bad owner-line-wrong-indent expression )
-( EXTRA="      - name: note
+# the real login step keeps no token here, so the only token line is the decoy's and only the
+# "login is run content" rule can refuse it (a count of one token line would otherwise pass)
+( TOKENENV='        env:
+          x: y'; EXTRA="      - name: note
         env:
           GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
           note: docker login"; bad login-text-is-not-login secrets )
