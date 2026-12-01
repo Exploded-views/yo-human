@@ -305,3 +305,67 @@ FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.258s
 FAIL
 exit=1
 
+# RED 6 of 6 (second Opus review of the slice, FIX): a capped inbox scan returns at once (the long poll no longer walks the whole history
+# in one call) and the result gains `resume`, the seq to pass as since to get past a capped window (next stays the safe ack point, so a
+# filtered read reaches a later match by resume); the inbox query's subquery bound to the crew with a (crew, writer) index, pinned by an
+# EXPLAIN QUERY PLAN test (the plan is in the failure below); reply_count by id is the true count, not the 200-reply page; and the capped
+# long-poll test now fails within 5 s instead of hanging (it goes through pollInbox and inboxWithin and asserts no timer started).
+# Stubs: InboxResult.Resume exists and nothing sets it; inboxArgs and the db test helper InboxPlan are in place; the web tool has no
+# resume field yet. The query, the migration and Threads are unchanged.
+$ go test -count=1 -timeout 300s ./internal/hosted/db/ -run 'TestCrewInboxQueryPlan|TestCrewInboxScanIsBounded'
+--- FAIL: TestCrewInboxQueryPlan (0.16s)
+    crew_test.go:308: inbox query plan:
+        5<-0 SEARCH crew_messages USING INDEX crew_messages_by_crew (crew=? AND seq>? AND seq<?)
+        23<-0 LIST SUBQUERY 2
+        26<-23 SCAN json_each VIRTUAL TABLE INDEX 1:
+        35<-23 CREATE BLOOM FILTER
+        49<-0 CORRELATED LIST SUBQUERY 1
+        52<-49 SEARCH r USING INDEX crew_messages_by_scope (crew=?)
+    crew_test.go:310: the inbox query has a correlated subquery:
+        5<-0 SEARCH crew_messages USING INDEX crew_messages_by_crew (crew=? AND seq>? AND seq<?)
+        23<-0 LIST SUBQUERY 2
+        26<-23 SCAN json_each VIRTUAL TABLE INDEX 1:
+        35<-23 CREATE BLOOM FILTER
+        49<-0 CORRELATED LIST SUBQUERY 1
+        52<-49 SEARCH r USING INDEX crew_messages_by_scope (crew=?)
+    crew_test.go:313: the roots the reader wrote are not found by the (crew, writer) index:
+        5<-0 SEARCH crew_messages USING INDEX crew_messages_by_crew (crew=? AND seq>? AND seq<?)
+        23<-0 LIST SUBQUERY 2
+        26<-23 SCAN json_each VIRTUAL TABLE INDEX 1:
+        35<-23 CREATE BLOOM FILTER
+        49<-0 CORRELATED LIST SUBQUERY 1
+        52<-49 SEARCH r USING INDEX crew_messages_by_scope (crew=?)
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	0.536s
+FAIL
+exit=1
+
+$ go test -count=1 -timeout 300s ./internal/hosted/bus/ -run 'TestInboxScanIsBounded|TestInboxCappedScan|TestFilteredRead|TestThreadByID'
+--- FAIL: TestFilteredReadIsNotAnAckPoint (0.01s)
+    crew_review_test.go:89: kinds filter = [2 0 0], want [2 0 3]
+--- FAIL: TestInboxScanIsBounded (0.01s)
+    crew_review_test.go:110: the first read, which finds nothing in its 3 = [0 3 0], want [0 3 3]
+    crew_review_test.go:114: the second read = [[] 3 0], want [[fyi] 6 6]
+--- FAIL: TestInboxCappedScanReturnsAtOnceEvenWithAWait (0.01s)
+    crew_review_test.go:131: the capped read = [<nil> 1 6 0 0], want [<nil> 0 3 3 0]
+    crew_review_test.go:134: the read after the cap = [<nil> 1 0 0], want [<nil> 1 6 0]
+    crew_review_test.go:140: the timed-out wait = [<nil> 0 6 0], want [<nil> 0 6 6]
+--- FAIL: TestFilteredReadPastACappedWindowReachesALaterMatch (0.02s)
+    crew_review_test.go:155: the first window = [0 0 0], want [0 0 3]
+    crew_review_test.go:158: the next window = [0 0 0], want [1 3 6]
+--- FAIL: TestThreadByIDReplyCountIsTheTrueCount (0.11s)
+    crew_review_test.go:169: replies and reply_count = [200 200], want [200 201]
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.357s
+FAIL
+exit=1
+
+$ go test -count=1 -timeout 300s ./internal/hosted/web/ -run 'TestInboxToolReadsAndAcks'
+--- FAIL: TestInboxToolReadsAndAcks (0.07s)
+    tools_crew_test.go:130: resume is the seq to carry on from = <nil>, want 2
+    tools_crew_test.go:132: a filtered read's next and resume = [0 <nil>], want [0 2]
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/web	0.319s
+FAIL
+exit=1
+

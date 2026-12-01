@@ -127,6 +127,9 @@ func TestInboxToolReadsAndAcks(t *testing.T) {
 	if n, _ := next.(float64); n < 2 {
 		t.Fatalf("next = %v", next)
 	}
+	eq(t, "resume is the seq to carry on from", got["resume"], next)
+	filtered := mustOK(t, cs, "inbox", obj{"reader": "b", "since": 0, "scope": "repo#1"})
+	eq(t, "a filtered read's next and resume", []any{filtered["next"], filtered["resume"]}, []any{float64(0), next})
 	eq(t, "a second read", len(mustOK(t, cs, "inbox", obj{"reader": "b"})["messages"].([]any)), 2) // reading moves nothing
 	after := mustOK(t, cs, "inbox", obj{"reader": "b", "ack": at(got, "messages", 0, "seq")})
 	eq(t, "after an ack", len(after["messages"].([]any)), 1)

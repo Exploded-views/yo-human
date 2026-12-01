@@ -111,6 +111,16 @@ const inboxQuery = selCrew + `WHERE crew = ? AND seq > ? AND seq <= ? AND writer
 	AND (? = '' OR scope = ?)
 	ORDER BY seq LIMIT ?`
 
+// inboxArgs are inboxQuery's arguments, in its order, for a read bounded at seq bound.
+func inboxArgs(q bus.InboxRead, bound int64) []any {
+	kinds := "[]"
+	if len(q.Kinds) > 0 {
+		raw, _ := json.Marshal(q.Kinds) // cannot fail: a list of strings
+		kinds = string(raw)
+	}
+	return []any{q.Crew, q.After, bound, q.Reader, q.Reader, q.Reader, kinds, kinds, q.Scope, q.Scope, q.Limit}
+}
+
 // CrewInbox lists the messages addressed to the reader, or naming a root the reader wrote in re,
 // after a seq, oldest first, never the reader's own. It looks at no more than q.Scan of the crew's
 // messages, so a reader with nothing in a long history does not scan it all: Through is the last
@@ -124,12 +134,7 @@ func (x *txn) CrewInbox(q bus.InboxRead) (bus.InboxPage, error) {
 	if n == 0 {
 		return bus.InboxPage{Through: q.After}, nil
 	}
-	kinds := "[]"
-	if len(q.Kinds) > 0 {
-		raw, _ := json.Marshal(q.Kinds) // cannot fail: a list of strings
-		kinds = string(raw)
-	}
-	msgs, err := x.manyCrew(inboxQuery, q.Crew, q.After, bound, q.Reader, q.Reader, q.Reader, kinds, kinds, q.Scope, q.Scope, q.Limit)
+	msgs, err := x.manyCrew(inboxQuery, inboxArgs(q, bound)...)
 	if err != nil {
 		return bus.InboxPage{}, err
 	}

@@ -92,10 +92,12 @@ type InboxQuery struct {
 	Scope  string
 }
 
-// InboxResult is a page of messages and the seq to pass back as Since.
+// InboxResult is a page of messages, Next (the safe point to ack) and Resume (the seq to pass back
+// as Since to carry on).
 type InboxResult struct {
 	Messages []CrewMessage
 	Next     int64
+	Resume   int64
 }
 
 // InboxRead is what a Store needs to list one reader's messages.

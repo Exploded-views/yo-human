@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -292,6 +294,24 @@ func TestCrewInboxScanIsBounded(t *testing.T) {
 		eqs(t, "nothing after the newest", []any{len(page.Messages), page.Through, page.Capped, err}, []any{0, int64(6), false, nil})
 		return nil
 	})
+}
+
+// TestCrewInboxQueryPlan pins the shape of the inbox read: the subquery that finds the roots the
+// reader wrote must not be correlated with the outer row (SQLite would re-run it for every
+// candidate), and it must be answered from the (crew, writer) index, not by scanning the crew.
+func TestCrewInboxQueryPlan(t *testing.T) {
+	d, _ := openTemp(t)
+	plan, err := d.InboxPlan(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("inbox query plan:\n%s", strings.Join(plan, "\n"))
+	if slices.ContainsFunc(plan, func(l string) bool { return strings.Contains(l, "CORRELATED") }) {
+		t.Errorf("the inbox query has a correlated subquery:\n%s", strings.Join(plan, "\n"))
+	}
+	if !slices.ContainsFunc(plan, func(l string) bool { return strings.Contains(l, "crew_messages_by_writer (crew=? AND writer=?)") }) {
+		t.Errorf("the roots the reader wrote are not found by the (crew, writer) index:\n%s", strings.Join(plan, "\n"))
+	}
 }
 
 func TestCrewReplyCount(t *testing.T) {
