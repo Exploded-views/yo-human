@@ -222,3 +222,37 @@ ok   Makefile: ci-base does not list floors-rise
 ok   sigterm
 floors_rise_test: 1 case(s) failed
 exit=1
+
+# fu-yhh-27 (ruling ev-2158): probe env and the ci-base sentinel, RED at 21997da. Raw output, run under
+# GNU Make 3.81 (i386-apple-darwin11.3.0). stalemakefiles FAILS (the probe does not unset MAKEFILES, so a
+# makefile naming BASE leaks in). cibasesentinel passes at once (characterization; mutant M10 shows it
+# bites). stalegnumf passes at once on this make: GNUMAKEFLAGS is a make 4.x variable that 3.81 ignores.
+ok   lowered
+ok   removed
+ok   exempt
+ok   raised
+ok   noref
+ok   nofile
+ok   baseonly
+ok   shadow
+ok   ahead
+ok   nohint
+ok   nohint: no hint for an ancestor base
+ok   order
+ok   orderrev
+ok   stale
+ok   stalemf
+FAIL stalemakefiles: the probe read 'makefiles-leak' under MAKEFILES naming a makefile that sets BASE, want refs/remotes/origin/main
+ok   stalegnumf
+ok   cibaserecipe
+ok   cibasesentinel
+ok   stalecibase
+ok   stalecihead
+ok   gitfail
+ok   treeref
+ok   badjson
+ok   Makefile: ci does not list floors-rise
+ok   Makefile: ci-base does not list floors-rise
+ok   sigterm
+floors_rise_test: 1 case(s) failed
+exit=1

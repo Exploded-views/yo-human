@@ -122,6 +122,7 @@ for v in off on; do
   check "reply-push-$v" 0 "$d"
 done
 bad value-reply-push fly.toml "  YH_DUET_REPLY_PUSH = 'maybe'"
+bad value-reply-push-longer fly.toml "  YH_DUET_REPLY_PUSHX = 'off'"
 bad value-other-off fly.toml "  YH_OTHER = 'off'"
 bad value-other-on fly.toml "  YH_OTHER = 'on'"
 d=$(fixture value-reply-push-rule)
