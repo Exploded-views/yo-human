@@ -155,14 +155,15 @@ func TestSendThatRanHalfTheDeadlineCountsAsAFailure(t *testing.T) {
 }
 
 func TestHangingSendStartedLateStillCountsAsAFailure(t *testing.T) {
-	e := newEnv(t, levelsCfg(200*time.Millisecond, page(retry5, "a")), map[string]channel.Capabilities{"a": human})
+	e := newEnv(t, levelsCfg(400*time.Millisecond, page(retry5, "a")), map[string]channel.Capabilities{"a": human})
 	e.fakes["a"].SendFunc = func(c context.Context, _ channel.Message, _ channel.SendSpec) (channel.Receipt, error) {
 		<-c.Done() // a provider that always hangs
 		return channel.Receipt{}, c.Err()
 	}
 	// The send started late (the deadline covers the whole call) and hung to the deadline: it had
-	// its whole window, so it counts.
-	core.AfterEnqueue(e.p, func() { time.Sleep(120 * time.Millisecond) })
+	// its whole window, so it counts. 250ms of 400ms leaves 150ms, well above the eighth-of-the-deadline
+	// floor, and wide margins keep a slow runner from pushing it below.
+	core.AfterEnqueue(e.p, func() { time.Sleep(250 * time.Millisecond) })
 	e.notify("page")
 	if got, ok := attempts(t, e)["M001.a"]; !ok || got != 1 {
 		t.Errorf("Attempts = %d (queued %v); want 1: a send that hung to the deadline had its whole window, however late it started", got, ok)

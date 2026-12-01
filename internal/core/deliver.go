@@ -152,7 +152,8 @@ type sendOutcome struct {
 
 // sendBudget is the time a send starting at started has: what is left of ctx's deadline, or the
 // whole Deadline when ctx has none. The deadline covers the whole call, so a send that starts late
-// has less than Deadline.
+// has less than Deadline, and the budget may be the caller's own tighter deadline. The Deadline
+// fallback is a guard only: every entry point sets a deadline.
 func (b *batch) sendBudget(ctx context.Context, started time.Time) time.Duration {
 	if dl, ok := ctx.Deadline(); ok {
 		return dl.Sub(started)
@@ -198,8 +199,10 @@ func (b *batch) settleTransient(ctx context.Context, o sendOutcome) (ChannelResu
 	res := ChannelResult{Channel: o.pl.Instance, Error: o.err.Error(), attempts: o.c.Attempts + 1}
 	// Our own deadline cut the send short before the channel had a fair run of the time it was
 	// given: not its failure, so no attempt is spent. One that ran half or more of the time it had
-	// counts, or a provider that always hangs would never reach the dead letter.
-	if ctx.Err() != nil && o.took < o.budget/2 {
+	// counts, or a provider that always hangs would never reach the dead letter. A send not given a
+	// fair window at all (under an eighth of the deadline, below the backlog's quarter start rule) is
+	// released too, whatever share of it ran.
+	if ctx.Err() != nil && (o.budget < b.p.d.Config.Deadline/8 || o.took < o.budget/2) {
 		res.Status, res.attempts, res.retryAt = b.waiting(o.c.Pending), o.c.Attempts, b.now
 		return b.requeue(o, res, func() error { return b.p.d.Store.Release(o.c, b.now) })
 	}
