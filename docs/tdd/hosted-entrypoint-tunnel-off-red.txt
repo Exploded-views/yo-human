@@ -1,0 +1,18 @@
+# ev-2534 RED: YH_TUNNEL=off (the optional tunnel). make hosted-entrypoint-host-test against the unchanged entrypoint (host sh, stubs; 28 failures, exit 1). The ash cases in scripts/hosted_entrypoint_inner.sh are first run in CI (no docker on the author's host). The "ok" lines pass at once because the unchanged entrypoint ignores YH_TUNNEL: the no-token refusal, the empty YH_TUNNEL cases and the token-value check pass vacuously.
+FAIL off-start: serve, litestream or the forwarder did not start
+FAIL off-kill-serve: serve, litestream or the forwarder did not start
+FAIL off-kill-fwd: serve, litestream or the forwarder did not start
+ok   off without YH_OVERLAY_FORWARD: exits 78
+FAIL off without forward: the message does not name both variables
+FAIL off with token: want exit 78, got 137 (timed out: 1)
+FAIL off with token: the message does not name both variables
+ok   off with TUNNEL_TOKEN: the value is not printed
+FAIL off with token: a child started
+FAIL YH_TUNNEL='on': want exit 78, got 137 (timed out: 1)
+FAIL YH_TUNNEL='on': the message does not say off is the only value
+FAIL YH_TUNNEL='on': a child started
+(the same three failures for 'Off', 'OFF', ' off', 'off ', '1' and 'true')
+ok   empty YH_TUNNEL is unset: no token exits 78 with the token message
+ok   empty YH_TUNNEL is unset: cloudflared starts
+hosted_entrypoint_host_test: 28 failure(s)
+exit=1
