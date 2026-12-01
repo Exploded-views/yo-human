@@ -3,6 +3,9 @@
 // scenario opts in with median_ms instead of p95_ms: it is judged on the median of 31 runs after 3
 // discarded warm-ups, and on a miss the raw sorted samples are printed.
 //
+// perf-budgets.json may hold a per-runner overlay ("runners", keyed by GOOS): in CI, on a GOOS with an
+// entry, the entry's budget for a scenario replaces the default as an absolute ceiling, with no headroom.
+//
 // Each command scenario first runs once untimed, so cold caches do not count. A scenario whose p95
 // (or median) is over budget is measured once more, from a fresh temp dir, after every scenario has been
 // measured once and a 5s pause, so one runner stall cannot cover both measurements. It fails only
@@ -91,7 +94,7 @@ func runWith(args []string, stdout, stderr io.Writer, scs []Scenario, ci bool, m
 	fs.SetOutput(stderr)
 	path := fs.String("budgets", "perf-budgets.json", "budgets file")
 	binPath := fs.String("binary", "dist/yo-human", "the built binary whose size is budgeted")
-	approvalsPath := fs.String("approvals", "perf-approvals.json", "owner approvals of a p95 to median switch, read with --base-budgets; a missing file holds none")
+	approvalsPath := fs.String("approvals", "perf-approvals.json", "owner approvals of a p95 to median switch and of a new runner overlay, read with --base-budgets; a missing file holds none")
 	basePath := fs.String("base-budgets", "", "budgets file from the merge base; raising a budget or headroom, lowering runs, or removing a budget fails")
 	if err := fs.Parse(args); err != nil {
 		_, _ = fmt.Fprintln(stderr, "usage: perf [--budgets F] [--base-budgets F] [--binary F]")
@@ -104,17 +107,10 @@ func runWith(args []string, stdout, stderr io.Writer, scs []Scenario, ci bool, m
 	}
 	var vs []Violation
 	if *basePath != "" {
-		base, err := ReadBudgets(*basePath)
-		if err != nil {
+		if vs, err = checkAgainstBase(b, *basePath, *approvalsPath); err != nil {
 			_, _ = fmt.Fprintln(stderr, "perf:", err)
 			return 2
 		}
-		approvals, err := ReadApprovals(*approvalsPath)
-		if err != nil {
-			_, _ = fmt.Fprintln(stderr, "perf:", err)
-			return 2
-		}
-		vs = CheckBaseApproved(b, base, approvals)
 	}
 	sized, err := weigh(stdout, *binPath, b.BinaryBytes)
 	if err != nil {
@@ -137,6 +133,24 @@ func runWith(args []string, stdout, stderr io.Writer, scs []Scenario, ci bool, m
 		return 1
 	}
 	return 0
+}
+
+// checkAgainstBase is the --base-budgets check: cur may not loosen the base's budgets, and a
+// statistic switch or a new runner overlay needs the owner's approval in the approvals file.
+func checkAgainstBase(cur Budgets, basePath, approvalsPath string) ([]Violation, error) {
+	base, err := ReadBudgets(basePath)
+	if err != nil {
+		return nil, err
+	}
+	approvals, err := ReadApprovals(approvalsPath)
+	if err != nil {
+		return nil, err
+	}
+	runnerApprovals, err := ReadRunnerApprovals(approvalsPath)
+	if err != nil {
+		return nil, err
+	}
+	return append(CheckBaseApproved(cur, base, approvals), CheckBaseRunners(cur, base, runnerApprovals)...), nil
 }
 
 // printMedianSamples prints the raw sorted samples of each median scenario that missed, after the
@@ -175,7 +189,7 @@ func measureAll(stdout, stderr io.Writer, scs []Scenario, b Budgets, ci bool, me
 		if err != nil {
 			return nil, nil, fmt.Errorf("%s: %w", s.Name, err)
 		}
-		_, _ = fmt.Fprintf(stdout, "%s: %s %s, budget %dms (ci=%t)\n", s.Name, bud.Stat(), ms(bud.Of(samples)), bud.Ms(), ci)
+		_, _ = fmt.Fprintf(stdout, "%s: %s %s, budget %dms (ci=%t)\n", s.Name, bud.Stat(), ms(bud.Of(samples)), b.effective(s.Name, ci).Ms(), ci)
 		results[s.Name] = samples
 		if OverBudget(s.Name, samples, b, ci) {
 			firstMiss[s.Name] = bud.Of(samples)
@@ -188,7 +202,7 @@ func measureAll(stdout, stderr io.Writer, scs []Scenario, b Budgets, ci bool, me
 	_, _ = fmt.Fprintf(stdout, "re-measuring %d over-budget scenario(s) after a %s pause\n", len(missed), remeasurePause)
 	pause(remeasurePause)
 	for _, s := range missed {
-		bud := b.Budgets[s.Name]
+		bud := b.effective(s.Name, ci)
 		planned, n := planFor(s, b)
 		samples, err := measure(planned, n)
 		if err != nil {

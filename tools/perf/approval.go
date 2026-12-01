@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math"
 	"os"
 	"strings"
 	"time"
@@ -28,20 +29,29 @@ type Approval struct {
 
 // ReadApprovals loads an approvals file. A missing file holds no approvals.
 func ReadApprovals(path string) ([]Approval, error) {
+	f, err := readApprovalFile(path)
+	return f.Approvals, err
+}
+
+// approvalFile is perf-approvals.json: statistic switches, and new per-runner overlays.
+type approvalFile struct {
+	Approvals       []Approval       `json:"approvals"`
+	RunnerApprovals []RunnerApproval `json:"runner_approvals"`
+}
+
+func readApprovalFile(path string) (approvalFile, error) {
+	var f approvalFile
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
+		return f, nil
 	}
 	if err != nil {
-		return nil, err
-	}
-	var f struct {
-		Approvals []Approval `json:"approvals"`
+		return f, err
 	}
 	if err := json.Unmarshal(raw, &f); err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return f, fmt.Errorf("%s: %w", path, err)
 	}
-	return f.Approvals, nil
+	return f, nil
 }
 
 // allows reports whether the entry approves switching scenario from the base's p95 of fromMs to a
@@ -93,8 +103,65 @@ type RunnerApproved struct {
 	BudgetMs int `json:"budget_ms"`
 }
 
-// ReadRunnerApprovals loads the runner approvals of an approvals file.
-func ReadRunnerApprovals(path string) ([]RunnerApproval, error) { return nil, nil }
+// ReadRunnerApprovals loads the runner approvals of an approvals file. A missing file holds none.
+func ReadRunnerApprovals(path string) ([]RunnerApproval, error) {
+	f, err := readApprovalFile(path)
+	return f.RunnerApprovals, err
+}
 
-// CheckBaseRunners judges the runner overlays of cur against base.
-func CheckBaseRunners(cur, base Budgets, approvals []RunnerApproval) []Violation { return nil }
+// allows reports whether the entry approves a new overlay budget of ms for scenario on runner,
+// where fromMs is the base's effective CI ceiling for it: it names that runner, scenario, ceiling and
+// budget, and carries the item, the owner's words and a date. Binding the ceiling makes the entry
+// one-shot, and it is never consulted once the base has the overlay.
+func (a RunnerApproval) allows(runner, scenario string, fromMs, ms int) bool {
+	if _, err := time.Parse("2006-01-02", a.Date); err != nil {
+		return false
+	}
+	return a.Runner == runner && a.Scenarios[scenario] == RunnerApproved{FromMs: fromMs, BudgetMs: ms} &&
+		strings.TrimSpace(a.Item) != "" && strings.TrimSpace(a.OwnerWords) != ""
+}
+
+func runnerApproved(approvals []RunnerApproval, runner, scenario string, fromMs, ms int) bool {
+	for _, a := range approvals {
+		if a.allows(runner, scenario, fromMs, ms) {
+			return true
+		}
+	}
+	return false
+}
+
+// CheckBaseRunners judges the runner overlays of cur against base. The effective CI ceiling of a
+// scenario on a runner is the overlay value if there is one, else its default times the headroom.
+// An overlay value that rises, or an entry that is removed, fails whatever the approvals say. A new
+// overlay entry (a new runner, or a new scenario in one) fails unless an approval binds it exactly.
+// A lowered overlay passes.
+func CheckBaseRunners(cur, base Budgets, approvals []RunnerApproval) []Violation {
+	var vs []Violation
+	for _, runner := range sortedKeys(base.Runners) {
+		for _, name := range sortedKeys(base.Runners[runner].Budgets) {
+			old := base.Runners[runner].Budgets[name]
+			now, ok := cur.Runners[runner].Budgets[name]
+			switch {
+			case !ok:
+				vs = append(vs, Violation{runnerKey(runner, name), "runner budget removed"})
+			case now.Ms() > old.Ms():
+				vs = append(vs, Violation{runnerKey(runner, name), fmt.Sprintf("runner budget raised %dms → %dms", old.Ms(), now.Ms())})
+			}
+		}
+	}
+	for _, runner := range sortedKeys(cur.Runners) {
+		for _, name := range sortedKeys(cur.Runners[runner].Budgets) {
+			if _, had := base.Runners[runner].Budgets[name]; had {
+				continue
+			}
+			now := cur.Runners[runner].Budgets[name]
+			from := int(math.Round(float64(base.Budgets[name].Ms()) * base.CIHeadroom))
+			if !runnerApproved(approvals, runner, name, from, now.Ms()) {
+				vs = append(vs, Violation{runnerKey(runner, name), fmt.Sprintf("runner overlay added (%dms, the base's CI ceiling is %dms): needs the owner's approval in perf-approvals.json", now.Ms(), from)})
+			}
+		}
+	}
+	return vs
+}
+
+func runnerKey(runner, scenario string) string { return "runners." + runner + "." + scenario }

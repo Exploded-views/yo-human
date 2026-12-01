@@ -1,5 +1,26 @@
 {
-  "note": "Entries are added only with the owner's own words quoted verbatim and the date they were given; an agent or contributor never adds one on its own or a peer's say-so. They are reviewed like code. Each binds one scenario, the base's p95 (from_ms), the to-statistic and the exact new budget, and allows only that one switch against --base-budgets; once the base has the median it is inert.",
+  "note": "Entries are added only with the owner's own words quoted verbatim and the date they were given; an agent or contributor never adds one on its own or a peer's say-so. They are reviewed like code. Each binds one scenario, the base's p95 (from_ms), the to-statistic and the exact new budget, and allows only that one switch against --base-budgets; once the base has the median it is inert. A runner entry (runner_approvals) binds one runner, the owner's words, the item, the date and, per scenario, the base's effective CI ceiling (from_ms, the default times the CI headroom) and the exact new overlay budget (budget_ms); it allows only a new overlay entry with exactly those values, never a raised or removed one, and once the base has the overlay it is inert.",
+  "runner_approvals": [
+    {
+      "runner": "linux",
+      "item": "perf per runner ok",
+      "owner_words": "2 ok and ok",
+      "date": "2026-12-01",
+      "scenarios": {
+        "version-startup": { "from_ms": 20, "budget_ms": 5 },
+        "levels": { "from_ms": 30, "budget_ms": 5 },
+        "status": { "from_ms": 30, "budget_ms": 5 },
+        "notify-usage-error": { "from_ms": 26, "budget_ms": 5 },
+        "notify-held-local": { "from_ms": 60, "budget_ms": 8 },
+        "notify-suppressed": { "from_ms": 60, "budget_ms": 8 },
+        "hosted-post": { "from_ms": 20, "budget_ms": 5 },
+        "hosted-revise": { "from_ms": 20, "budget_ms": 5 },
+        "hosted-answers-wake": { "from_ms": 20, "budget_ms": 5 },
+        "hosted-nudge-tick": { "from_ms": 10, "budget_ms": 5 },
+        "hosted-selfcheck": { "from_ms": 50, "budget_ms": 28 }
+      }
+    }
+  ],
   "approvals": [
     {
       "scenario": "hosted-selfcheck",
