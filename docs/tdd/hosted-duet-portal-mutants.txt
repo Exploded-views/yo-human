@@ -229,3 +229,5 @@ FAIL
 exit=1
 
 # Note: after s1 landed 0006_crew.sql, migration 0006_duet_portal.sql was renumbered 0007_duet_portal.sql and TestMigration0006KeepsEveryTokenRow became TestMigration0007KeepsEveryTokenRow (it now builds v6 and expects 7). The entries above are the raw runs before the rename.
+
+# Note: after #68 landed 0007_channel.sql, the portal migration was renumbered again, to 0008_duet_portal.sql; the upgrade test is now TestMigration0008KeepsEveryTokenRow (builds v7 from 0001-0007, expects 8).
