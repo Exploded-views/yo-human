@@ -88,7 +88,10 @@ func (a admin) createDuet(args []string) int {
 		return a.usageErr("--name is required: lowercase letters, digits and hyphens, at most 63 characters")
 	}
 	return a.withDB(dbPath(a.env, *path), false, func(d *db.DB) error {
-		token, hash, _ := auth.Mint(auth.PrefixDuetPortal) // a fixed, valid prefix: Mint cannot fail
+		token, hash, err := auth.Mint(auth.PrefixDuetPortal)
+		if err != nil {
+			return err
+		}
 		if _, err := d.InsertDuetPortal(*name, token[:8], hash, now(), *replace); err != nil {
 			return err
 		}

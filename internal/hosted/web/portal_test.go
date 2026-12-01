@@ -98,9 +98,13 @@ func TestDuetPortalTokenAcceptedWithAndWithoutEdgeHeaders(t *testing.T) {
 // a node cannot.
 func TestPortalTokenHasTheDuetToolSet(t *testing.T) {
 	h := newHarness(t)
-	mustFail(t, h.session(h.portal), "item", obj{"id": "itm_nope"}, "not_found")
-	if res, err := call(h.session(h.node), "item", obj{"id": "itm_nope"}); err == nil && res != nil && !res.IsError {
-		t.Fatal("a node token called a Duet tool")
+	// swarm_status and inbox_for_claude are Duet-only: a node has no such tool.
+	mustOK(t, h.session(h.portal), "swarm_status", obj{})
+	mustOK(t, h.session(h.portal), "inbox_for_claude", obj{})
+	for _, tool := range []string{"swarm_status", "inbox_for_claude"} {
+		if res, err := call(h.session(h.node), tool, obj{}); err == nil {
+			t.Fatalf("a node token called the Duet-only tool %s: %+v", tool, res)
+		}
 	}
 }
 

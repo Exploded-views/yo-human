@@ -182,3 +182,48 @@ FAIL
 FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	1.099s
 FAIL
 exit=1
+
+== S1 (review fix): the portal verifies to a node principal (auth/portal.go), now caught by the tool-set test alone
+$ go test ./internal/hosted/web -run TestPortalTokenHasTheDuetToolSet
+--- FAIL: TestPortalTokenHasTheDuetToolSet (0.01s)
+    portal_test.go:102: swarm_status: calling "tools/call": sending "tools/call": unknown tool "swarm_status": rejected by transport: Bad Request
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/web	0.299s
+FAIL
+exit=1
+
+== S2 (review fix): only the partial unique index is dropped from migration 0006 (the code check stays)
+$ go test ./internal/hosted/db
+--- FAIL: TestMigration0006KeepsEveryTokenRow (0.06s)
+    upgrade_test.go:92: index tokens_live_duet_portal is missing after the upgrade: sql: no rows in result set
+--- FAIL: TestPartialIndexRefusesASecondLivePortalRow (0.06s)
+    upgrade_test.go:148: a second live portal row: err=<nil>, want a UNIQUE failure
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	4.769s
+FAIL
+exit=1
+
+== S3a (review fix): migration 0006 copies every row as live (revoked state dropped)
+$ go test ./internal/hosted/db
+--- FAIL: TestMigration0006KeepsEveryTokenRow (0.36s)
+    upgrade_test.go:59: db: migration 0006_duet_portal.sql: constraint failed: UNIQUE constraint failed: tokens.name (2067)
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	5.517s
+FAIL
+exit=1
+
+== S3b (review fix): migration 0006 does not recreate the tokens_live_name index
+$ go test ./internal/hosted/db
+--- FAIL: TestDuetPortalFailedReplaceKeepsTheOld (0.01s)
+    portal_test.go:81: err=<nil>, want a conflict
+--- FAIL: TestPortalTokenNameSharesTheLiveNameSpace (0.01s)
+    portal_test.go:141: a portal token named like a node: err=<nil>, want a conflict
+--- FAIL: TestLiveNamesAreUnique (0.01s)
+    tokens_test.go:74: a second live ci-1: err=<nil>, want a conflict
+--- FAIL: TestMigration0006KeepsEveryTokenRow (0.11s)
+    upgrade_test.go:92: index tokens_live_name is missing after the upgrade: sql: no rows in result set
+    upgrade_test.go:97: a second live token named ci-1 was accepted
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	5.217s
+FAIL
+exit=1
