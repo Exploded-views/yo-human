@@ -174,3 +174,32 @@ FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	25.837s
 FAIL
 exit=1
 
+# RED 4 of 6: the MCP tools send, inbox and thread; the node server registers none of them yet
+# (TestInstructionsAndHints and TestCrewToolsAreTheNodesOnly pass at once: with no tool registered there is none to mark read-only and none a Duet or desk session can call)
+$ go test -count=1 -timeout 300s ./internal/hosted/web/ -run 'TestSendTool|TestInboxTool|TestThreadTool|TestCrewTools|TestToolListsPerPrincipal|TestInstructionsAndHints|TestToolSchemas'
+--- FAIL: TestSendToolStoresAndReports (0.01s)
+    tools_crew_test.go:39: send: calling "tools/call": sending "tools/call": unknown tool "send": rejected by transport: Bad Request
+--- FAIL: TestSendToolErrorCodes (0.01s)
+    tools_crew_test.go:61: send: calling "tools/call": sending "tools/call": unknown tool "send": rejected by transport: Bad Request
+--- FAIL: TestSendToolSchemaRefusesForgedAndUnknownFields (0.01s)
+    tools_crew_test.go:102: send: protocol error calling "tools/call": sending "tools/call": unknown tool "send": rejected by transport: Bad Request, want a tool error invalid
+--- FAIL: TestSendToolCrewComesFromTheToken (0.01s)
+    tools_crew_test.go:111: send: calling "tools/call": sending "tools/call": unknown tool "send": rejected by transport: Bad Request
+--- FAIL: TestInboxToolReadsAndAcks (0.01s)
+    tools_crew_test.go:120: send: calling "tools/call": sending "tools/call": unknown tool "send": rejected by transport: Bad Request
+--- FAIL: TestInboxToolErrors (0.01s)
+    tools_crew_test.go:142: send: calling "tools/call": sending "tools/call": unknown tool "send": rejected by transport: Bad Request
+--- FAIL: TestInboxToolLongPollWakes (0.32s)
+    tools_crew_test.go:176: send: calling "tools/call": sending "tools/call": unknown tool "send": rejected by transport: Bad Request
+--- FAIL: TestThreadTool (0.01s)
+    tools_crew_test.go:191: send: calling "tools/call": sending "tools/call": unknown tool "send": rejected by transport: Bad Request
+--- FAIL: TestToolListsPerPrincipal (0.02s)
+    --- FAIL: TestToolListsPerPrincipal/a_node_sees_exactly_its_nine_tools_(escalate_lands_with_Task_11b) (0.00s)
+        tools_lists_test.go:26: node tools = [answers item post relay reply status_push], want [answers inbox item post relay reply send status_push thread]
+--- FAIL: TestToolSchemasHaveNoFileFields (0.01s)
+    tools_lists_test.go:144: tools checked = 13, want 16
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/web	0.693s
+FAIL
+exit=1
+
