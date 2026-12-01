@@ -412,6 +412,102 @@ if running dm-symlink TUNNEL_TOKEN=$TOKEN ENTRYPOINT_DATA_DIR=/tmp/dm-link; then
   finish 10
 fi
 
+# --- YH_TUNNEL=off, under busybox ash (first run in CI: the author had no docker) ---
+# An empty YH_TUNNEL counts as unset (read as ${YH_TUNNEL:-}, like TUNNEL_TOKEN).
+OFFFWD="YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_APPROVE=:8082 FORWARD_BIN=/fakebin/fwd"
+OFFV="YH_TUNNEL=off $OFFFWD"
+# shellcheck disable=SC2086
+if start $OFFV && waitfor /out/serve.pid && waitfor /out/fwd.pid; then
+  sleep 1
+  [ ! -e /out/cloudflared.pid ] && [ ! -e /out/cloudflared.args ] && ok "ash off: cloudflared is never run" || fail "off: cloudflared was run"
+  [ -s /out/serve.pid ] && [ -s /out/fwd.pid ] && ok "ash off: serve and the forwarder run" || fail "off: serve or the forwarder missing"
+  sv=$(cat /out/serve.pid)
+  fw=$(cat /out/fwd.pid)
+  kill -TERM "$ep"
+  finish 10
+  [ "$timed" = 0 ] && [ "$rc" = 0 ] && ok "ash off: SIGTERM exits 0" || fail "off: want exit 0 after SIGTERM, got $rc (timed out: $timed)"
+  if alive "$sv" || alive "$fw"; then fail "off: a child outlived SIGTERM"; else ok "ash off: SIGTERM stops serve and the forwarder"; fi
+fi
+# kill serve, then kill the forwarder: each stops the other, non-zero
+# shellcheck disable=SC2086
+if start $OFFV && waitfor /out/serve.pid && waitfor /out/fwd.pid; then
+  fw=$(cat /out/fwd.pid)
+  kill -9 "$(cat /out/serve.pid)"
+  finish 20
+  [ "$timed" = 0 ] && [ "$rc" != 0 ] && ok "ash off: killing serve exits non-zero ($rc)" || fail "off-kill-serve: want a non-zero exit, got $rc"
+  if alive "$fw"; then fail "off-kill-serve: the forwarder kept running"; else ok "ash off: killing serve stops the forwarder"; fi
+fi
+# shellcheck disable=SC2086
+if start $OFFV && waitfor /out/serve.pid && waitfor /out/fwd.pid; then
+  sv=$(cat /out/serve.pid)
+  kill -9 "$(cat /out/fwd.pid)"
+  finish 20
+  [ "$timed" = 0 ] && [ "$rc" != 0 ] && ok "ash off: killing the forwarder exits non-zero ($rc)" || fail "off-kill-fwd: want a non-zero exit, got $rc"
+  if alive "$sv"; then fail "off-kill-fwd: serve kept running"; else ok "ash off: killing the forwarder stops serve"; fi
+fi
+# refusals: exit 78, nothing started, the token value never printed
+start YH_TUNNEL=off FORWARD_BIN=/fakebin/fwd
+finish 10
+[ "$timed" = 0 ] && [ "$rc" = 78 ] && grep -q YH_TUNNEL /out/ep.out && grep -q YH_OVERLAY_FORWARD /out/ep.out && ok "ash off: without YH_OVERLAY_FORWARD exits 78 naming both" || fail "off without forward: want exit 78 naming both, got $rc"
+# shellcheck disable=SC2086
+start YH_TUNNEL=off TUNNEL_TOKEN=$TOKEN $OFFV
+finish 10
+[ "$timed" = 0 ] && [ "$rc" = 78 ] && ok "ash off: with TUNNEL_TOKEN exits 78" || fail "off with token: want exit 78, got $rc"
+noleak off-with-token
+for v in on Off ' off' 1; do
+  # shellcheck disable=SC2086
+  start "YH_TUNNEL=$v" TUNNEL_TOKEN=$TOKEN $OFFFWD
+  finish 10
+  [ "$timed" = 0 ] && [ "$rc" = 78 ] && grep -q 'only value' /out/ep.out && ok "ash: YH_TUNNEL='$v' exits 78, off is the only value" || fail "YH_TUNNEL='$v': want exit 78 and 'only value', got $rc"
+  noleak "YH_TUNNEL=$v"
+  if [ -e /out/serve.pid ] || [ -e /out/cloudflared.pid ] || [ -e /out/litestream.args ]; then fail "YH_TUNNEL='$v': something started"; fi
+done
+start YH_TUNNEL= FORWARD_BIN=/fakebin/fwd
+finish 10
+[ "$timed" = 0 ] && [ "$rc" = 78 ] && grep -q 'TUNNEL_TOKEN is required' /out/ep.out && ok "ash: an empty YH_TUNNEL is unset (token required)" || fail "empty YH_TUNNEL: want exit 78 with the token message, got $rc"
+# no switch, no token: the existing refusal (also covered by token-missing above)
+# /healthz answers through the forwarder: a fake server and a relay as the forwarder, both on busybox nc.
+# The relay reads the listen port from the argv the entrypoint builds, and the target port from its last word.
+cat >/fakebin/healthz-reply <<'EOF'
+#!/bin/sh
+read -r line
+printf 'ok\n'
+EOF
+cat >/fakebin/relay-one <<'EOF'
+#!/bin/sh
+exec /bin/busybox nc 127.0.0.1 "$1"
+EOF
+cat >/fakebin/fwd-nc <<'EOF'
+#!/bin/sh
+echo $$ >/out/fwd.pid
+lp=${3#TCP-LISTEN:}
+lp=${lp%%,*}
+tp=${4##*:}
+exec /bin/busybox nc -ll -p "$lp" -e /fakebin/relay-one "$tp"
+EOF
+cat >/fakebin/serve-nc <<'EOF'
+#!/bin/sh
+echo $$ >/out/serve.pid
+exec /bin/busybox nc -ll -p 9100 -e /fakebin/healthz-reply
+EOF
+chmod +x /fakebin/healthz-reply /fakebin/relay-one /fakebin/fwd-nc /fakebin/serve-nc
+cp /app/yo-human-hosted /tmp/yo-human-hosted.keep
+cp /fakebin/serve-nc /app/yo-human-hosted
+start YH_TUNNEL=off YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_APPROVE=:8082 YH_LISTEN_MCP=127.0.0.1:9100 FORWARD_BIN=/fakebin/fwd-nc
+if waitfor /out/serve.pid && waitfor /out/fwd.pid; then
+  sleep 1
+  got=$(echo 'GET /healthz' | /bin/busybox nc 127.0.0.1 8080 2>/dev/null)
+  [ "$got" = ok ] && ok "ash off: /healthz answers through the forwarder" || fail "off-healthz: got '$got', want ok"
+  [ ! -e /out/cloudflared.pid ] || fail "off-healthz: cloudflared was run"
+  kill -TERM "$ep"
+  finish 10
+else
+  fail "off-healthz: serve or the forwarder did not start"
+  kill -9 "$ep" 2>/dev/null
+  finish 10
+fi
+cp /tmp/yo-human-hosted.keep /app/yo-human-hosted
+
 # --- the script never traces and never prints the environment ---
 if grep -v '^ *#' "$EP" | grep -E -q -e 'set +[-+][a-zA-Z]*x' -e 'xtrace' -e 'printenv' -e 'export +-p' -e 'declare +-x'; then
   fail "the entrypoint can trace or print the environment"

@@ -1,0 +1,27 @@
+# ev-2534 mutation checks of YH_TUNNEL=off, run with make hosted-entrypoint-host-test (host sh, stubs; baseline passes, exit=0). One mutant each, restored exactly; raw failing lines, 2026-12-01. The ash cases are first run in CI.
+
+## m1 the switch ignores YH_OVERLAY_FORWARD (the -z check made always false)
+FAIL off without forward: want exit 78, got 137 (timed out: 1)
+FAIL off without forward: the message does not name both variables
+FAIL off without forward: a child started
+hosted_entrypoint_host_test: 3 failure(s)
+
+## m2 cloudflared still started under off (the start condition `|| true`)
+FAIL off: cloudflared was run
+hosted_entrypoint_host_test: 1 failure(s)
+
+## m3 the token check skipped without the switch (the -z test made always false)
+FAIL no switch, no token: want exit 78, got 137 (timed out: 1)
+FAIL no switch, no token: the message changed
+FAIL no switch, no token: a child started
+FAIL empty YH_TUNNEL, no token: want exit 78 and the token message, got 137
+hosted_entrypoint_host_test: 4 failure(s)
+
+## m4 an empty cf_pid breaking the wait loop (the loop asks alive "$cf_pid" unconditionally)
+FAIL off: want exit 0 after SIGTERM, got 143 (timed out: 0)
+FAIL off: a child outlived SIGTERM
+FAIL off-kill-serve: want a non-zero exit, got 137 (timed out: 1)
+FAIL off-kill-serve: the forwarder kept running
+hosted_entrypoint_host_test: 4 failure(s)
+
+All 4 killed.

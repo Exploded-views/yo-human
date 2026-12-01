@@ -1,8 +1,9 @@
 #!/bin/sh
 # The image's entrypoint: restore the database if it is missing, then supervise two children, the
 # tunnel connector (cloudflared) and Litestream, which runs the server, and a third, the overlay
-# forwarder, only when YH_OVERLAY_FORWARD is set. When any exits, the others are stopped and this
-# script exits non-zero.
+# forwarder, only when YH_OVERLAY_FORWARD is set. YH_TUNNEL=off drops the tunnel connector (it needs
+# YH_OVERLAY_FORWARD, and no TUNNEL_TOKEN), leaving the server and the forwarder. When any exits, the
+# others are stopped and this script exits non-zero.
 #
 # Each process gets its own environment: the tunnel token is not in the server's or Litestream's
 # restore environment, and cloudflared gets neither the app's secrets nor the replica's keys.
@@ -17,7 +18,28 @@
 # an inherited one must not reach it (see keep_env).
 cf_metrics=127.0.0.1:20241
 
-if [ -z "${TUNNEL_TOKEN:-}" ]; then
+# The tunnel is on unless YH_TUNNEL=off (an empty value counts as unset). Off is for a platform whose
+# own network is the way in: it needs the overlay forwarder (YH_OVERLAY_FORWARD), and it refuses a
+# TUNNEL_TOKEN beside it, which would be an ambiguous config. Any other value is refused. Only the
+# names are printed, never a value.
+case ${YH_TUNNEL:-} in
+"") tunnel=on ;;
+off) tunnel=off ;;
+*)
+  echo "YH_TUNNEL: the only value is off (leave it unset to keep the tunnel)" >&2
+  exit 78
+  ;;
+esac
+if [ "$tunnel" = off ]; then
+  if [ -z "${YH_OVERLAY_FORWARD:-}" ]; then
+    echo "YH_TUNNEL=off requires YH_OVERLAY_FORWARD (the forwarder is the only way in without the tunnel)" >&2
+    exit 78
+  fi
+  if [ -n "${TUNNEL_TOKEN:-}" ]; then
+    echo "YH_TUNNEL=off and TUNNEL_TOKEN are both set: unset one (ambiguous config)" >&2
+    exit 78
+  fi
+elif [ -z "${TUNNEL_TOKEN:-}" ]; then
   echo "TUNNEL_TOKEN is required" >&2
   exit 78
 fi
@@ -198,8 +220,8 @@ wait_gone() {
 # signalled together and whatever still runs 13 s later is KILLed. Without a bound a wedged child
 # (cloudflared's own grace is 30 s) would keep a half-dead machine up.
 stop_children() {
-  kill -TERM "$cf_pid" "$ls_pid" $fw_pid 2>/dev/null
-  wait_gone 13 "$cf_pid" "$ls_pid" $fw_pid
+  kill -TERM $cf_pid "$ls_pid" $fw_pid 2>/dev/null
+  wait_gone 13 $cf_pid "$ls_pid" $fw_pid
   wait
 }
 
@@ -212,14 +234,19 @@ terminate() {
   wait_gone 12 "$ls_pid"
   wait "$ls_pid"
   status=$?
-  kill -TERM "$cf_pid" $fw_pid 2>/dev/null
-  wait_gone 1 "$cf_pid" $fw_pid
+  kill -TERM $cf_pid $fw_pid 2>/dev/null
+  wait_gone 1 $cf_pid $fw_pid
   wait
   exit "$status"
 }
 
-(run_cloudflared) &
-cf_pid=$!
+# cf_pid, like fw_pid, stays empty when its child is off (YH_TUNNEL=off), and is left unquoted where
+# it is listed.
+cf_pid=
+if [ "$tunnel" = on ]; then
+  (run_cloudflared) &
+  cf_pid=$!
+fi
 (run_serve) &
 ls_pid=$!
 # fw_pid stays empty when the forwarder is off, and is left unquoted where it is listed.
@@ -231,14 +258,14 @@ fi
 # The trap is set after all forks: a TERM during the restore above ends the shell outright.
 trap terminate TERM INT
 
-while alive "$cf_pid" && alive "$ls_pid" && { [ -z "$fw_pid" ] || alive "$fw_pid"; }; do
+while { [ -z "$cf_pid" ] || alive "$cf_pid"; } && alive "$ls_pid" && { [ -z "$fw_pid" ] || alive "$fw_pid"; }; do
   sleep 1
 done
 trap - TERM INT
 # Whichever child is gone sets the status.
 if ! alive "$ls_pid"; then
   wait "$ls_pid"
-elif ! alive "$cf_pid"; then
+elif [ -n "$cf_pid" ] && ! alive "$cf_pid"; then
   wait "$cf_pid"
 else
   wait "$fw_pid"

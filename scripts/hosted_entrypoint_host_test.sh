@@ -313,5 +313,98 @@ start TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_APPROVE=:808
 finish 10
 [ "$timed" = 0 ] && [ "$rc" = 78 ] && ok "refused: a missing forwarder binary exits 78" || fail "refused: missing binary: want exit 78, got $rc (timed out: $timed)"
 
+# --- YH_TUNNEL=off: no tunnel, the forwarder is the way in (needs YH_OVERLAY_FORWARD) ---
+# An empty YH_TUNNEL counts as unset (the script reads it as ${YH_TUNNEL:-}, as it reads TUNNEL_TOKEN).
+OFF_FWD="YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_APPROVE=:8082"
+# running_off NAME [VAR=value ...]: start with the tunnel off and the forwarder on; wait for serve, litestream and the forwarder
+running_off() {
+  ro_name=$1
+  shift
+  # shellcheck disable=SC2086
+  start YH_TUNNEL=off $OFF_FWD "$FWD" "$@"
+  if ! waitfor "$O/serve.pid" || ! waitfor "$O/litestream.pid" || ! waitfor "$O/fwd.pid"; then
+    fail "$ro_name: serve, litestream or the forwarder did not start"
+    return 1
+  fi
+}
+# nochild NAME: no child process was started
+nochild() {
+  if [ -e "$O/serve.pid" ] || [ -e "$O/cloudflared.pid" ] || [ -e "$O/fwd.pid" ] || [ -e "$O/litestream.pid" ]; then fail "$1: a child started"; fi
+}
+
+if running_off off-start; then
+  sleep 1
+  [ ! -e "$O/cloudflared.pid" ] && [ ! -e "$O/cloudflared.args" ] && ok "off: cloudflared is never run" || fail "off: cloudflared was run"
+  [ "$(cat "$O/fwd.args")" = '-t 60 TCP-LISTEN:8080,bind=0.0.0.0,fork,reuseaddr,max-children=64 TCP:127.0.0.1:8081' ] && ok "off: the forwarder runs with its argv" || fail "off: the forwarder's argv is '$(cat "$O/fwd.args")'"
+  [ -s "$O/serve.pid" ] && ok "off: serve runs under Litestream" || fail "off: serve did not run"
+  [ -e "$O/restore.mode" ] && ok "off: restore ran" || fail "off: restore did not run"
+  fw=$(cat "$O/fwd.pid")
+  kill -TERM "$ep"
+  finish 10
+  [ "$timed" = 0 ] && [ "$rc" = 0 ] && ok "off: SIGTERM exits 0" || fail "off: want exit 0 after SIGTERM, got $rc (timed out: $timed)"
+  if alive "$fw" || alive "$(cat "$O/serve.pid")"; then fail "off: a child outlived SIGTERM"; else ok "off: SIGTERM stops serve and the forwarder"; fi
+fi
+
+if running_off off-kill-serve; then
+  fw=$(cat "$O/fwd.pid")
+  kill -9 "$(cat "$O/serve.pid")"
+  finish 20
+  [ "$timed" = 0 ] && [ "$rc" != 0 ] && ok "off: killing serve exits non-zero ($rc)" || fail "off-kill-serve: want a non-zero exit, got $rc (timed out: $timed)"
+  if alive "$fw"; then fail "off-kill-serve: the forwarder kept running"; else ok "off: killing serve stops the forwarder"; fi
+fi
+
+if running_off off-kill-fwd; then
+  sv=$(cat "$O/serve.pid")
+  ls=$(cat "$O/litestream.pid")
+  kill -9 "$(cat "$O/fwd.pid")"
+  finish 20
+  [ "$timed" = 0 ] && [ "$rc" != 0 ] && ok "off: killing the forwarder exits non-zero ($rc)" || fail "off-kill-fwd: want a non-zero exit, got $rc (timed out: $timed)"
+  if alive "$sv" || alive "$ls"; then fail "off-kill-fwd: serve or litestream kept running"; else ok "off: killing the forwarder stops serve"; fi
+fi
+
+# no switch and no token: the existing refusal, unchanged
+start "$FWD"
+finish 10
+[ "$timed" = 0 ] && [ "$rc" = 78 ] && ok "no switch, no token: exits 78" || fail "no switch, no token: want exit 78, got $rc (timed out: $timed)"
+grep -q 'TUNNEL_TOKEN is required' "$O/ep.out" && ok "no switch, no token: the existing message" || fail "no switch, no token: the message changed"
+nochild "no switch, no token"
+
+# off without the forwarder: exit 78, both variables named
+start YH_TUNNEL=off "$FWD"
+finish 10
+[ "$timed" = 0 ] && [ "$rc" = 78 ] && ok "off without YH_OVERLAY_FORWARD: exits 78" || fail "off without forward: want exit 78, got $rc (timed out: $timed)"
+grep -q YH_TUNNEL "$O/ep.out" && grep -q YH_OVERLAY_FORWARD "$O/ep.out" && ok "off without YH_OVERLAY_FORWARD: names both variables" || fail "off without forward: the message does not name both variables"
+nochild "off without forward"
+
+# off with a token set: ambiguous, exit 78, the value never printed
+# shellcheck disable=SC2086
+start YH_TUNNEL=off TUNNEL_TOKEN=$TOKEN $OFF_FWD "$FWD"
+finish 10
+[ "$timed" = 0 ] && [ "$rc" = 78 ] && ok "off with TUNNEL_TOKEN: exits 78" || fail "off with token: want exit 78, got $rc (timed out: $timed)"
+grep -q YH_TUNNEL "$O/ep.out" && grep -q TUNNEL_TOKEN "$O/ep.out" && ok "off with TUNNEL_TOKEN: names both variables" || fail "off with token: the message does not name both variables"
+if grep -q "$TOKEN" "$O/ep.out"; then fail "off with token: the token value is in the output"; else ok "off with TUNNEL_TOKEN: the value is not printed"; fi
+nochild "off with token"
+
+# any value but off: exit 78, and the message says off is the only value
+for v in on Off OFF ' off' 'off ' 1 true; do
+  # shellcheck disable=SC2086
+  start "YH_TUNNEL=$v" TUNNEL_TOKEN=$TOKEN $OFF_FWD "$FWD"
+  finish 10
+  [ "$timed" = 0 ] && [ "$rc" = 78 ] && ok "YH_TUNNEL='$v' exits 78" || fail "YH_TUNNEL='$v': want exit 78, got $rc (timed out: $timed)"
+  grep -q 'only value' "$O/ep.out" && grep -q YH_TUNNEL "$O/ep.out" || fail "YH_TUNNEL='$v': the message does not say off is the only value"
+  if grep -q "$TOKEN" "$O/ep.out"; then fail "YH_TUNNEL='$v': the token value is in the output"; fi
+  nochild "YH_TUNNEL='$v'"
+done
+
+# an empty YH_TUNNEL is unset: the token is required, and with it the tunnel starts
+start YH_TUNNEL= "$FWD"
+finish 10
+[ "$timed" = 0 ] && [ "$rc" = 78 ] && grep -q 'TUNNEL_TOKEN is required' "$O/ep.out" && ok "empty YH_TUNNEL is unset: no token exits 78 with the token message" || fail "empty YH_TUNNEL, no token: want exit 78 and the token message, got $rc"
+if running empty-tunnel YH_TUNNEL= TUNNEL_TOKEN=$TOKEN; then
+  [ -s "$O/cloudflared.pid" ] && ok "empty YH_TUNNEL is unset: cloudflared starts" || fail "empty YH_TUNNEL: cloudflared did not start"
+  kill -TERM "$ep"
+  finish 10
+fi
+
 [ "$fails" = 0 ] || { echo "hosted_entrypoint_host_test: $fails failure(s)"; exit 1; }
 echo "hosted_entrypoint_host_test: all cases pass"
