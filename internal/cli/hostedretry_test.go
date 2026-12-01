@@ -1,0 +1,52 @@
+package cli
+
+import (
+	"net/http"
+	"testing"
+	"time"
+)
+
+// The retry note names the tool's own safe retry: a post by its handle, a send by its id and rev
+// (or, for a short kind with no id, its kind and re). A read has nothing that may have committed.
+func TestHostedRetryNoteMatchesTheTool(t *testing.T) {
+	cases := []struct {
+		name string
+		args []string
+		want []string
+		not  []string
+	}{
+		{"post", []string{"post", "--hosted", "--handle", "h1", "--severity", "low", "--urgency", "digest", "--title", "T"},
+			[]string{"a post may have committed", "same --handle"}, []string{"a send"}},
+		{"send long kind", []string{"send", "--hosted", "--as", "me", "--kind", "info", "--id", "me-1", "--rev", "1"},
+			[]string{"a send may have been stored", "same --id and --rev and the same content is safe (unchanged)"}, []string{"--handle", "a post"}},
+		{"send short kind", []string{"send", "--hosted", "--as", "me", "--kind", "ack", "--re", "a-1@1"},
+			[]string{"a send may have been stored", "same --kind and --re and the same content is safe (unchanged)"}, []string{"--handle", "--id and --rev"}},
+		{"inbox", []string{"inbox", "--hosted", "--as", "me"}, nil, []string{"committed", "stored", "--handle"}},
+		{"thread", []string{"thread", "--hosted", "--id", "a"}, nil, []string{"committed", "stored", "--handle"}},
+		{"item", []string{"item", "--hosted", "a"}, nil, []string{"committed", "stored", "--handle"}},
+		{"answers", []string{"answers", "--hosted"}, nil, []string{"committed", "stored", "--handle"}},
+	}
+	for _, c := range cases {
+		// A timeout.
+		old := hostedTimeout
+		hostedTimeout = 50 * time.Millisecond
+		release := make(chan struct{})
+		b := newFakeBus(t, func(busCall, http.ResponseWriter) { <-release })
+		s := crewSandbox(t, b)
+		r := s.do("", c.args...)
+		close(release)
+		hostedTimeout = old
+		r.fails(t, c.name+" timeout", ExitInternal, "timeout")
+		mustContain(t, c.name+" timeout stderr", r.err, c.want...)
+		mustNotContain(t, c.name+" timeout stderr", r.err, c.not...)
+
+		// A bus that cannot be reached.
+		b = newFakeBus(t, structured(`{}`))
+		s = crewSandbox(t, b)
+		b.srv.Close()
+		r = s.do("", c.args...)
+		r.fails(t, c.name+" unreachable", ExitFailed, "unreachable")
+		mustContain(t, c.name+" unreachable stderr", r.err, c.want...)
+		mustNotContain(t, c.name+" unreachable stderr", r.err, c.not...)
+	}
+}
