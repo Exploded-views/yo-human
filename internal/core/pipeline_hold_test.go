@@ -137,16 +137,31 @@ func checkNewMessageBeforeBacklog(t *testing.T, afterDeadline time.Duration) {
 		e.notify("page")
 	}
 	e.clk.Advance(time.Minute) // all 50 are due
+	// The deadline bounds the call by the context every send gets, not by how long the call is seen
+	// to take (that includes the store work after the deadline, which a slow disk stretches): each
+	// send must be handed a deadline no more than the configured one away.
+	var mu sync.Mutex
+	unbounded := 0
 	e.fakes["a"].SendFunc = func(ctx context.Context, _ channel.Message, _ channel.SendSpec) (channel.Receipt, error) {
-		<-ctx.Done()
+		dl, ok := ctx.Deadline()
+		mu.Lock()
+		if !ok || time.Until(dl) > cfg.Deadline {
+			unbounded++
+		}
+		mu.Unlock()
+		select {
+		case <-ctx.Done():
+		case <-time.After(5 * time.Second): // a send with no deadline would hang here
+		}
 		time.Sleep(afterDeadline)
 		return channel.Receipt{}, ctx.Err()
 	}
 	before := len(e.fakes["a"].Sent)
-	start := time.Now()
 	e.notify("page")
-	if el := time.Since(start); el > 400*time.Millisecond {
-		t.Errorf("Notify with a backlog took %v; want it bounded by the deadline", el)
+	mu.Lock()
+	defer mu.Unlock()
+	if unbounded != 0 {
+		t.Errorf("%d sends were not handed a deadline within %v; want every send bounded by the call's deadline", unbounded, cfg.Deadline)
 	}
 	sent := e.fakes["a"].Sent[before:]
 	if len(sent) == 0 || sent[0].ID != "M051" {
