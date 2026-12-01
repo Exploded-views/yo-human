@@ -10,6 +10,10 @@
 # realdrill runs the drill against the real litestream, only with YH_DRILL_REAL=1 (the owner's go).
 # Exit: 0 all cases pass, 1 a case failed.
 set -u
+# The shell the drill runs under: sh, or dash (make hosted-deploy-check runs this test once with
+# each, because CI's /bin/sh is dash). Under a shell with neither setsid nor job control the drill
+# exits 2, and the cases below fail with that message: they never skip.
+tsh=${YH_TEST_SH:-sh}
 root=$(cd "$(dirname "$0")/.." && pwd)
 script=$root/scripts/hosted_restore_drill.sh
 real=$root/dist/yo-human-hosted
@@ -186,8 +190,11 @@ run() {
   : >"$t/curl.log"
   : >"$t/pids"
   : >"$t/legacy"
-  env PATH="$t/curlbin:$t/stubbin:$PATH" CURL_LOG="$t/curl.log" STUB_PIDS="$t/pids" STUB_LEGACY="$t/legacy" "$@" sh "$script" >"$t/out" 2>"$t/err"
+  env PATH="$t/curlbin:$t/stubbin:$PATH" CURL_LOG="$t/curl.log" STUB_PIDS="$t/pids" STUB_LEGACY="$t/legacy" "$@" "$tsh" "$script" >"$t/out" 2>"$t/err"
   got=$?
+  if [ "$got" = 2 ] && grep -q 'own process group' "$t/err"; then
+    fail "$name: under $tsh the drill cannot start litestream in its own process group (no setsid, no perl)"
+  fi
   if [ -s "$t/legacy" ]; then
     fail "$name: the drill called litestream without -config (the URL form), not as production does"
   fi
@@ -209,7 +216,7 @@ run() {
 want_err=
 
 # nolitestream: PATH without litestream, exit 2 and exactly one line on stderr.
-PATH="$t/empty" /bin/sh "$script" >"$t/out" 2>"$t/err"
+PATH="$t/empty" "$(command -v "$tsh")" "$script" >"$t/out" 2>"$t/err"
 got=$?
 printf 'hosted_restore_drill: litestream not found\n' >"$t/want"
 if [ "$got" != 2 ]; then
@@ -220,7 +227,7 @@ else
   echo "ok   nolitestream (exit 2)"
 fi
 
-PATH="$t/stubbin:$PATH" sh "$script" extra-arg >"$t/out" 2>"$t/err"
+PATH="$t/stubbin:$PATH" "$tsh" "$script" extra-arg >"$t/out" 2>"$t/err"
 got=$?
 if [ "$got" = 2 ]; then echo "ok   usage (exit 2)"; else fail "usage: want exit 2, got $got"; fi
 
@@ -297,7 +304,7 @@ freebase
 : >"$t/curl.log"
 rm -f "$t/pids"
 PATH="$t/curlbin:$t/stubbin:$PATH" CURL_LOG="$t/curl.log" STUB_PIDS="$t/pids" FAKE_HEALTH=teapot \
-  YH_DRILL_PORT_BASE="$P" YH_DRILL_READY_SECS=60 sh "$script" >"$t/out" 2>"$t/err" &
+  YH_DRILL_PORT_BASE="$P" YH_DRILL_READY_SECS=60 "$tsh" "$script" >"$t/out" 2>"$t/err" &
 dpid=$!
 n=0
 until [ -s "$t/pids" ] && grep -q '/healthz' "$t/curl.log" || [ "$n" -ge 40 ]; do sleep 0.5; n=$((n + 1)); done
@@ -315,7 +322,7 @@ reap_pids
 
 # realdrill: the real litestream, only when the owner has said go.
 if [ "${YH_DRILL_REAL:-}" = 1 ]; then
-  sh "$script" >"$t/out" 2>"$t/err"
+  "$tsh" "$script" >"$t/out" 2>"$t/err"
   got=$?
   if [ "$got" = 0 ]; then echo "ok   realdrill (exit 0)"; else fail "realdrill: want exit 0, got $got"; fi
 else

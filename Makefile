@@ -160,7 +160,8 @@ hosted-image-test: hosted-image
 	sh scripts/hosted_image_smoke.sh $(HOSTED_IMAGE)
 
 # deploy/example/ holds only placeholders and meets Task 12's image and fly.toml rules; then both
-# checks' own tests.
+# checks' own tests. CI's /bin/sh is dash, so the two shell tests also run under dash where it is
+# installed (YH_TEST_SH is the shell the test runs the script under).
 hosted-deploy-check: build
 	sh scripts/hosted_placeholders.sh
 	sh scripts/hosted_deploy_check.sh
@@ -168,6 +169,10 @@ hosted-deploy-check: build
 	sh scripts/hosted_deploy_check_test.sh
 	sh scripts/hosted_restore_drill_test.sh
 	sh scripts/hosted_route_check_test.sh
+	if command -v dash >/dev/null 2>&1; then \
+	  YH_TEST_SH=dash perl -e 'alarm 120; exec @ARGV' dash scripts/hosted_restore_drill_test.sh && \
+	  YH_TEST_SH=dash perl -e 'alarm 120; exec @ARGV' dash scripts/hosted_route_check_test.sh; \
+	fi
 
 # The restore drill, with the real litestream: it exits 2 when litestream is not installed, and
 # never passes without a real restore. Its own stubbed test is in hosted-deploy-check.

@@ -8,6 +8,9 @@
 # mutants) is not in this file: the stub stands in for the network only.
 # Exit: 0 all cases pass, 1 a case failed.
 set -u
+# The shell the check runs under: sh, or dash (make hosted-deploy-check runs this test once with
+# each, because CI's /bin/sh is dash).
+tsh=${YH_TEST_SH:-sh}
 root=$(cd "$(dirname "$0")/.." && pwd)
 script=$root/scripts/hosted_route_check.sh
 t=$(mktemp -d) || exit 1
@@ -112,7 +115,7 @@ run() {
   args=
   for ip in "$@"; do args="$args --ip $ip"; done
   # shellcheck disable=SC2086
-  PATH="$t/bin:$PATH" CURL_TABLE="$t/table" CURL_LOG="$t/log" sh "$script" $args "$mcp" "$app" "$base" >"$t/out" 2>&1
+  PATH="$t/bin:$PATH" CURL_TABLE="$t/table" CURL_LOG="$t/log" "$tsh" "$script" $args "$mcp" "$app" "$base" >"$t/out" 2>&1
   got=$?
   if [ "$got" != "$want" ]; then
     fail "$name: want exit $want, got $got"
@@ -139,7 +142,7 @@ run() {
 usage() {
   name=$1
   shift
-  PATH="$t/bin:$PATH" CURL_TABLE="$t/table" CURL_LOG="$t/log" sh "$script" "$@" >"$t/out" 2>&1
+  PATH="$t/bin:$PATH" CURL_TABLE="$t/table" CURL_LOG="$t/log" "$tsh" "$script" "$@" >"$t/out" 2>&1
   got=$?
   if [ "$got" = 2 ]; then echo "ok   $name (exit 2)"; else fail "$name: want exit 2, got $got"; fi
 }
