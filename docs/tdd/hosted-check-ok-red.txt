@@ -1,0 +1,11 @@
+# check with a healthy Bark channel prints "delivery: ok (bark)": RED, against the code before the fix
+$ go test -count=1 -run TestCheck ./internal/hosted/app/
+--- FAIL: TestCheckPrintsDeliveryOKWhenHealthy (0.01s)
+    check_none_test.go:128: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\n" err="", want exit 0 and "delivery: ok (bark)\n"
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.826s
+FAIL
+
+# The exit was already 0; the line was missing, so a healthy bus and a missing delivery line looked
+# the same. The test replaces the one that asserted no delivery text with a healthy Bark channel.
+# The unknown, none-configured, stuck, broken and refused cases are unchanged and passed throughout.
