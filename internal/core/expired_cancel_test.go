@@ -36,13 +36,27 @@ func (h hangingCancel) Cancel(ctx context.Context, _ channel.Receipt) error {
 	return channel.Transient(ctx.Err())
 }
 
+// cutShortCancel is a channel whose cancellations hang until the caller's context ends, and say how
+// many sends the channel had seen when the cancel started.
+type cutShortCancel struct {
+	*channeltest.Fake
+	started chan<- int
+}
+
+func (c cutShortCancel) Cancel(ctx context.Context, _ channel.Receipt) error {
+	c.started <- len(c.Sent) // the page's send has returned: fanOut waits for it before any cancel
+	<-ctx.Done()
+	return channel.Transient(ctx.Err())
+}
+
 // The new page goes out first. A cancel of the expired generation that hangs must not eat the
-// deadline the page needs.
+// deadline the page needs. The cancel is cut short by the test once it has started, not by a
+// real-time deadline, so a slow disk in the admission cannot cost the page its time.
 func TestAnExpiredGenerationsCancelRunsAfterTheNewPage(t *testing.T) {
 	cancelRunsAfterThePage(t, 0)
 }
 
-// The same on a slow disk: the admission takes longer than the deadline's first part.
+// The same on a slow disk: the admission takes longer than a tight deadline would allow.
 func TestAnExpiredGenerationsCancelRunsAfterTheNewPageOnASlowDisk(t *testing.T) {
 	cancelRunsAfterThePage(t, 400*time.Millisecond)
 }
@@ -50,15 +64,34 @@ func TestAnExpiredGenerationsCancelRunsAfterTheNewPageOnASlowDisk(t *testing.T) 
 func cancelRunsAfterThePage(t *testing.T, slow time.Duration) {
 	t.Helper()
 	e := expiredThenLoud(t)
-	e.cfg.Deadline = 300 * time.Millisecond
-	p := newWith(e, map[string]channel.Channel{"n": hangingCancel{e.fakes["n"]}})
+	e.unhurried()
+	started := make(chan int, 1)
+	p := newWith(e, map[string]channel.Channel{"n": cutShortCancel{e.fakes["n"], started}})
 	core.AfterEnqueue(p, func() { time.Sleep(slow) })
-	r, err := p.Notify(context.Background(), channel.Message{Level: "page", Title: "t", DedupKey: "k"})
+	ctx, cut := context.WithCancel(context.Background())
+	defer cut()
+	seen := make(chan int, 1)
+	go func() {
+		defer close(seen)
+		if n, ok := <-started; ok { // the cancel is running: end it, as the deadline would
+			cut()
+			seen <- n
+		}
+	}()
+	sentBefore := len(e.fakes["n"].Sent)
+	r, err := p.Notify(ctx, channel.Message{Level: "page", Title: "t", DedupKey: "k"})
+	close(started)
+	if n, ok := <-seen; !ok || n != sentBefore+1 {
+		t.Errorf("the cancel started with %d sends seen; want the page (%d) sent first", n, sentBefore+1)
+	}
 	if r.Status != core.StatusDelivered || err != nil {
 		t.Errorf("Notify = %q, %v; want delivered: the page goes out before the old generation's cancel", r.Status, err)
 	}
 	if got := queuedKinds(t, e); len(got) != 1 || got[0] != "cancel" {
 		t.Errorf("queue %v; want the cut-short cancel kept for a retry", got)
+	}
+	if got := len(e.fakes["n"].Sent); got != sentBefore+1 {
+		t.Errorf("%d sends; want the page one more than before", got)
 	}
 }
 
