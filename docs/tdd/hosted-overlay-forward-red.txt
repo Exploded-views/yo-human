@@ -85,3 +85,25 @@ FAIL refused: the approval port, set: a child started
 FAIL refused: the approval port, set: the message does not name YH_OVERLAY_FORWARD and YH_LISTEN_APPROVE
 hosted_entrypoint_host_test: 6 failure(s)
 exit=1
+
+# Follow-up: socat built from its release tarball (alpine/socat copy was a broken symlink), 2026-11-30.
+
+$ sh scripts/hosted_deploy_check_test.sh
+FAIL pristine: want exit 0, got 1
+FAIL repo-example: want exit 0, got 1
+FAIL no-socat: the mutation changed nothing
+FAIL socat-latest: the mutation changed nothing
+FAIL socat-no-sha-arg: the mutation changed nothing
+FAIL socat-no-sha-check: the mutation changed nothing
+FAIL socat-not-static: the mutation changed nothing
+FAIL socat-openssl: the mutation changed nothing
+FAIL socat-readline: the mutation changed nothing
+FAIL socat-libwrap: the mutation changed nothing
+FAIL overlay-forward-comment: want exit 0, got 1
+FAIL litestream-env-ref: want exit 0, got 1
+hosted_deploy_check_test: 12 failure(s)
+exit=1
+
+$ sh scripts/hosted_placeholders_test.sh
+hosted_placeholders_test: all cases pass
+exit=0
