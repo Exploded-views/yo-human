@@ -120,3 +120,16 @@ func TestCrewRefusalsFromTheRealBus(t *testing.T) {
 		fails(t, "multi-line body", ExitUsage, "bus invalid")
 	s.do("", "thread", "--hosted", "--id", "zz-9").fails(t, "no such thread", ExitFailed, "bus not_found")
 }
+
+// An argument the tool does not take is refused by the bus's schema check, whose text the CLI
+// prints as it came: the server's refusal names no field (it must not repeat a value), so the CLI
+// has nothing more to add.
+func TestCallOfInboxWithAnUnknownArgumentFromTheRealBus(t *testing.T) {
+	url, token := startRealCrewBus(t)
+	s := newSandbox(t)
+	t.Setenv("YH_BUS_URL", url)
+	t.Setenv("YH_BUS_TOKEN", token)
+	r := s.do("", "call", "--hosted", "inbox", "--args-json", `{"reader":"me","bogus":1}`)
+	r.fails(t, "unknown argument", ExitUsage, "bus invalid: arguments")
+	mustContain(t, "problem", r.err, "the tool's input schema, from tools/list", "send every required argument, no others")
+}
