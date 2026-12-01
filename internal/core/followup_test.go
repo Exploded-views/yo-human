@@ -244,6 +244,9 @@ func checkABusyLockInTheBacklogIsAWarning(t *testing.T, slow time.Duration) {
 	t.Helper()
 	e := newEnv(t, incCfg(0, "a"), one)
 	deferred(t, e) // the lock stays held, and a waiting message is due in the backlog
+	// The lock stays held, so the backlog's wait for it runs to the call's deadline: a second, which a
+	// slow step before the send cannot spend, where deferred's 200ms is spent by a slow disk alone.
+	e.cfg.Deadline = time.Second
 	core.AfterEnqueue(e.p, func() { time.Sleep(slow) })
 	var r core.Result
 	var err error

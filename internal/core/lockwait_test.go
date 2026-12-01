@@ -59,8 +59,13 @@ func within(t *testing.T, f func()) {
 // the queue for its incident check. It returns the result and the lock's release.
 func deferred(t *testing.T, e *env) (core.Result, func()) {
 	t.Helper()
-	e.cfg.Deadline = 200 * time.Millisecond
-	release := holdLock(t, e)
+	was := e.cfg.Deadline
+	e.cfg.Deadline = 200 * time.Millisecond // only for the held-lock wait; release puts back what it replaced
+	unlock := holdLock(t, e)
+	release := func() {
+		unlock()
+		e.cfg.Deadline = was
+	}
 	var r core.Result
 	var err error
 	within(t, func() {
