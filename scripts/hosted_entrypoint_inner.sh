@@ -324,6 +324,65 @@ finish 10
 if [ -e /out/serve.pid ] || [ -e /out/cloudflared.pid ]; then fail "restore-fails: a child started after a failed restore"; fi
 noleak restore-fails
 
+# --- the overlay forwarder, under busybox ash (a fake forwarder: the real binary is probed by
+# hosted_forward_probe.sh) ---
+# The stub is a shell script, and ash adds PWD and SHLVL to what it execs (as the cloudflared check
+# above allows too). `fwd --control FILE` records the environment the stub sees when started with
+# exactly PATH and HOME, and the forwarder may have those names and no others.
+cat >/fakebin/fwd <<'EOF'
+#!/bin/sh
+[ "$1" != --control ] || { env >"$2"; exit 0; }
+echo "$*" >/out/fwd.args
+env >/out/fwd.env
+echo $$ >/out/fwd.pid
+exec sleep 600
+EOF
+chmod +x /fakebin/fwd
+if running fwd-unset TUNNEL_TOKEN=$TOKEN FORWARD_BIN=/fakebin/fwd; then
+  sleep 1
+  [ ! -e /out/fwd.pid ] && ok "ash: no forwarder without YH_OVERLAY_FORWARD" || fail "fwd-unset: a forwarder started"
+  kill -TERM "$ep"
+  finish 10
+fi
+if running fwd-set TUNNEL_TOKEN=$TOKEN YH_GITHUB_CLIENT_SECRET=$GHSEC YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_APPROVE=:8082 YH_LISTEN_MCP=127.0.0.1:9100 FORWARD_BIN=/fakebin/fwd; then
+  waitfor /out/fwd.pid || fail "fwd-set: the forwarder did not start"
+  want='-t 60 TCP-LISTEN:8080,bind=0.0.0.0,fork,reuseaddr,max-children=64 TCP:127.0.0.1:9100'
+  [ "$(cat /out/fwd.args)" = "$want" ] && ok "ash: the forwarder's argv" || fail "fwd-set: argv is '$(cat /out/fwd.args)'"
+  environ "$(cat /out/fwd.pid)" >/out/fwd.env
+  env -i PATH=/fakebin:/bin HOME=/data /fakebin/fwd --control /tmp/control.env
+  sed 's/=.*//' /tmp/control.env | sort >/tmp/control.names
+  sed 's/=.*//' /out/fwd.env | sort >/tmp/fwd.names
+  extra=$(grep -v -x -F -f /tmp/control.names /tmp/fwd.names)
+  [ -z "$extra" ] && ok "ash: the forwarder has no variable beyond PATH, HOME and the shell's own ($(echo $(cat /tmp/control.names)))" || fail "fwd-set: unexpected variables: $(echo $extra)"
+  grep -q -x PATH /tmp/fwd.names && grep -q -x HOME /tmp/fwd.names || fail "fwd-set: the forwarder lacks PATH or HOME"
+  fw=$(cat /out/fwd.pid)
+  sv=$(cat /out/serve.pid)
+  kill -9 "$fw"
+  finish 20
+  [ "$timed" = 0 ] && [ "$rc" != 0 ] && ok "ash: killing the forwarder exits non-zero ($rc)" || fail "fwd-kill: want a non-zero exit, got $rc"
+  if alive "$sv"; then fail "fwd-kill: serve kept running"; fi
+fi
+if running fwd-kill-serve TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_APPROVE=:8082 FORWARD_BIN=/fakebin/fwd; then
+  waitfor /out/fwd.pid || fail "fwd-kill-serve: the forwarder did not start"
+  fw=$(cat /out/fwd.pid)
+  kill -9 "$(cat /out/serve.pid)"
+  finish 20
+  [ "$timed" = 0 ] && [ "$rc" != 0 ] && ok "ash: killing serve exits non-zero ($rc)" || fail "fwd-kill-serve: want a non-zero exit, got $rc"
+  if alive "$fw"; then fail "fwd-kill-serve: the forwarder kept running"; else ok "ash: killing serve stops the forwarder"; fi
+fi
+for v in 0.0.0.0:8081 0.0.0.0:8080 0.0.0.0:08081 0.0.0.0:08080 0.0.0.0:80x a:b:8080; do
+  start TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=$v FORWARD_BIN=/fakebin/fwd
+  finish 10
+  [ "$timed" = 0 ] && [ "$rc" = 78 ] && ok "ash: YH_OVERLAY_FORWARD=$v exits 78" || fail "fwd-refused $v: want exit 78, got $rc"
+  if [ -e /out/serve.pid ] || [ -e /out/cloudflared.pid ] || [ -e /out/fwd.pid ] || [ -e /out/litestream.pid ]; then fail "fwd-refused $v: a child started"; fi
+done
+for m in 127.0.0.1:9100,fork '127.0.0.1:9100!!TCP:x:1' 127.0.0.1 127.0.0.1:90x; do
+  start TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_APPROVE=:8082 "YH_LISTEN_MCP=$m" FORWARD_BIN=/fakebin/fwd
+  finish 10
+  [ "$timed" = 0 ] && [ "$rc" = 78 ] && ok "ash: YH_LISTEN_MCP=$m exits 78" || fail "fwd-refused mcp $m: want exit 78, got $rc"
+  if [ -e /out/serve.pid ] || [ -e /out/cloudflared.pid ] || [ -e /out/fwd.pid ] || [ -e /out/litestream.pid ]; then fail "fwd-refused mcp $m: a child started"; fi
+done
+
 # --- the script never traces and never prints the environment ---
 if grep -v '^ *#' "$EP" | grep -E -q -e 'set +[-+][a-zA-Z]*x' -e 'xtrace' -e 'printenv' -e 'export +-p' -e 'declare +-x'; then
   fail "the entrypoint can trace or print the environment"

@@ -1,0 +1,50 @@
+name: hosted-image
+
+# Builds the example image and runs the entrypoint's tests in the pinned busybox image (ash), then
+# the forwarder probe against the built image. Docker is on GitHub-hosted runners; nothing is
+# pushed. Only changes that can affect the image run it.
+on:
+  pull_request:
+    paths:
+      - "deploy/example/**"
+      - "scripts/hosted_*"
+      - "cmd/yo-human-hosted/**"
+      - "internal/hosted/**"
+      - "go.mod"
+      - "go.sum"
+      - "Makefile"
+      - ".github/workflows/hosted-image.yml"
+
+concurrency:
+  group: hosted-image-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Informational: the socat stage's pins as the Dockerfile holds them, and the digest the
+      # builder tag resolves to now, for a reviewer to compare. Nothing here can fail the job.
+      - name: Print the socat pins
+        run: |
+          grep -E '^(FROM alpine:|ARG SOCAT_)' deploy/example/Dockerfile || true
+          tag=$(sed -n 's/^FROM \(alpine:[^@ ]*\)@.* AS socat.*$/\1/p' deploy/example/Dockerfile)
+          docker buildx imagetools inspect "$tag" | sed -n 's/^\(Name\|Digest\):/\1:/p' || true
+      # The forwarder must be a static ELF, since the final stage is distroless static: build the
+      # socat stage (which checks the tarball's sha512) and run `file` on the built binary.
+      - name: The built socat is statically linked
+        run: |
+          docker build --target socat -t socat-stage -f deploy/example/Dockerfile .
+          id=$(docker create socat-stage)
+          docker cp "$id:/out/socat" /tmp/socat
+          docker rm "$id" >/dev/null
+          file /tmp/socat
+          file /tmp/socat | grep -q 'statically linked'
+      - run: make hosted-image-test
