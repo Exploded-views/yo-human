@@ -1,11 +1,14 @@
 name: hosted-image-publish
 
-# Publishes the hosted example image to GHCR, by hand only: dispatch it from the Actions tab. It
-# builds the commit it is dispatched on (github.sha), runs the same checks hosted-image.yml runs,
-# and pushes only if they pass. The one tag is the full commit sha, never latest; pin consumers by
-# the digest the run summary prints. scripts/hosted_publish_check.sh holds the rules this file keeps
-# (workflow_dispatch only, minimal permissions, every action pinned by sha, no expression in a run
-# block, no latest tag); `make scripts-test` runs its tests.
+# Publishes the hosted example image to GHCR, by hand only: dispatch it from the Actions tab, on
+# main (the job refuses any other ref). It builds the commit it is dispatched on (github.sha), runs
+# the same checks hosted-image.yml runs, and pushes only if they pass. The one tag is the full
+# commit sha, never latest; pin consumers by the digest the run summary prints. GHCR creates a new
+# package private: the owner sets it public in the package settings after the first run. The ref
+# guard stops mistakes, not a writer who edits this file on a branch. scripts/hosted_publish_check.sh
+# holds the rules this file keeps (workflow_dispatch only, the main-only guard, minimal permissions,
+# every action pinned by sha, no expression in a run block, no latest tag, one tagged push);
+# `make scripts-test` runs its tests.
 on:
   workflow_dispatch:
 
@@ -17,6 +20,7 @@ permissions: {}
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -54,7 +58,12 @@ jobs:
       - name: Push and report the digest
         run: |
           docker push "$IMAGE"
+          # Exactly one digest, for this repository, as sha256 and 64 hex: anything else fails the run.
+          test "$(docker inspect --format '{{len .RepoDigests}}' "$IMAGE")" = 1
           digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE")
+          repo=${IMAGE%:*}
+          case "$digest" in "$repo@sha256:"*) ;; *) echo "unexpected digest"; exit 1 ;; esac
+          printf '%s' "${digest#"$repo@sha256:"}" | grep -Eq '^[0-9a-f]{64}$'
           echo "pushed $digest"
           {
             echo "### Published image"

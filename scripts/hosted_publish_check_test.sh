@@ -132,7 +132,7 @@ check trigger-inline 1 "$f" && expect trigger-inline trigger
           echo
           ${{ github.repository_owner }}'; bad run-expression-folded run-expression )
 ( RUN='        run: |
-          echo hi
+          docker login ghcr.io
         env:
           X: ${{ github.sha }}'; f=$(mk env-after-run); check env-after-run 0 "$f" )
 
