@@ -6,7 +6,9 @@
 #   direct-by-name     https://MCP_HOST/mcp and /.well-known/oauth-protected-resource/mcp, sent to
 #                      the address with --resolve, fail certificate verification (curl exit 60 or
 #                      51) or get 404. Any other curl failure fails: it proves nothing.
-#   direct-unverified  the same URLs with -k get neither a 2xx nor a 401.
+#   direct-unverified  the same URLs with -k get neither a 2xx nor a 401. A probe that itself fails
+#                      (a refused connection, a timeout) proves nothing and fails the rule; only a
+#                      TLS refusal (curl exit 35, 51 or 60) shows the name is not served.
 #   host-swap          https://APPROVE_HOST/mcp with the Host of MCP_HOST gets 404.
 # Once, through the tunnel:
 #   reverse            MCP_BASE_URL/approve/x and /passkey/enrol get 404.
@@ -31,7 +33,8 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$ips" ] && [ $# -eq 3 ] || usage
 mcp_host=$1 approve_host=$2 base=${3%/}
-case $mcp_host$approve_host in */* | '') usage ;; esac
+[ -n "$mcp_host" ] && [ -n "$approve_host" ] || usage
+case $mcp_host$approve_host in */*) usage ;; esac
 case $base in https://* | http://*) ;; *) usage ;; esac
 command -v curl >/dev/null 2>&1 || { echo "hosted_route_check: curl not found" >&2; exit 2; }
 
@@ -68,9 +71,11 @@ direct_checks() {
     *) fail direct-by-name "$u" "$ip" ;;
     esac
     probe -k --resolve "$mcp_host:443:$a" "$u"
-    if [ "$rc" = 0 ]; then
-      case $st in 2?? | 401) fail direct-unverified "$u" "$ip" ;; esac
-    fi
+    case $rc in
+    0) case $st in 2?? | 401) fail direct-unverified "$u" "$ip" ;; esac ;;
+    35 | 51 | 60) ;;
+    *) fail direct-unverified "$u" "$ip" ;;
+    esac
   done
   u=https://$approve_host/mcp
   probe --resolve "$approve_host:443:$a" -H "Host: $mcp_host" "$u"
