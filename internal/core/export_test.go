@@ -51,3 +51,8 @@ func SettleTransient(p *Pipeline, key string, took, budget time.Duration) error 
 	_, err = b.settleTransient(ctx, sendOutcome{c: c, pl: pl, err: errors.New("down"), took: took, budget: budget})
 	return err
 }
+
+// SendBudget exposes sendBudget for a pipeline.
+func SendBudget(ctx context.Context, p *Pipeline, started time.Time) time.Duration {
+	return (&batch{p: p}).sendBudget(ctx, started)
+}

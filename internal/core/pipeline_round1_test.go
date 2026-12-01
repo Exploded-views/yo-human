@@ -196,6 +196,18 @@ func TestSendGivenNoTimeIsReleasedNotCounted(t *testing.T) {
 	}
 }
 
+func TestSendBudgetWithoutACallDeadlineIsTheConfiguredDeadline(t *testing.T) {
+	e := newEnv(t, levelsCfg(400*time.Millisecond, page(retry5, "a")), map[string]channel.Capabilities{"a": human})
+	if got := core.SendBudget(context.Background(), e.p, time.Now()); got != 400*time.Millisecond {
+		t.Errorf("budget = %v; want the configured deadline when the context has none", got)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Hour)
+	defer cancel()
+	if got := core.SendBudget(ctx, e.p, time.Now()); got <= 0 || got > time.Hour {
+		t.Errorf("budget = %v; want what is left of the context's deadline", got)
+	}
+}
+
 func TestFailedScheduledSendWithAFutureDeliverAtIsHeld(t *testing.T) {
 	e := newEnv(t, holdCfg(), map[string]channel.Capabilities{"phone": {ReachesHuman: true, Schedule: true}})
 	e.clk.Advance(11 * time.Hour)
