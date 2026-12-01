@@ -62,14 +62,29 @@ func TestAWaitingRepeatClaimedBeforeAResolveDoesNotReopen(t *testing.T) {
 // R2: a waiting repeat of an incident whose every send died is not "pending" because of itself: the
 // flush that admits it sends it.
 func TestAWaitingRepeatOfAStrandedIncidentIsSent(t *testing.T) {
+	checkAWaitingRepeatOfAStrandedIncidentIsSent(t, 0)
+}
+
+// The admission takes 300ms (a slow disk on a slow runner), longer than the 200ms deadline the repeat
+// needed to be left waiting.
+func TestAWaitingRepeatOfAStrandedIncidentIsSentWhenTheAdmissionIsSlow(t *testing.T) {
+	checkAWaitingRepeatOfAStrandedIncidentIsSent(t, 300*time.Millisecond)
+}
+
+func checkAWaitingRepeatOfAStrandedIncidentIsSent(t *testing.T, slowAdmission time.Duration) {
+	t.Helper()
 	e := newEnv(t, incCfg(0, "a"), one)
 	e.fakes["a"].SendFunc = failWith(channel.Permanent, "revoked")
 	if r := e.say("page", "k", "t"); r.Status != core.StatusFailed {
 		t.Fatalf("first: %q", r.Status)
 	}
 	e.fakes["a"].SendFunc = nil
+	core.BeforeAdmit(e.p, func() { time.Sleep(slowAdmission) })
 	_, release := deferred(t, e)
 	release()
+	// The flush runs in real time against the deadline, which says nothing about what is checked here:
+	// a long one keeps a slow runner from cutting the admission short of its send.
+	e.cfg.Deadline = time.Minute
 	if fr := e.flush(); statuses(fr)["a"] != core.ChannelSent || sentCount(e, "a") != 2 {
 		t.Errorf("flush = %+v; want the repeat sent: the incident reached no one", fr)
 	}

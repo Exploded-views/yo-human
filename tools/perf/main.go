@@ -1,8 +1,10 @@
 // Command perf runs each scenario several times and fails when its p95 wall
-// time exceeds the budget in perf-budgets.json. CI=true applies the headroom.
+// time exceeds the budget in perf-budgets.json. CI=true applies the headroom. A noisy fsync-bound
+// scenario opts in with median_ms instead of p95_ms: it is judged on the median of 31 runs after 3
+// discarded warm-ups, and on a miss the raw sorted samples are printed.
 //
 // Each command scenario first runs once untimed, so cold caches do not count. A scenario whose p95
-// is over budget is measured once more, from a fresh temp dir, after every scenario has been
+// (or median) is over budget is measured once more, from a fresh temp dir, after every scenario has been
 // measured once and a 5s pause, so one runner stall cannot cover both measurements. It fails only
 // if that is over budget too, so a one-off runner stall passes while a real regression fails
 // both. Both p95s are printed, and appended to $GITHUB_STEP_SUMMARY when it is set.
@@ -31,6 +33,7 @@ type Scenario struct {
 	Setup  func(dir string) error               // run once into the temp dir, before timing
 	Exit   int                                  // the exit code the command is expected to return; zero unless it is a failure path
 	Sample func(n int) ([]time.Duration, error) // when set, returns the n timings itself and Argv is not run
+	Warmup int                                  // untimed runs before the timed ones; zero means one; the budgets file sets it (a median scenario gets medianWarmup)
 }
 
 // fixtureEnv is a fixture home, so a run reads neither the developer's config nor their state.
@@ -57,6 +60,12 @@ var scenarios = []Scenario{
 	// One nudge tick with one new event to read, over 100,000 older events: it reads only what is after its cursor.
 	{Name: "hosted-nudge-tick", Sample: hostedSample("nudge")},
 	// A fresh database, one approval posted, recorded and read, with no network: the whole command.
+	// It fsyncs, so on a shared runner its p95 misses at random (65 to 131 ms against a 20 to 55 ms
+	// norm). Its budget is a median of 31 runs after 3 warm-ups (median_ms in perf-budgets.json):
+	// 25 ms, 50 ms in CI. A developer Mac's median is 18 to 21 ms, so a real 2x slowdown (about 38 ms)
+	// fails locally. In CI it fails on macos-latest (median 37.6 ms) and, a documented gap, not on
+	// ubuntu-latest (13.9 ms; it takes about 3.6x there): the macOS job catches it. The CI medians are
+	// measured and recorded in docs/tdd/perf-median-red.txt.
 	{Name: "hosted-selfcheck", Argv: []string{"dist/yo-human-hosted", "selfcheck"}},
 }
 
@@ -82,6 +91,7 @@ func runWith(args []string, stdout, stderr io.Writer, scs []Scenario, ci bool, m
 	fs.SetOutput(stderr)
 	path := fs.String("budgets", "perf-budgets.json", "budgets file")
 	binPath := fs.String("binary", "dist/yo-human", "the built binary whose size is budgeted")
+	approvalsPath := fs.String("approvals", "perf-approvals.json", "owner approvals of a p95 to median switch, read with --base-budgets; a missing file holds none")
 	basePath := fs.String("base-budgets", "", "budgets file from the merge base; raising a budget or headroom, lowering runs, or removing a budget fails")
 	if err := fs.Parse(args); err != nil {
 		_, _ = fmt.Fprintln(stderr, "usage: perf [--budgets F] [--base-budgets F] [--binary F]")
@@ -99,7 +109,12 @@ func runWith(args []string, stdout, stderr io.Writer, scs []Scenario, ci bool, m
 			_, _ = fmt.Fprintln(stderr, "perf:", err)
 			return 2
 		}
-		vs = CheckBase(b, base)
+		approvals, err := ReadApprovals(*approvalsPath)
+		if err != nil {
+			_, _ = fmt.Fprintln(stderr, "perf:", err)
+			return 2
+		}
+		vs = CheckBaseApproved(b, base, approvals)
 	}
 	sized, err := weigh(stdout, *binPath, b.BinaryBytes)
 	if err != nil {
@@ -112,14 +127,37 @@ func runWith(args []string, stdout, stderr io.Writer, scs []Scenario, ci bool, m
 		_, _ = fmt.Fprintln(stderr, "perf:", err)
 		return 2
 	}
-	vs = append(vs, WithFirstMiss(Check(results, b, ci), firstMiss)...)
+	missed := WithFirstMiss(Check(results, b, ci), firstMiss, b)
+	vs = append(vs, missed...)
 	for _, v := range vs {
 		_, _ = fmt.Fprintln(stdout, v)
 	}
+	printMedianSamples(stdout, missed, results, b)
 	if len(vs) > 0 {
 		return 1
 	}
 	return 0
+}
+
+// printMedianSamples prints the raw sorted samples of each median scenario that missed, after the
+// violations. A p95 scenario prints nothing more than it always did.
+func printMedianSamples(stdout io.Writer, missed []Violation, results map[string][]time.Duration, b Budgets) {
+	for _, v := range missed {
+		if samples, ok := results[v.Scenario]; ok && b.Budgets[v.Scenario].IsMedian() {
+			_, _ = fmt.Fprintln(stdout, SamplesLine(v.Scenario, samples))
+		}
+	}
+}
+
+// planFor is how many timed runs a scenario gets, and the scenario with its warm-up count: a median
+// scenario runs medianRuns after medianWarmup discarded runs; any other keeps the file's runs and
+// the default single warm-up.
+func planFor(s Scenario, b Budgets) (Scenario, int) {
+	if b.Budgets[s.Name].IsMedian() {
+		s.Warmup = medianWarmup
+		return s, medianRuns
+	}
+	return s, b.Runs
 }
 
 // measureAll measures every scenario once, in order. It then pauses once and re-measures each one
@@ -131,14 +169,16 @@ func measureAll(stdout, stderr io.Writer, scs []Scenario, b Budgets, ci bool, me
 	firstMiss := map[string]time.Duration{}
 	var missed []Scenario
 	for _, s := range scs {
-		samples, err := measure(s, b.Runs)
+		bud := b.Budgets[s.Name]
+		planned, n := planFor(s, b)
+		samples, err := measure(planned, n)
 		if err != nil {
 			return nil, nil, fmt.Errorf("%s: %w", s.Name, err)
 		}
-		_, _ = fmt.Fprintf(stdout, "%s: p95 %s, budget %dms (ci=%t)\n", s.Name, ms(P95(samples)), b.Budgets[s.Name].P95Ms, ci)
+		_, _ = fmt.Fprintf(stdout, "%s: %s %s, budget %dms (ci=%t)\n", s.Name, bud.Stat(), ms(bud.Of(samples)), bud.Ms(), ci)
 		results[s.Name] = samples
 		if OverBudget(s.Name, samples, b, ci) {
-			firstMiss[s.Name] = P95(samples)
+			firstMiss[s.Name] = bud.Of(samples)
 			missed = append(missed, s)
 		}
 	}
@@ -148,14 +188,15 @@ func measureAll(stdout, stderr io.Writer, scs []Scenario, b Budgets, ci bool, me
 	_, _ = fmt.Fprintf(stdout, "re-measuring %d over-budget scenario(s) after a %s pause\n", len(missed), remeasurePause)
 	pause(remeasurePause)
 	for _, s := range missed {
-		samples, err := measure(s, b.Runs)
+		bud := b.Budgets[s.Name]
+		planned, n := planFor(s, b)
+		samples, err := measure(planned, n)
 		if err != nil {
 			return nil, nil, fmt.Errorf("%s: %w", s.Name, err)
 		}
 		again := OverBudget(s.Name, samples, b, ci)
-		budgetMs := b.Budgets[s.Name].P95Ms
-		_, _ = fmt.Fprintf(stdout, "%s: over budget, re-measured: p95 %s (%s)\n", s.Name, ms(P95(samples)), remeasureVerdict(again))
-		if err := appendSummary(os.Getenv("GITHUB_STEP_SUMMARY"), s.Name, firstMiss[s.Name], P95(samples), budgetMs, again); err != nil {
+		_, _ = fmt.Fprintf(stdout, "%s: over budget, re-measured: %s %s (%s)\n", s.Name, bud.Stat(), ms(bud.Of(samples)), remeasureVerdict(again))
+		if err := appendSummary(os.Getenv("GITHUB_STEP_SUMMARY"), s.Name, bud, firstMiss[s.Name], bud.Of(samples), again); err != nil {
 			_, _ = fmt.Fprintln(stderr, "perf: step summary:", err)
 		}
 		results[s.Name] = samples
@@ -172,7 +213,7 @@ func remeasureVerdict(stillOver bool) string {
 
 // appendSummary adds one Markdown line about a re-measured scenario to the file at path, which is
 // $GITHUB_STEP_SUMMARY. An empty path writes nothing.
-func appendSummary(path, name string, first, second time.Duration, budgetMs int, stillOver bool) error {
+func appendSummary(path, name string, bud Budget, first, second time.Duration, stillOver bool) error {
 	if path == "" {
 		return nil
 	}
@@ -184,7 +225,7 @@ func appendSummary(path, name string, first, second time.Duration, budgetMs int,
 	if stillOver {
 		outcome = "FAILED: over budget on the re-measure too"
 	}
-	_, werr := fmt.Fprintf(f, "- perf `%s`: first p95 %s, re-measured p95 %s, budget %dms: %s\n", name, ms(first), ms(second), budgetMs, outcome)
+	_, werr := fmt.Fprintf(f, "- perf `%s`: first %s %s, re-measured %s %s, budget %dms: %s\n", name, bud.Stat(), ms(first), bud.Stat(), ms(second), bud.Ms(), outcome)
 	if cerr := f.Close(); werr == nil {
 		werr = cerr
 	}
@@ -214,8 +255,8 @@ func exitedAs(err error, want int) bool {
 }
 
 // measure runs the scenario n times and returns each run's wall time, start to Wait. Setup runs
-// once, into a fresh temp dir that is removed afterwards, then one untimed warm-up run (which must
-// exit as expected), then the timed runs; the dir stands in for $DIR in Env.
+// once, into a fresh temp dir that is removed afterwards, then the untimed warm-up runs (one, or
+// s.Warmup; each must exit as expected), then the timed runs; the dir stands in for $DIR in Env.
 func measure(s Scenario, n int) (samples []time.Duration, err error) {
 	if s.Sample != nil {
 		return s.Sample(n)
@@ -234,17 +275,18 @@ func measure(s Scenario, n int) (samples []time.Duration, err error) {
 	for _, e := range s.Env {
 		env = append(env, strings.ReplaceAll(e, "$DIR", dir))
 	}
-	// Run 0 is the warm-up: it must exit as expected, but is not kept.
+	// The first warm runs are warm-ups: each must exit as expected, but is not kept.
+	warm := max(1, s.Warmup)
 	samples = make([]time.Duration, 0, n)
-	for i := 0; i <= n; i++ {
+	for i := 0; i < warm+n; i++ {
 		d, err := timeOnce(s, env)
 		if err != nil {
-			if i == 0 {
+			if i < warm {
 				err = fmt.Errorf("warm-up: %w", err)
 			}
 			return nil, err
 		}
-		if i > 0 {
+		if i >= warm {
 			samples = append(samples, d)
 		}
 	}
