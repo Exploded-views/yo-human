@@ -50,6 +50,7 @@ func messageWaitingAfterAResolve(t *testing.T, slowAdmission time.Duration) {
 	e.resolve("k", "")
 	_, release := deferred(t, e)
 	release()
+	e.unhurried() // the 200ms deadline only deferred the message; the flush must not race it
 	core.BeforeAdmit(e.p, func() { time.Sleep(slowAdmission) })
 	fr := e.flush()
 	if n := sentCount(e, "a"); n != 1 {
