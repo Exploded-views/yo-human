@@ -12,7 +12,7 @@ trap 'rm -rf "$t"' EXIT
 # check NAME WANT_EXIT FILE: run the script on FILE, compare the exit code, keep output in $t/out.
 check() {
   name=$1 want=$2 file=$3
-  sh "$script" "$file" >"$t/out" 2>&1
+  env HOSTED_PUBLISH_CHECK_PIN="$pinmode" sh "$script" "$file" >"$t/out" 2>&1
   got=$?
   if [ "$got" != "$want" ]; then
     echo "FAIL $name: want exit $want, got $got"; echo x >>"$t/fails"; return 1
@@ -25,6 +25,11 @@ expect() {
 }
 
 sha=3d3c42e5aac5ba805825da76410c181273ba90b1
+
+# The check pins the real workflow's sha256, so the fixtures, which are not that file, run with the
+# pin skipped (HOSTED_PUBLISH_CHECK_PIN=skip, set here and nowhere else); the cases on the real
+# workflow and its copies set pinmode to the empty string, which enforces the pin.
+pinmode=skip
 
 # The pieces of the fixture; a case overrides one and calls mk.
 ON='  workflow_dispatch:'
@@ -42,6 +47,8 @@ PUSH='        run: |
           docker push "$IMAGE"'
 EXTRA=''
 JOB2=''
+TOKENENV='        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}'
 
 # mk NAME: write the fixture from the pieces to $t/NAME.yml and print its path.
 mk() {
@@ -53,7 +60,7 @@ mk() {
     [ -z "$JOB" ] || printf '%s\n' "$JOB"
     printf '%s\n' '    steps:' "$USES" '        with:' '          persist-credentials: false' \
       '      - name: name' "$NAMERUN" \
-      '      - name: login' '        env:' '          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}' "$RUN" \
+      '      - name: login' "$TOKENENV" "$RUN" \
       '      - name: push' "$PUSH"
     [ -z "$EXTRA" ] || printf '%s\n' "$EXTRA"
     [ -z "$JOB2" ] || printf '%s\n' "$JOB2"
@@ -68,7 +75,8 @@ bad() {
 }
 
 check pristine 0 "$(mk pristine)"
-check repo-workflow 0 "$root/.github/workflows/hosted-image-publish.yml"
+real=$root/.github/workflows/hosted-image-publish.yml
+( pinmode=''; check repo-workflow 0 "$real" )
 
 # triggers: workflow_dispatch and nothing else
 ( ON='  workflow_dispatch:
@@ -327,6 +335,57 @@ permissions: {}'; bad duplicate-top-permissions permissions )
           make x'; bad token-env-second-step secrets )
 ( EXTRA='      - name: ver
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1'; f=$(mk uses-comment-ok); check uses-comment-ok 0 "$f" )
+
+# round 4: bytes. Only LF and printable ASCII are allowed, so no line break the allowlist cannot see.
+cr=$(printf '\r')
+( EXTRA="      - name: cr-in-value$cr  watch:"; bad bytes-cr-in-value bytes )
+( EXTRA="      # note$cr  watch:"; bad bytes-cr-in-comment bytes )
+( EXTRA="      - name: ls$(printf '\342\200\250')  watch:"; bad bytes-line-separator bytes )
+( EXTRA="      - name: nel$(printf '\302\205')  watch:"; bad bytes-nel bytes )
+( EXTRA="      - name: tab$(printf '\t')x"; bad bytes-tab bytes )
+( EXTRA="      - name: bell$(printf '\007')x"; bad bytes-control bytes )
+( EXTRA="      - name: caf$(printf '\303\251')"; bad bytes-non-ascii bytes )
+( EXTRA='      - name: ok'; f=$(mk bytes-ok); check bytes-ok 0 "$f" )
+f=$(mk bytes-first-line)
+n=$(( $(wc -l <"$f") + 2 ))
+printf '%s\n' '# first' "x$cr" >>"$f"
+check bytes-names-line 1 "$f" && expect bytes-names-line "line $n "
+
+# round 4: the pin. A copy of the real workflow with one byte changed, or a byte added, is refused.
+sed 's/timeout-minutes: 45/timeout-minutes: 46/' "$real" >"$t/pin-one-byte.yml"
+if cmp -s "$real" "$t/pin-one-byte.yml"; then echo "FAIL pin-one-byte: the copy is unchanged"; echo x >>"$t/fails"; fi
+( pinmode=''; check pin-one-byte 1 "$t/pin-one-byte.yml" && expect pin-one-byte 'workflow-hash' )
+{ cat "$real"; printf '%s\n' '# a comment'; } >"$t/pin-comment.yml"
+( pinmode=''; check pin-added-comment 1 "$t/pin-comment.yml" && expect pin-added-comment 'workflow-hash' )
+( pinmode=''; check pin-skip-only-exact 1 "$t/pin-one-byte.yml" )
+( pinmode=skip; check pin-skip-fixture 0 "$t/pin-one-byte.yml" )
+( pinmode=yes; check pin-skip-not-yes 1 "$t/pin-one-byte.yml" )
+# the skip is for this test script alone: no Makefile, workflow or other script sets it
+users=$(cd "$root" && grep -rl HOSTED_PUBLISH_CHECK_PIN Makefile .github scripts tools 2>/dev/null | grep -v -e '^scripts/hosted_publish_check.sh$' -e '^scripts/hosted_publish_check_test.sh$')
+if [ -n "$users" ]; then echo "FAIL pin-skip-unused: set or named in: $users"; echo x >>"$t/fails"; else echo "ok   pin-skip-unused"; fi
+
+# round 4: the cheap fixes to the line rules
+( TOKENENV='        env:
+          x: y'; JOB='    permissions:
+      contents: read
+      packages: write
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      note: docker login'; bad token-job-env-note secrets )
+( RUN='        run: |
+          docker login ghcr.io
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}'; bad token-line-in-run-block expression )
+( TOKENENV='        env:
+          x: ${{ github.repository_owner }}'; bad owner-line-wrong-key expression )
+( EXTRA='      - name: owner
+        env:
+        OWNER: ${{ github.repository_owner }}'; bad owner-line-wrong-indent expression )
+( EXTRA="      - name: note
+        env:
+          note: docker login"; bad login-text-is-not-login secrets )
+( USES="      - uses: actions/checkout@$sha # v7.0.1
+      - uses: anyone/action@$sha"; bad second-action-pinned pin )
+( USES="      - uses: anyone/action@$sha"; bad other-action-pinned pin )
 
 check missing-file 2 "$t/does-not-exist.yml"
 sh "$script" a b >"$t/out" 2>&1

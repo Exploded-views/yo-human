@@ -125,3 +125,41 @@ FAIL github-token-in-run: want exit 1, got 0
 FAIL secrets-in-comment: want exit 1, got 0
 FAIL expression-other-line: want exit 1, got 0
 hosted_publish_check_test: 31 failure(s)
+
+(The round numbers are the review rounds: round 1 above was the fix to the first review's FIX, at
+1ba13a1; round 2 was the merge of main (5ad14aa) with no check change; round 3 is the allowlist, bb4fbcc
+for these fixtures and 4da411f for the fix.)
+
+# Round 4 (review of 4da411f, FIX): bytes and a pin, plus the cheap line-rule fixes
+
+Two hard layers: the workflow file must be LF and printable ASCII (a lone CR, NEL or U+2028 hides
+YAML structure from the line rules), and the check holds the file's sha256 and refuses any other
+content. The fixtures run with HOSTED_PUBLISH_CHECK_PIN=skip, set only in the test script; the cases on
+the real workflow and its copies enforce the pin. The cheap fixes: the token line only as the exact
+untrimmed line in the login step (the job env with a `docker login` note must not count), no
+exempt `${{` line inside a run block, and checkout as the only action.
+
+sh scripts/hosted_publish_check_test.sh   (the round-3 check script, 4da411f)
+
+FAIL bytes-cr-in-value: want exit 1, got 0
+FAIL bytes-cr-in-comment: want exit 1, got 0
+FAIL bytes-line-separator: want exit 1, got 0
+FAIL bytes-nel: want exit 1, got 0
+FAIL bytes-tab: want exit 1, got 0
+FAIL bytes-control: want exit 1, got 0
+FAIL bytes-non-ascii: want exit 1, got 0
+FAIL bytes-names-line: output lacks 'line 30 '
+FAIL pin-one-byte: want exit 1, got 0
+FAIL pin-added-comment: want exit 1, got 0
+FAIL pin-skip-only-exact: want exit 1, got 0
+FAIL pin-skip-not-yes: want exit 1, got 0
+FAIL token-job-env-note: want exit 1, got 0
+FAIL token-line-in-run-block: output lacks 'expression'
+FAIL owner-line-wrong-indent: want exit 1, got 0
+FAIL login-text-is-not-login: want exit 1, got 0
+FAIL second-action-pinned: want exit 1, got 0
+FAIL other-action-pinned: want exit 1, got 0
+hosted_publish_check_test: 18 failure(s)
+
+The real workflow passes, the unmodified fixtures pass, and `pin-skip-fixture` and `pin-skip-unused`
+pass at once (the 4da411f check has no pin and no skip).
