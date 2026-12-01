@@ -129,7 +129,8 @@ func (e *env) parseInbox(args []string) (hostedCall, error) {
 	return call, waitArg(call.args, set["wait"], *wait)
 }
 
-// waitArg adds a --wait that was given to args as wait_seconds, if it is within what the bus accepts.
+// waitArg adds a --wait that was given (answers and inbox have one) to args as wait_seconds, if it
+// is within what the bus accepts.
 func waitArg(args map[string]any, given bool, wait int) error {
 	if !given {
 		return nil
