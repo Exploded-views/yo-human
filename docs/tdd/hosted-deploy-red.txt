@@ -212,3 +212,87 @@ FAIL trapstop: the temp directory (with the token file) was left behind
 skip realdrill: YH_DRILL_REAL unset
 hosted_restore_drill_test: 2 failure(s)
 exit=1
+
+# Round 4 (the real litestream, owner's go on this Mac: litestream 0.5.17 at ~/.local/bin/litestream, local temp files only). make hosted-drill with the real binary FAILED: "litestream restore left no database". Cause, from a kept temp directory: litestream started, the drill posted 3 items in about 0.6 s and sent TERM before the 1 s sync interval; litestream shut down without a final sync (replicate.log: "signal received" 0.58 s after "replicating to"), so the replica directory was empty and restore logged "no matching backups found". With a 2 s wait after each post the same drill passed (3 items restored, integrity ok). The stub copied the database at exit, which real litestream does not do, so the stubbed test could not see it. The stub now syncs only when the database has been quiet for STUB_QUIET seconds and never at exit; the drill must wait for the replica (YH_DRILL_SYNC_WINDOW, in seconds, of an unchanged non-empty replica) before it stops litestream.
+
+== round 4 RED, real litestream: YH_DRILL_REAL=1 perl -e 'alarm 120; exec @ARGV' sh scripts/hosted_restore_drill_test.sh ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+FAIL drill-pass: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL prod-form: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   restore-nothing (exit 1)
+ok   posts-two (exit 1)
+ok   restore-two-items (exit 1)
+FAIL check-without-integrity: it failed, but not with 'not integrity ok'
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL check-bad-integrity: it failed, but not with 'not integrity ok'
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   ready-not-ok (exit 1)
+FAIL busy-port-22432: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL busy-port-22433: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL killpath: want exit 1, got 0
+ok   hup (exit 129)
+ok   trapstop (exit 129)
+FAIL realdrill: want exit 0, got 1
+hosted_restore_drill_test: 8 failure(s)
+exit=1
+
+# Correction: in the block above, killpath wanted exit 1 only because the old stub never copied a killed litestream's database; with the stub syncing, a killed stubborn litestream still leaves a replica and the drill passes, so killpath now wants exit 0 (the port checks are unchanged). Same command again, after that test change:
+
+== round 4 RED, real litestream, rerun: YH_DRILL_REAL=1 perl -e 'alarm 120; exec @ARGV' sh scripts/hosted_restore_drill_test.sh ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+FAIL drill-pass: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL prod-form: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   restore-nothing (exit 1)
+FAIL posts-two: it failed, but not with 'does not hold 3 items'
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   restore-two-items (exit 1)
+FAIL check-without-integrity: it failed, but not with 'not integrity ok'
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL check-bad-integrity: it failed, but not with 'not integrity ok'
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   ready-not-ok (exit 1)
+FAIL busy-port-22315: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL busy-port-22316: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   killpath (exit 0)
+ok   hup (exit 129)
+ok   trapstop (exit 129)
+FAIL realdrill: want exit 0, got 1
+hosted_restore_drill_test: 8 failure(s)
+exit=1
+
+== round 4 RED, dash, stub only: YH_TEST_SH=dash perl -e 'alarm 120; exec @ARGV' dash scripts/hosted_restore_drill_test.sh ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+FAIL drill-pass: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL prod-form: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   restore-nothing (exit 1)
+FAIL posts-two: it failed, but not with 'does not hold 3 items'
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   restore-two-items (exit 1)
+FAIL check-without-integrity: it failed, but not with 'not integrity ok'
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL check-bad-integrity: it failed, but not with 'not integrity ok'
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   ready-not-ok (exit 1)
+FAIL busy-port-21478: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL busy-port-21479: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   killpath (exit 0)
+ok   hup (exit 129)
+ok   trapstop (exit 129)
+skip realdrill: YH_DRILL_REAL unset
+hosted_restore_drill_test: 7 failure(s)
+exit=1

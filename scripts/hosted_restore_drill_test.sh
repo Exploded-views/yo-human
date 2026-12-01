@@ -49,7 +49,8 @@ fi
 mkdir -p "$t/stubbin" "$t/empty" "$t/wrapbin" "$t/curlbin"
 
 # The stub litestream. replicate -config FILE -exec CMD runs CMD for the first database in FILE,
-# passes TERM on to it, and copies the database to the replica when CMD exits; restore -config FILE
+# passes TERM on to it, and copies the database to the replica on its own sync (see below), not when
+# CMD exits, as the real litestream does; restore -config FILE
 # -if-db-not-exists -if-replica-exists DB copies it back, and does nothing when DB exists or the
 # replica is empty, as the real flags do. STUB_MODE: ok, norestore (restores nothing, exits 0),
 # save (ok, and keeps a copy of the database at STUB_SAVE), fixed (restores the database at
@@ -98,7 +99,22 @@ replicate)
   mkdir -p "$rep"
   ( eval "exec $cmd" ) &
   c=$!
-  if [ -n "${STUB_PIDS:-}" ]; then printf '%s\n%s\n' "$$" "$c" >>"$STUB_PIDS"; fi
+  # Replication as the real litestream 0.5.17 behaves in the drill: it syncs on its interval (1 s),
+  # NOT at shutdown, so a database stopped right after its last write is not in the replica. The
+  # stub copies the database to the replica only once the database and its WAL have been unchanged
+  # for STUB_QUIET seconds (default 0.5), and never at exit.
+  (
+    while :; do
+      sleep 0.2
+      age=$(perl -MTime::HiRes=stat,time -e '$a = 9999; for (@ARGV) { @s = stat($_); next unless @s; $x = time - $s[9]; $a = $x if $x < $a } print $a' "$db" "$db-wal")
+      if [ "$(perl -e 'print $ARGV[0] >= $ARGV[1] ? 1 : 0' "$age" "${STUB_QUIET:-0.5}")" = 1 ] && [ -f "$db" ]; then
+        cp "$db" "$rep/bus.db"
+        if [ -f "$db-wal" ]; then cp "$db-wal" "$rep/bus.db-wal"; fi
+      fi
+    done
+  ) &
+  s=$!
+  if [ -n "${STUB_PIDS:-}" ]; then printf '%s\n%s\n%s\n' "$$" "$c" "$s" >>"$STUB_PIDS"; fi
   if [ "$mode" = stubborn ]; then
     trap '' TERM INT HUP
     while :; do sleep 1; done
@@ -107,8 +123,7 @@ replicate)
   wait $c
   wait $c
   trap - TERM INT
-  if [ -f "$db" ]; then cp "$db" "$rep/bus.db"; fi
-  if [ -f "$db-wal" ]; then cp "$db-wal" "$rep/bus.db-wal"; fi
+  kill "$s" 2>/dev/null
   if [ "$mode" = save ]; then cp "$db" "$STUB_SAVE"; fi
   exit 0
   ;;
@@ -190,7 +205,7 @@ run() {
   : >"$t/curl.log"
   : >"$t/pids"
   : >"$t/legacy"
-  env PATH="$t/curlbin:$t/stubbin:$PATH" CURL_LOG="$t/curl.log" STUB_PIDS="$t/pids" STUB_LEGACY="$t/legacy" "$@" "$tsh" "$script" >"$t/out" 2>"$t/err"
+  env PATH="$t/curlbin:$t/stubbin:$PATH" CURL_LOG="$t/curl.log" STUB_PIDS="$t/pids" STUB_LEGACY="$t/legacy" YH_DRILL_SYNC_WINDOW=2 "$@" "$tsh" "$script" >"$t/out" 2>"$t/err"
   got=$?
   if [ "$got" = 2 ] && grep -q 'own process group' "$t/err"; then
     fail "$name: under $tsh the drill cannot start litestream in its own process group (no setsid, no perl)"
@@ -287,10 +302,11 @@ for busy in "$P" "$((P + 1))"; do
 done
 
 # killpath: a litestream that ignores TERM, with serve under it holding both ports. The drill must
-# end the whole process group, so after it exits both ports refuse connections.
+# end the whole process group, so after it exits both ports refuse connections. The stub has synced
+# the database by then, so the restore works and the drill passes (exit 0).
 freebase
 want_err=
-run killpath 1 STUB_MODE=stubborn YH_DRILL_PORT_BASE="$P" YH_DRILL_STOP_SECS=2
+run killpath 0 STUB_MODE=stubborn YH_DRILL_PORT_BASE="$P" YH_DRILL_STOP_SECS=2
 for o in 0 1; do
   n=0
   until refused "$((P + o))" || [ "$n" -ge 6 ]; do sleep 0.5; n=$((n + 1)); done
