@@ -220,5 +220,20 @@ func (d *DB) RevokeDesk(at time.Time) (starters, desks int, err error) {
 	return starters, desks, nil
 }
 
+// ErrDuetPortalLive is returned when a portal token is minted while one is live and the caller
+// did not ask to replace it.
+var ErrDuetPortalLive = errors.New("db: a Duet portal token is already live")
+
+// InsertDuetPortal is a compile stub for the RED commit.
+func (d *DB) InsertDuetPortal(name, shown, hash string, at time.Time, replace bool) (int, error) {
+	return 0, errors.New("stub")
+}
+
+// LiveDuetPortal is a compile stub for the RED commit.
+func (d *DB) LiveDuetPortal() (bus.DuetPortal, bool, error) { return bus.DuetPortal{}, false, nil }
+
+// TouchDuetPortal is a compile stub for the RED commit.
+func (d *DB) TouchDuetPortal(string, time.Time) error { return nil }
+
 // RevokeDuet is Task 10's: with no OAuth stores yet there is no Duet token to revoke.
 func (d *DB) RevokeDuet(time.Time) (int, error) { return 0, nil }

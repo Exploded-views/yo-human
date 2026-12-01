@@ -38,6 +38,11 @@ func TestTokenStoreReportsQueryFailures(t *testing.T) {
 		"ListTokens":    func() error { _, err := d.ListTokens(); return err },
 		"Revoke":        func() error { _, err := d.Revoke("ci-1", t0); return err },
 		"RevokeDesk":    func() error { _, _, err := d.RevokeDesk(t0); return err },
+
+		"InsertDuetPortal": func() error { _, err := d.InsertDuetPortal("portal", "yhq_abcd", "h5", t0, true); return err },
+		"LiveDuetPortal":   func() error { _, _, err := d.LiveDuetPortal(); return err },
+		"TouchDuetPortal":  func() error { return d.TouchDuetPortal("portal", t0) },
+		"RevokeDuet":       func() error { _, err := d.RevokeDuet(t0); return err },
 	}
 	for name, call := range calls {
 		err := call()
@@ -59,6 +64,11 @@ func TestTokenStoreReportsUnreadableTimes(t *testing.T) {
 		"StarterByHash": func() error { _, _, err := d.StarterByHash("bad-s"); return err },
 		"DeskByHash":    func() error { _, _, err := d.DeskByHash("bad-d"); return err },
 		"ListTokens":    func() error { _, err := d.ListTokens(); return err },
+		"LiveDuetPortal": func() error {
+			rawExec(t, path, "INSERT INTO tokens (name, kind, swarm, shown, hash, created) VALUES ('p', 'duet-portal', '', 'yhq_abcd', 'bad-p', 'not a time')")
+			_, _, err := d.LiveDuetPortal()
+			return err
+		},
 	}
 	for name, call := range calls {
 		if err := call(); err == nil {

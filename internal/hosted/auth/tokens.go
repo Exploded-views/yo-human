@@ -19,6 +19,8 @@ const (
 	PrefixStarter  = "yhd_" // a desk starter
 	PrefixDesk     = "yhh_" // a desk human token
 	PrefixExecutor = "yhx_" // the executor
+
+	PrefixDuetPortal = "yhq_" // Duet's long-lived token behind the Cloudflare MCP portal
 )
 
 // tokenBytes of crypto/rand give 52 base32 characters.
@@ -28,7 +30,7 @@ const (
 )
 
 var (
-	prefixes = []string{PrefixNode, PrefixAccess, PrefixRefresh, PrefixStarter, PrefixDesk, PrefixExecutor}
+	prefixes = []string{PrefixNode, PrefixAccess, PrefixRefresh, PrefixStarter, PrefixDesk, PrefixExecutor, PrefixDuetPortal}
 	encoding = base32.StdEncoding.WithPadding(base32.NoPadding)
 )
 
