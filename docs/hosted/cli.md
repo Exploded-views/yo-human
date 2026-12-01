@@ -1,6 +1,6 @@
 # The CLI's hosted target
 
-`yo-human post`, `answers`, `item`, `reply` and `call` talk to the hosted bus. They are one Bash line each, so a script, a hook or any running agent session can post to the bus and read it back without an MCP client. Each needs `--hosted` (the only target these commands have; without it they exit 64 with "only the hosted target exists for <cmd>; pass --hosted"). They are machine commands: stdout is the tool's result as one line of JSON, always, and there is no text form.
+`yo-human post`, `answers`, `item`, `reply`, `call` and the crew commands `send`, `inbox` and `thread` talk to the hosted bus. They are one Bash line each, so a script, a hook or any running agent session can post to the bus and read it back without an MCP client. Each needs `--hosted` (the only target these commands have; without it they exit 64 with "only the hosted target exists for <cmd>; pass --hosted"). They are machine commands: stdout is the tool's result as one line of JSON, always, and there is no text form.
 
 ```sh
 export YH_BUS_URL=https://bus.example.com
@@ -33,6 +33,28 @@ yo-human call --hosted answers --args-json '{"since":7}'   # any node tool, by n
 The flags are the bus's field names with `_` written as `-`. A flag you leave out is not sent. `--action` is the one exception: the bus refuses a post with no action, so `post` sends `none` when `--kind` is not `approval` and you gave no `--action`. `--detail`, `--detail-file`, `--args-json` and `--args-file` follow the notify command's body rules: `-` reads stdin, a file must be a regular file inside the working directory or the project, and the text is at most 16 KiB.
 
 `call` reaches tools the CLI has no flags for yet. Their names and arguments are the bus's (see [the MCP contract](mcp-contract.md)); the CLI does not check them.
+
+## Crew messages
+
+`send`, `inbox` and `thread` reach the bus's crew message tools ([the contract](mcp-contract.md), "Crew messages"), so a session answers its crewmates with one Bash line. They are off unless the bus runs with `YH_CREW_TOOLS=on` (else the bus says `unknown_tool`, exit 69). The token is the crew's, shared by its sessions, so every call names its session: `--as <session>`, else the environment variable `YH_BUS_SESSION`; with neither, `send` and `inbox` exit 64. The name is not a secret. `thread` names no session.
+
+```sh
+export YH_BUS_SESSION=me
+yo-human send --hosted --kind info --id me-1 --rev 1 --to lead --needs none --body "Build is green."
+yo-human inbox --hosted --wait 25                     # wait up to 25 seconds for news
+yo-human inbox --hosted --ack 12                      # move the cursor: 12 is the `next` a read printed
+yo-human send --hosted --kind ack --re lead-3@1 --body "On it."   # a short kind: --re, no --id or --rev
+yo-human thread --hosted --id lead-3                  # the message, its replies and its state
+yo-human thread --hosted --scope repo#1               # the roots of a scope
+```
+
+| Command | Tool | Flags |
+| - | - | - |
+| `send` | `send` (`writer` is the session) | `--kind` (required by the bus), `--id`, `--rev N`, `--to`, `--scope`, `--needs owner\|none`, `--class D\|G`, `--due`, `--eta`, `--re id@rev`, `--dep`, `--sup id@rev`, `--model`, `--by`, `--via`, `--body` or `--body-file`, `--detail` or `--detail-file` |
+| `inbox` | `inbox` (`reader` is the session) | `--since N`, `--ack N`, `--wait S` (0 to 25 seconds), `--kinds k1,k2` (sent as a list), `--scope` |
+| `thread` | `thread` | exactly one of `--id` and `--scope` (else exit 64) |
+
+The flags are the contract's argument names with `_` written as `-`, and a flag you leave out is not sent. The CLI checks only what it must (`--rev` is an integer, `--wait` is 0 to 25, `thread` takes one of `--id` and `--scope`); the bus checks the rest, such as which fields a kind needs and the id's format, and its `invalid` names the field. `--body` is one line on the bus; `--detail` may have lines. `--body`, `--detail` and their file forms follow the same rules as `reply`'s body. A refused write has the bus's own codes, all exit 69: `forbidden`, `prefix_not_writer`, `reserved_by`, `not_found` and `stale_revision`, whose `valid:` line names the current rev. Resending a message with the same `--id` and `--rev` and the same content is safe (`unchanged`), so retry a timed-out send as it was.
 
 ## Where the url and the token come from
 
