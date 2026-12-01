@@ -7,7 +7,7 @@
 --- FAIL: TestRunPrintsTheOverlayBudgetAndRemeasuresOnAMiss
     exit 0 after 1 measurements, stdout "x: p95 8.0ms, budget 10ms (ci=true)\n"; want 1 after 2 (one re-measure) naming budget 5ms
 --- FAIL: TestATwoTimesShiftOfEachLinuxMedianFailsExceptUnderTheFloor
-    <each of the 11 scenarios>: linux overlay = 0ms, want its value (5, 5, 5, 5, 9, 9, 5, 5, 5, 5, 25; the first RED had 8, 8 and 28, from ubuntu-latest data, replaced by the pinned ubuntu-26.04 data below)
+    runner_test.go:122: <each of the 11 scenarios>: linux overlay = 0ms, want its value (5, 5, 5, 5, 8, 8, 5, 5, 5, 5, 28)
     levels, status, notify-held-local, notify-suppressed, hosted-selfcheck: a 2x shift gave [], want it to fail
 --- FAIL: TestReadBudgetsRefusesABadOverlay
     median for a p95 scenario, p95 for a median scenario, both statistics, zero, negative, unknown scenario: err <nil>, want one naming linux and the scenario
@@ -38,3 +38,7 @@
 --- FAIL: TestANewOverlayForAScenarioTheBaseLacksSaysSo
     runner_fix_test.go:57: got [runners.linux.c: runner overlay added (5ms, the base's CI ceiling is 0ms): needs the owner's approval in perf-approvals.json], want the message to say the base has no budget for it, with no 0ms ceiling
 # passing at once (they pin lines that had no test): TestFromMsComesFromTheBaseNotFromCur (from_ms computed from cur's defaults or headroom is refused), and, in TestRunPrintsTheOverlayBudgetAndRemeasuresOnAMiss, the overlay budget in the step summary line.
+#
+# addendum, 2026-12-01 (the values changed after the first RED above was run, which is why that run shows 8, 8 and 28):
+#   the overlay was re-measured on the pinned ubuntu-26.04 runner (the source in the reasoning above): 9, 9 and 25 for notify-held-local, notify-suppressed and hosted-selfcheck, and 5 for the rest; then, by the owner's "perf numbers ok", 11, 11 and 15 for notify-held-local, notify-suppressed and hosted-answers-wake, bound by a second linux approval entry.
+#   RED of the last fix round: TestWarnOnlyOnAnotherRunnerCanNeverBeApproved failed for linux, freebsd and windows (got [], want exactly its warn_only refused: the "perf a" entry was accepted for any runner), and TestTheCommittedLinuxApprovalsNameTheirSourceAndTheOwnersWords failed on the second linux entry's item. A warn_only approval that also names a scenario was already refused (it pins the empty-scenarios check).

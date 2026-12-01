@@ -89,8 +89,8 @@ func TestTheCommittedLinuxApprovalsNameTheirSourceAndTheOwnersWords(t *testing.T
 	if approvals[0].Source != source || approvals[1].Source != source {
 		t.Errorf("sources = %q and %q, want the ubuntu-26.04 measurements on both linux entries", approvals[0].Source, approvals[1].Source)
 	}
-	if b := approvals[1]; b.Runner != "linux" || b.OwnerWords != numbersOK || b.Date != "2026-12-01" || len(b.Scenarios) != 3 {
-		t.Errorf("second runner approval = %+v, want linux, %q, 2026-12-01, three scenarios", b, numbersOK)
+	if b := approvals[1]; b.Runner != "linux" || b.OwnerWords != numbersOK || b.Item != "linux budgets above the 1.4x rule" || b.Date != "2026-12-01" || len(b.Scenarios) != 3 {
+		t.Errorf("second runner approval = %+v, want linux, %q, item \"linux budgets above the 1.4x rule\", 2026-12-01, three scenarios", b, numbersOK)
 	}
 }
 

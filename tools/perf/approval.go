@@ -148,12 +148,17 @@ func CheckBaseRunners(cur, base Budgets, approvals []RunnerApproval) []Violation
 const (
 	warnOnlyWords = "perf a"
 	warnOnlyDate  = "2026-12-01"
+
+	// warnOnlyRunner is the only runner "perf a" speaks for: warn_only on any other GOOS can never be
+	// approved by it.
+	warnOnlyRunner = "darwin"
 )
 
 // allowsWarnOnly reports whether the entry approves making runner warn-only: it names that runner
-// with warn_only true and carries the owner's exact words and date. It has no item and binds no scenario.
+// with warn_only true and carries the owner's exact words and date. Only darwin can be approved. It
+// has no item and binds no scenario.
 func (a RunnerApproval) allowsWarnOnly(runner string) bool {
-	return a.Runner == runner && a.WarnOnly && len(a.Scenarios) == 0 &&
+	return runner == warnOnlyRunner && a.Runner == warnOnlyRunner && a.WarnOnly && len(a.Scenarios) == 0 &&
 		strings.TrimSpace(a.OwnerWords) == warnOnlyWords && a.Date == warnOnlyDate
 }
 

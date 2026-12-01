@@ -163,10 +163,25 @@ func TestOnlyTheExactApprovalAllowsWarnOnly(t *testing.T) {
 		"no date":            with(func(a *RunnerApproval) { a.Date = "" }),
 		"not a warn_only":    with(func(a *RunnerApproval) { a.WarnOnly = false }),
 		"the linux approval": linuxApproval,
+		"with a scenario":    with(func(a *RunnerApproval) { a.Scenarios = map[string]RunnerApproved{"a": {FromMs: 20, BudgetMs: 5}} }),
 	} {
 		vs := CheckBaseRunners(withWarn(overlayed(2.0, nil), true), overlayed(2.0, nil), []RunnerApproval{a})
 		if len(vs) != 1 {
 			t.Errorf("%s: got %v, want warn_only refused", name, runnerViolations(vs))
+		}
+	}
+}
+
+// "perf a" is the owner's decision about macOS only: no other GOOS can ever be made warn-only by it.
+func TestWarnOnlyOnAnotherRunnerCanNeverBeApproved(t *testing.T) {
+	for _, goos := range []string{"linux", "freebsd", "windows"} {
+		cur := overlayed(2.0, nil)
+		cur.Runners = map[string]Runner{goos: {WarnOnly: true}}
+		a := warnApproval
+		a.Runner = goos
+		vs := CheckBaseRunners(cur, overlayed(2.0, nil), []RunnerApproval{a})
+		if len(vs) != 1 || vs[0].Scenario != "runners."+goos+".warn_only" {
+			t.Errorf("%s: got %v, want exactly its warn_only refused", goos, runnerViolations(vs))
 		}
 	}
 }
