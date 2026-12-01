@@ -99,7 +99,9 @@ keep_env() {
 # are usually 0755. So before anything starts, take group and other access off the directory when
 # this user owns it. It only ever tightens (go-rwx adds no bit), never touches a directory owned by
 # another uid (serve's own refusal then reports it) and never follows a symlink. A failed chmod does
-# not stop the start: serve's check decides. The path and the busybox are variables for the host test.
+# not stop the start: serve's check decides. The path and the busybox are variables for the tests.
+# ENTRYPOINT_DATA_DIR must match the database path serve and Litestream use (YH_DB_PATH and
+# litestream.yml, both /data/bus.db): an operator who changes it changes all three.
 data_dir=${ENTRYPOINT_DATA_DIR:-/data}
 bb=${ENTRYPOINT_BUSYBOX:-/bin/busybox}
 if [ -L "$data_dir" ]; then
