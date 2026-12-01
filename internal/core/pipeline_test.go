@@ -171,9 +171,17 @@ func TestDeadlineBoundsTheCallEvenWhenWorkAfterItIsSlow(t *testing.T) {
 
 func checkDeadlineBoundsTheCall(t *testing.T, afterDeadline time.Duration) {
 	t.Helper()
-	e := newEnv(t, levelsCfg(200*time.Millisecond, page(retry5, "slow")), map[string]channel.Capabilities{"slow": human})
+	const deadline = 200 * time.Millisecond
+	e := newEnv(t, levelsCfg(deadline, page(retry5, "slow")), map[string]channel.Capabilities{"slow": human})
 	cancelled := make(chan bool, 1)
+	type seen struct {
+		dl time.Time
+		ok bool
+	}
+	deadlines := make(chan seen, 1)
 	e.fakes["slow"].SendFunc = func(ctx context.Context, _ channel.Message, _ channel.SendSpec) (channel.Receipt, error) {
+		dl, ok := ctx.Deadline()
+		deadlines <- seen{dl, ok}
 		select {
 		case <-ctx.Done():
 			cancelled <- true
@@ -186,8 +194,29 @@ func checkDeadlineBoundsTheCall(t *testing.T, afterDeadline time.Duration) {
 	}
 	start := time.Now()
 	r := e.notify("page")
-	if el := time.Since(start); el > 300*time.Millisecond {
-		t.Errorf("Notify took %v; want within 300ms of a 200ms deadline", el)
+	end := time.Now()
+	// A loose bound: it only catches a call that ignores its deadline (the
+	// fake hangs for 5s). The deadline itself is checked below, absolutely,
+	// so a slow runner cannot flake it.
+	if el := time.Since(start); el > 2*time.Second {
+		t.Errorf("Notify took %v; want it bounded by the %v deadline, not the fake's 5s hang", el, deadline)
+	}
+	select {
+	case d := <-deadlines:
+		if !d.ok {
+			t.Error("the channel's context has no deadline")
+		} else {
+			// The deadline is set after start and before Notify returns, so
+			// it lies in [start+deadline, end+deadline]: absolute, no timing.
+			if d.dl.Before(start.Add(deadline)) {
+				t.Errorf("the channel's deadline is shorter than the configured %v", deadline)
+			}
+			if d.dl.After(end.Add(deadline)) {
+				t.Errorf("the channel's deadline is longer than the configured %v", deadline)
+			}
+		}
+	default:
+		t.Error("the channel was never called")
 	}
 	select {
 	case ok := <-cancelled:
