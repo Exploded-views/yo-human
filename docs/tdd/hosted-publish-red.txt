@@ -1,0 +1,40 @@
+# hosted-image-publish workflow check: the test against a stub check that accepts everything
+
+sh scripts/hosted_publish_check_test.sh   (scripts/hosted_publish_check.sh is `exit 0`; the workflow does not exist yet)
+
+FAIL trigger-push: want exit 1, got 0
+FAIL trigger-pull-request: want exit 1, got 0
+FAIL trigger-schedule: want exit 1, got 0
+FAIL trigger-workflow-run: want exit 1, got 0
+FAIL trigger-release: want exit 1, got 0
+FAIL trigger-no-dispatch: want exit 1, got 0
+FAIL trigger-inline: want exit 1, got 0
+FAIL top-permissions-missing: want exit 1, got 0
+FAIL top-permissions-read: want exit 1, got 0
+FAIL top-permissions-write-all: want exit 1, got 0
+FAIL job-permissions-missing: want exit 1, got 0
+FAIL job-permissions-extra: want exit 1, got 0
+FAIL job-contents-write: want exit 1, got 0
+FAIL job-packages-read: want exit 1, got 0
+FAIL job-no-packages: want exit 1, got 0
+FAIL job-no-contents: want exit 1, got 0
+FAIL job-write-all: want exit 1, got 0
+FAIL pin-tag: want exit 1, got 0
+FAIL pin-branch: want exit 1, got 0
+FAIL pin-none: want exit 1, got 0
+FAIL pin-short: want exit 1, got 0
+FAIL pin-long: want exit 1, got 0
+FAIL pin-second-action: want exit 1, got 0
+FAIL pin-docker-ref: want exit 1, got 0
+FAIL run-expression-inline: want exit 1, got 0
+FAIL run-expression-block: want exit 1, got 0
+FAIL run-expression-folded: want exit 1, got 0
+FAIL latest-tag: want exit 1, got 0
+FAIL latest-block: want exit 1, got 0
+FAIL latest-at: want exit 1, got 0
+FAIL missing-file: want exit 2, got 0
+FAIL two-args: want exit 2
+hosted_publish_check_test: 32 failure(s)
+exit=1
+
+The accepting cases (pristine, dispatch-with-input, env-after-run) pass at once against the stub.
