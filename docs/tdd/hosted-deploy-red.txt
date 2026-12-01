@@ -48,3 +48,85 @@ hosted_route_check_test: 26 failure(s)
 exit=1
 
 Passed at once (the stub scripts exit 0): the accepting cases of both tests (drill-pass; good-one-ip, good-two-ips, good-ipv6, direct-name-51-and-404).
+
+# Round 2 (review fixes, tests first) against the round-1 scripts: a failed -k probe must fail direct-unverified (exit 7, 28, 6), an empty single host and --ip with no value exit 2, and the drill must run litestream through a generated litestream.yml with the production restore flags, count readiness only on a /healthz body of ok, skip a held port pair, end a litestream that ignores TERM together with the server under it, and clean up on HUP. The first RED test had a bug (row() overwrote the r of table(), so that RED table was malformed); the round 1 block above is regenerated from the corrected tests. Passed at once: direct-unverified-tls-35 (characterization: a TLS refusal with -k still passes), ip-empty-value and slash-in-host (usage exits 2 already), and every drill case whose own assertion holds under the old form (each still marked FAIL for the URL form).
+
+== round 2 RED: perl -e 'alarm 120; exec @ARGV' sh scripts/hosted_restore_drill_test.sh ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+FAIL drill-pass: the drill called litestream without -config (the URL form), not as production does
+ok   drill-pass (exit 0)
+FAIL prod-form: the drill called litestream without -config (the URL form), not as production does
+ok   prod-form (exit 0)
+FAIL prod-form: the stub saw no config
+FAIL restore-nothing: the drill called litestream without -config (the URL form), not as production does
+ok   restore-nothing (exit 1)
+FAIL posts-two: the drill called litestream without -config (the URL form), not as production does
+ok   posts-two (exit 1)
+FAIL restore-two-items: the drill called litestream without -config (the URL form), not as production does
+ok   restore-two-items (exit 1)
+FAIL check-without-integrity: the drill called litestream without -config (the URL form), not as production does
+ok   check-without-integrity (exit 1)
+FAIL check-bad-integrity: the drill called litestream without -config (the URL form), not as production does
+ok   check-bad-integrity (exit 1)
+FAIL ready-not-ok: the drill called litestream without -config (the URL form), not as production does
+FAIL ready-not-ok: it failed, but not with 'did not answer'
+     hosted_restore_drill: FAIL post 1: HTTP 000
+FAIL busy-port-23882: the drill called litestream without -config (the URL form), not as production does
+ok   busy-port-23882 (exit 0)
+FAIL busy-port-23882: the drill used a port pair with a held port
+FAIL busy-port-23882: the drill did not move on to the next pair
+FAIL busy-port-23883: the drill called litestream without -config (the URL form), not as production does
+ok   busy-port-23883 (exit 0)
+FAIL busy-port-23883: the drill used a port pair with a held port
+FAIL busy-port-23883: the drill did not move on to the next pair
+FAIL killpath: the drill called litestream without -config (the URL form), not as production does
+ok   killpath (exit 1)
+FAIL killpath: port 23882 is still held after the drill ended
+FAIL killpath: port 23883 is still held after the drill ended
+FAIL hup: want exit 129, got 1
+skip realdrill: YH_DRILL_REAL unset
+hosted_restore_drill_test: 20 failure(s)
+exit=1
+
+== round 2 RED: perl -e 'alarm 120; exec @ARGV' sh scripts/hosted_route_check_test.sh ==
+ok   good-one-ip (exit 0)
+ok   good-two-ips (exit 0)
+ok   good-ipv6 (exit 0)
+ok   direct-name-51-and-404 (exit 0)
+ok   direct-name-valid-200 (exit 1)
+ok   direct-name-wellknown-200 (exit 1)
+ok   direct-name-exit-7 (exit 1)
+ok   direct-name-exit-28 (exit 1)
+ok   direct-name-exit-6 (exit 1)
+ok   direct-unverified-401 (exit 1)
+ok   direct-unverified-200 (exit 1)
+FAIL direct-unverified-exit-7: want exit 1, got 0
+FAIL direct-unverified-exit-28: want exit 1, got 0
+FAIL direct-unverified-wellknown-exit-6: want exit 1, got 0
+ok   direct-unverified-tls-35 (exit 0)
+ok   host-swap-200 (exit 1)
+ok   host-swap-exit-7 (exit 1)
+ok   reverse-approve-200 (exit 1)
+ok   reverse-passkey-200 (exit 1)
+ok   reverse-exit-7 (exit 1)
+ok   positive-mcp-no-header (exit 1)
+ok   positive-mcp-200 (exit 1)
+ok   positive-healthz-500 (exit 1)
+ok   second-ip-direct-name (exit 1)
+ok   second-ip-host-swap (exit 1)
+ok   second-ip-unverified (exit 1)
+FAIL second-ip-unverified-exit-28: want exit 1, got 0
+ok   ipv6-direct-name (exit 1)
+ok   no-ip (exit 2)
+ok   no-args (exit 2)
+ok   two-positionals (exit 2)
+ok   four-positionals (exit 2)
+ok   ip-without-value (exit 2)
+ok   ip-empty-value (exit 2)
+FAIL empty-mcp-host: want exit 2, got 1
+FAIL empty-approve-host: want exit 2, got 1
+ok   slash-in-host (exit 2)
+ok   unknown-flag (exit 2)
+hosted_route_check_test: 6 failure(s)
+exit=1

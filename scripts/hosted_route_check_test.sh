@@ -168,6 +168,16 @@ reset; unv_mcp="0 401"
 run direct-unverified-401 1 direct-unverified $ip1
 reset; unv_wk="0 200"
 run direct-unverified-200 1 direct-unverified $ip1
+# A -k probe that itself fails proves nothing (a refused connection, a timeout, a wrong address), so
+# the rule fails; only a TLS refusal (curl exit 35, or 51/60) shows the name is not served.
+reset; unv_mcp="7 000"
+run direct-unverified-exit-7 1 direct-unverified $ip1
+reset; unv_mcp="28 000"
+run direct-unverified-exit-28 1 direct-unverified $ip1
+reset; unv_wk="6 000"
+run direct-unverified-wellknown-exit-6 1 direct-unverified $ip1
+reset; unv_mcp="35 000"; unv_wk="35 000"
+run direct-unverified-tls-35 0 "" $ip1
 
 # direct, Host swap: 404.
 reset; hostswap="0 200"
@@ -199,6 +209,8 @@ reset; hostswap_2="0 200"
 run second-ip-host-swap 1 host-swap $ip1 $ip2
 reset; unv_wk_2="0 401"
 run second-ip-unverified 1 direct-unverified $ip1 $ip2
+reset; unv_mcp_2="28 000"
+run second-ip-unverified-exit-28 1 direct-unverified $ip1 $ip2
 reset; name_wk_2="7 000"
 run ipv6-direct-name 1 direct-by-name $ip1 $ip6
 
@@ -209,7 +221,11 @@ usage no-ip "$mcp" "$app" "$base"
 usage no-args
 usage two-positionals --ip $ip1 "$mcp" "$app"
 usage four-positionals --ip $ip1 "$mcp" "$app" "$base" extra
-usage ip-without-value "$mcp" "$app" "$base" --ip
+usage ip-without-value --ip
+usage ip-empty-value --ip ""
+usage empty-mcp-host --ip $ip1 "" "$app" "$base"
+usage empty-approve-host --ip $ip1 "$mcp" "" "$base"
+usage slash-in-host --ip $ip1 "$mcp/x" "$app" "$base"
 usage unknown-flag --bogus --ip $ip1 "$mcp" "$app" "$base"
 
 [ "$fails" = 0 ] || { echo "hosted_route_check_test: $fails failure(s)"; exit 1; }
