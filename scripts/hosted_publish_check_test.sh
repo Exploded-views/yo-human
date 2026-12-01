@@ -262,7 +262,7 @@ permissions: {}'; bad duplicate-top-permissions permissions )
         env: *-t'; bad alias-dash-name anchor )
 # the other classes
 ( EXTRA='      - name: tagged
-        run: !!str "echo \x24{{ github.sha }}"'; bad tag-on-run tag )
+        run: !!str "echo hi"'; bad tag-on-run tag )
 ( EXTRA='      - name: tagged
         env: !t x'; bad tag-on-env tag )
 ( EXTRA='      - name: block

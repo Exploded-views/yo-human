@@ -50,11 +50,13 @@ jobs:
       # Builds the image under the registry name and runs the entrypoint, smoke and forwarder tests
       # against that same image, so what is pushed is what was tested.
       - name: Build and test the image
-        run: make hosted-image-test HOSTED_IMAGE="$IMAGE"
+        run: |
+          make hosted-image-test HOSTED_IMAGE="$IMAGE"
       - name: Log in to GHCR
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
       - name: Push and report the digest
         run: |
           docker push "$IMAGE"
@@ -63,7 +65,7 @@ jobs:
           digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE")
           repo=${IMAGE%:*}
           case "$digest" in "$repo@sha256:"*) ;; *) echo "unexpected digest"; exit 1 ;; esac
-          printf '%s' "${digest#"$repo@sha256:"}" | grep -Eq '^[0-9a-f]{64}$'
+          printf '%s' "${digest#"$repo@sha256:"}" | grep -Exq '[0-9a-f]{64}'
           echo "pushed $digest"
           {
             echo "### Published image"
@@ -74,4 +76,5 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Log out of GHCR
         if: always()
-        run: docker logout ghcr.io
+        run: |
+          docker logout ghcr.io
