@@ -1,0 +1,216 @@
+#!/bin/sh
+# hosted_entrypoint_host_test.sh: the entrypoint's overlay-forwarder tests, run on the host with no
+# Docker. It runs deploy/example/entrypoint.sh under the host's /bin/sh, with stub litestream,
+# cloudflared, server and forwarder scripts first on PATH, in a scratch directory made by mktemp
+# (set TMPDIR to choose where). No network, no real secrets: the fake values are obviously fake.
+#
+# NOT busybox ash. The host's sh and its applets are not the image's, so this proves the
+# entrypoint's logic (what starts, with which argv and environment, and what stops what), and not
+# its behaviour under ash. CI covers ash: `make hosted-image-test` runs hosted_entrypoint_inner.sh
+# in the pinned busybox image, and hosted_forward_probe.sh against the real forwarder.
+# Exit: 0 all cases pass, 1 a case failed.
+set -u
+root=$(cd "$(dirname "$0")/.." && pwd)
+EP=$root/deploy/example/entrypoint.sh
+[ -f "$EP" ] || { echo "FAIL deploy/example/entrypoint.sh is missing"; exit 1; }
+TOKEN=TUNNEL-TOKEN-FAKE
+GHSEC=GITHUB-SECRET-FAKE
+REPKEY=REPLICA-KEY-FAKE
+fails=0
+fail() { echo "FAIL $1"; fails=$((fails + 1)); }
+ok() { echo "ok   $1"; }
+
+T=$(mktemp -d) || exit 1
+mkdir -p "$T/bin" "$T/out" "$T/ctl" "$T/home" || exit 1
+trap 'for f in "$T"/out/*.pid; do [ -f "$f" ] && kill -9 "$(cat "$f")" 2>/dev/null; done; rm -rf "$T"' EXIT
+O=$T/out
+
+# The stubs record what they were started with, then wait. A stub writes its own pid and execs
+# sleep, so the pid in the file is the process that holds the environment under test.
+cat >"$T/bin/cloudflared" <<EOF
+#!/bin/sh
+echo "\$*" >$O/cloudflared.args
+echo \$\$ >$O/cloudflared.pid
+exec sleep 600
+EOF
+cat >"$T/serve" <<EOF
+#!/bin/sh
+echo "\$*" >$O/serve.args
+env >$O/serve.env
+echo \$\$ >$O/serve.pid
+exec sleep 600
+EOF
+cat >"$T/bin/litestream" <<EOF
+#!/bin/sh
+case "\$1" in
+restore) exit 0 ;;
+replicate)
+  [ "\$2" = -exec ] || exit 64
+  echo \$\$ >$O/litestream.pid
+  # the entrypoint names /app/yo-human-hosted, which only exists in the image
+  sh -c "$T/serve \${3#/app/yo-human-hosted }" &
+  c=\$!
+  trap 'kill -TERM \$c; wait \$c; exit 0' TERM
+  wait \$c
+  exit \$?
+  ;;
+esac
+exit 64
+EOF
+cat >"$T/bin/fwd" <<EOF
+#!/bin/sh
+echo "\$*" >$O/fwd.args
+env >$O/fwd.env
+echo \$\$ >$O/fwd.pid
+exec sleep 600
+EOF
+chmod +x "$T/bin/cloudflared" "$T/serve" "$T/bin/litestream" "$T/bin/fwd"
+
+# A process is alive unless it is gone or a zombie (an exited child not yet waited for).
+alive() {
+  kill -0 "$1" 2>/dev/null || return 1
+  s=$(ps -o stat= -p "$1" 2>/dev/null) || return 1
+  case $s in Z*) return 1 ;; esac
+  return 0
+}
+
+# start [VAR=value ...]: the entrypoint in the background, with only the given variables on top of
+# PATH, in a clean output directory.
+start() {
+  rm -f "$O"/*
+  env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" >"$O/ep.out" 2>&1 &
+  ep=$!
+}
+
+# waitfor FILE: wait up to 10 s for a non-empty file.
+waitfor() {
+  i=0
+  while [ ! -s "$1" ] && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+  [ -s "$1" ]
+}
+
+# finish SECS: wait for the entrypoint to exit, killing it at the limit; sets rc and timed.
+finish() {
+  rm -f "$T/timedout"
+  ( sleep "$1"; echo 1 >"$T/timedout"; kill -9 "$ep" 2>/dev/null ) &
+  wd=$!
+  wait "$ep"
+  rc=$?
+  kill "$wd" 2>/dev/null
+  wait "$wd" 2>/dev/null
+  if [ -f "$T/timedout" ]; then timed=1; else timed=0; fi
+}
+
+# running NAME [VAR=value ...]: start, and wait for cloudflared, serve and litestream to be up.
+running() {
+  case_name=$1
+  shift
+  start "$@"
+  if ! waitfor "$O/cloudflared.pid" || ! waitfor "$O/serve.pid" || ! waitfor "$O/litestream.pid"; then
+    fail "$case_name: the children did not start"
+    return 1
+  fi
+}
+
+WANT_ARGS='-t 60 TCP-LISTEN:8080,bind=0.0.0.0,fork,reuseaddr TCP:127.0.0.1:9100'
+FWD="FORWARD_BIN=$T/bin/fwd"
+
+# --- unset: no forwarder starts, and the rest runs as before ---
+if running unset TUNNEL_TOKEN=$TOKEN YH_LISTEN_MCP=127.0.0.1:9100 "$FWD"; then
+  sleep 1
+  [ ! -e "$O/fwd.pid" ] && [ ! -e "$O/fwd.args" ] && ok "unset: no forwarder starts" || fail "unset: a forwarder started"
+  kill -TERM "$ep"
+  finish 10
+  [ "$timed" = 0 ] && [ "$rc" = 0 ] && ok "unset: SIGTERM exits 0" || fail "unset: want exit 0 after SIGTERM, got $rc (timed out: $timed)"
+fi
+
+# --- set: the forwarder starts with the right listen and the target from YH_LISTEN_MCP ---
+if running set TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_MCP=127.0.0.1:9100 "$FWD"; then
+  waitfor "$O/fwd.pid" || fail "set: the forwarder did not start"
+  [ "$(cat "$O/fwd.args")" = "$WANT_ARGS" ] && ok "set: the forwarder's argv" || fail "set: the forwarder's argv is '$(cat "$O/fwd.args")', want '$WANT_ARGS'"
+  kill -TERM "$ep"
+  finish 10
+  [ "$timed" = 0 ] && [ "$rc" = 0 ] && ok "set: SIGTERM exits 0" || fail "set: want exit 0 after SIGTERM, got $rc (timed out: $timed)"
+  if alive "$(cat "$O/fwd.pid")"; then fail "set: the forwarder outlived SIGTERM"; else ok "set: SIGTERM stops the forwarder"; fi
+fi
+
+# --- set, YH_LISTEN_MCP unset: the target is serve's default listener ---
+if running default-target TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 "$FWD"; then
+  waitfor "$O/fwd.pid" || fail "default-target: the forwarder did not start"
+  want='-t 60 TCP-LISTEN:8080,bind=0.0.0.0,fork,reuseaddr TCP:127.0.0.1:8081'
+  [ "$(cat "$O/fwd.args")" = "$want" ] && ok "default-target: serve's default listener" || fail "default-target: argv is '$(cat "$O/fwd.args")', want '$want'"
+  kill -TERM "$ep"
+  finish 10
+fi
+
+# --- killing the forwarder stops serve and cloudflared, and exits non-zero ---
+if running kill-fwd TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 "$FWD"; then
+  waitfor "$O/fwd.pid" || fail "kill-fwd: the forwarder did not start"
+  sv=$(cat "$O/serve.pid")
+  cf=$(cat "$O/cloudflared.pid")
+  ls=$(cat "$O/litestream.pid")
+  kill -9 "$(cat "$O/fwd.pid")"
+  finish 20
+  [ "$timed" = 0 ] && [ "$rc" != 0 ] && ok "killing the forwarder exits non-zero ($rc)" || fail "kill-fwd: want a non-zero exit, got $rc (timed out: $timed)"
+  if alive "$sv" || alive "$ls" || alive "$cf"; then fail "kill-fwd: serve, litestream or cloudflared kept running"; else ok "killing the forwarder stops serve and cloudflared"; fi
+fi
+
+# --- killing serve stops the forwarder, and exits non-zero ---
+if running kill-serve TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 "$FWD"; then
+  waitfor "$O/fwd.pid" || fail "kill-serve: the forwarder did not start"
+  fw=$(cat "$O/fwd.pid")
+  kill -9 "$(cat "$O/serve.pid")"
+  finish 20
+  [ "$timed" = 0 ] && [ "$rc" != 0 ] && ok "killing serve exits non-zero ($rc)" || fail "kill-serve: want a non-zero exit, got $rc (timed out: $timed)"
+  if alive "$fw"; then fail "kill-serve: the forwarder kept running"; else ok "killing serve stops the forwarder"; fi
+fi
+
+# --- the forwarder's environment holds no app secret and no tunnel token ---
+if running secrets TUNNEL_TOKEN=$TOKEN YH_GITHUB_CLIENT_SECRET=$GHSEC LITESTREAM_SECRET_ACCESS_KEY=$REPKEY \
+  YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_MCP=127.0.0.1:9100 "$FWD"; then
+  waitfor "$O/fwd.env" || fail "secrets: the forwarder did not start"
+  if [ ! -s "$O/fwd.env" ]; then
+    fail "secrets: no forwarder environment to check"
+  elif grep -q -e "$TOKEN" -e "$GHSEC" -e "$REPKEY" -e '^YH_' -e '^TUNNEL' -e '^LITESTREAM_' -e '^FORWARD_BIN' "$O/fwd.env"; then
+    fail "secrets: the forwarder's environment holds a secret or an app variable"
+  else
+    ok "secrets: the forwarder's environment lacks the secrets"
+  fi
+  extra=$(sed 's/=.*//' "$O/fwd.env" | grep -v -x -e PATH -e HOME -e PWD -e SHLVL -e _ -e '')
+  [ -z "$extra" ] || fail "secrets: the forwarder has unexpected variables: $(echo $extra)"
+  grep -q "^YH_GITHUB_CLIENT_SECRET=$GHSEC\$" "$O/serve.env" && ok "secrets: serve keeps the app's secrets" || fail "secrets: serve lost YH_GITHUB_CLIENT_SECRET"
+  if grep -q -e "$TOKEN" -e "$GHSEC" "$O/fwd.args" "$O/ep.out"; then fail "secrets: a secret is on the forwarder's command line or in the output"; fi
+  kill -TERM "$ep"
+  finish 10
+fi
+
+# --- refused settings: exit 78, nothing started ---
+refused() {
+  # refused NAME VALUE [VAR=value ...]
+  rn=$1
+  rv=$2
+  shift 2
+  start TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD="$rv" "$FWD" "$@"
+  finish 10
+  [ "$timed" = 0 ] && [ "$rc" = 78 ] && ok "refused: $rn exits 78" || fail "refused: $rn: want exit 78, got $rc (timed out: $timed)"
+  if [ -e "$O/serve.pid" ] || [ -e "$O/cloudflared.pid" ] || [ -e "$O/fwd.pid" ] || [ -e "$O/litestream.pid" ]; then fail "refused: $rn: a child started"; fi
+  if grep -q "$TOKEN" "$O/ep.out"; then fail "refused: $rn: the token is in the output"; fi
+}
+refused "the MCP port (8081)" 0.0.0.0:8081
+refused "the MCP port, another host" 10.0.0.5:8081
+refused "the port of YH_LISTEN_MCP" 0.0.0.0:9100 YH_LISTEN_MCP=127.0.0.1:9100
+refused "no host" 8080
+refused "an empty host" :8080
+refused "an empty port" 0.0.0.0:
+refused "a non-numeric port" 0.0.0.0:80x
+refused "port 0" 0.0.0.0:0
+refused "a port over 65535" 0.0.0.0:70000
+refused "two colons" a:b:8080
+refused "a space" '0.0.0.0 :8080'
+# a forwarder binary that is not there
+start TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 FORWARD_BIN="$T/bin/none"
+finish 10
+[ "$timed" = 0 ] && [ "$rc" = 78 ] && ok "refused: a missing forwarder binary exits 78" || fail "refused: missing binary: want exit 78, got $rc (timed out: $timed)"
+
+[ "$fails" = 0 ] || { echo "hosted_entrypoint_host_test: $fails failure(s)"; exit 1; }
+echo "hosted_entrypoint_host_test: all cases pass"

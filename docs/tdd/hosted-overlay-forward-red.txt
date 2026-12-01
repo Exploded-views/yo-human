@@ -1,0 +1,73 @@
+# F7(a): the overlay forwarder in the entrypoint (ruling ev-2300). RED: scripts/hosted_entrypoint_host_test.sh against the unchanged entrypoint (host sh, stubs; no Docker), 2026-11-30.
+
+$ sh scripts/hosted_entrypoint_host_test.sh
+ok   unset: no forwarder starts
+scripts/hosted_entrypoint_host_test.sh: line 93: 26184 Terminated: 15          env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL unset: want exit 0 after SIGTERM, got 143 (timed out: 0)
+FAIL set: the forwarder did not start
+cat: /var/folders/vg/mt07nv191sjd7w8t12qhv01m0000gn/T/tmp.BwNvgp3L56/out/fwd.args: No such file or directory
+cat: /var/folders/vg/mt07nv191sjd7w8t12qhv01m0000gn/T/tmp.BwNvgp3L56/out/fwd.args: No such file or directory
+FAIL set: the forwarder's argv is '', want '-t 60 TCP-LISTEN:8080,bind=0.0.0.0,fork,reuseaddr TCP:127.0.0.1:9100'
+scripts/hosted_entrypoint_host_test.sh: line 93: 26998 Terminated: 15          env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL set: want exit 0 after SIGTERM, got 143 (timed out: 0)
+cat: /var/folders/vg/mt07nv191sjd7w8t12qhv01m0000gn/T/tmp.BwNvgp3L56/out/fwd.pid: No such file or directory
+ok   set: SIGTERM stops the forwarder
+FAIL default-target: the forwarder did not start
+cat: /var/folders/vg/mt07nv191sjd7w8t12qhv01m0000gn/T/tmp.BwNvgp3L56/out/fwd.args: No such file or directory
+cat: /var/folders/vg/mt07nv191sjd7w8t12qhv01m0000gn/T/tmp.BwNvgp3L56/out/fwd.args: No such file or directory
+FAIL default-target: argv is '', want '-t 60 TCP-LISTEN:8080,bind=0.0.0.0,fork,reuseaddr TCP:127.0.0.1:8081'
+scripts/hosted_entrypoint_host_test.sh: line 93: 36766 Terminated: 15          env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL kill-fwd: the forwarder did not start
+cat: /var/folders/vg/mt07nv191sjd7w8t12qhv01m0000gn/T/tmp.BwNvgp3L56/out/fwd.pid: No such file or directory
+scripts/hosted_entrypoint_host_test.sh: line 152: kill: `': not a pid or valid job spec
+scripts/hosted_entrypoint_host_test.sh: line 97: 49923 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL kill-fwd: want a non-zero exit, got 137 (timed out: 1)
+FAIL kill-fwd: serve, litestream or cloudflared kept running
+FAIL kill-serve: the forwarder did not start
+cat: /var/folders/vg/mt07nv191sjd7w8t12qhv01m0000gn/T/tmp.BwNvgp3L56/out/fwd.pid: No such file or directory
+scripts/hosted_entrypoint_host_test.sh: line 97: 81985 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL kill-serve: want a non-zero exit, got 137 (timed out: 1)
+ok   killing serve stops the forwarder
+FAIL secrets: the forwarder did not start
+FAIL secrets: no forwarder environment to check
+sed: /var/folders/vg/mt07nv191sjd7w8t12qhv01m0000gn/T/tmp.BwNvgp3L56/out/fwd.env: No such file or directory
+ok   secrets: serve keeps the app's secrets
+grep: /var/folders/vg/mt07nv191sjd7w8t12qhv01m0000gn/T/tmp.BwNvgp3L56/out/fwd.args: No such file or directory
+scripts/hosted_entrypoint_host_test.sh: line 93: 17035 Terminated: 15          env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+scripts/hosted_entrypoint_host_test.sh: line 97: 30427 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: the MCP port (8081): want exit 78, got 137 (timed out: 1)
+FAIL refused: the MCP port (8081): a child started
+scripts/hosted_entrypoint_host_test.sh: line 97: 41851 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: the MCP port, another host: want exit 78, got 137 (timed out: 1)
+FAIL refused: the MCP port, another host: a child started
+scripts/hosted_entrypoint_host_test.sh: line 97: 53266 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: the port of YH_LISTEN_MCP: want exit 78, got 137 (timed out: 1)
+FAIL refused: the port of YH_LISTEN_MCP: a child started
+scripts/hosted_entrypoint_host_test.sh: line 97: 65055 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: no host: want exit 78, got 137 (timed out: 1)
+FAIL refused: no host: a child started
+scripts/hosted_entrypoint_host_test.sh: line 97: 71531 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: an empty host: want exit 78, got 137 (timed out: 1)
+FAIL refused: an empty host: a child started
+scripts/hosted_entrypoint_host_test.sh: line 97: 77083 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: an empty port: want exit 78, got 137 (timed out: 1)
+FAIL refused: an empty port: a child started
+scripts/hosted_entrypoint_host_test.sh: line 97: 85778 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: a non-numeric port: want exit 78, got 137 (timed out: 1)
+FAIL refused: a non-numeric port: a child started
+scripts/hosted_entrypoint_host_test.sh: line 97: 96473 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: port 0: want exit 78, got 137 (timed out: 1)
+FAIL refused: port 0: a child started
+scripts/hosted_entrypoint_host_test.sh: line 97:  2176 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: a port over 65535: want exit 78, got 137 (timed out: 1)
+FAIL refused: a port over 65535: a child started
+scripts/hosted_entrypoint_host_test.sh: line 97:  9326 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: two colons: want exit 78, got 137 (timed out: 1)
+FAIL refused: two colons: a child started
+scripts/hosted_entrypoint_host_test.sh: line 97: 15925 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: a space: want exit 78, got 137 (timed out: 1)
+FAIL refused: a space: a child started
+scripts/hosted_entrypoint_host_test.sh: line 97: 16434 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: missing binary: want exit 78, got 137 (timed out: 1)
+hosted_entrypoint_host_test: 36 failure(s)
+exit=1
