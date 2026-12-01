@@ -189,3 +189,26 @@ ok   slash-in-host (exit 2)
 ok   unknown-flag (exit 2)
 hosted_route_check_test: all cases pass
 exit=0
+
+# Round 3, review fix: stop() must return, not exit, when it runs from the EXIT trap. New case trapstop: the drill is sourced into a shell with a kill shim that refuses KILL, held in readiness (stubborn stub, fake /healthz body), then sent HUP. The EXIT trap's stop() cannot end the group, and the trap must still remove the temp directory (it holds the bearer token file and the database) and keep exit 129. Also in this commit: the plain sh runs in make hosted-deploy-check get the same 120 s alarm as the dash runs, and small test nits (watchdog output redirected, the hup case's stop budget set to 2 s, a stale comment).
+
+== round 3 RED: YH_TEST_SH=dash perl -e 'alarm 120; exec @ARGV' dash scripts/hosted_restore_drill_test.sh ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+ok   drill-pass (exit 0)
+ok   prod-form (exit 0)
+ok   restore-nothing (exit 1)
+ok   posts-two (exit 1)
+ok   restore-two-items (exit 1)
+ok   check-without-integrity (exit 1)
+ok   check-bad-integrity (exit 1)
+ok   ready-not-ok (exit 1)
+ok   busy-port-23725 (exit 0)
+ok   busy-port-23726 (exit 0)
+ok   killpath (exit 1)
+ok   hup (exit 129)
+FAIL trapstop: want exit 129, got 1
+FAIL trapstop: the temp directory (with the token file) was left behind
+skip realdrill: YH_DRILL_REAL unset
+hosted_restore_drill_test: 2 failure(s)
+exit=1

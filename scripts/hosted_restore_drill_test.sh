@@ -11,7 +11,7 @@
 # Exit: 0 all cases pass, 1 a case failed.
 set -u
 # The shell the drill runs under: sh, or dash (make hosted-deploy-check runs this test once with
-# each, because CI's /bin/sh is dash). Under a shell with neither setsid nor job control the drill
+# each, because CI's /bin/sh is dash). Under a shell with neither setsid nor perl the drill
 # exits 2, and the cases below fail with that message: they never skip.
 tsh=${YH_TEST_SH:-sh}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -304,14 +304,14 @@ freebase
 : >"$t/curl.log"
 rm -f "$t/pids"
 PATH="$t/curlbin:$t/stubbin:$PATH" CURL_LOG="$t/curl.log" STUB_PIDS="$t/pids" FAKE_HEALTH=teapot \
-  YH_DRILL_PORT_BASE="$P" YH_DRILL_READY_SECS=60 "$tsh" "$script" >"$t/out" 2>"$t/err" &
+  YH_DRILL_PORT_BASE="$P" YH_DRILL_READY_SECS=60 YH_DRILL_STOP_SECS=2 "$tsh" "$script" >"$t/out" 2>"$t/err" &
 dpid=$!
 n=0
 until [ -s "$t/pids" ] && grep -q '/healthz' "$t/curl.log" || [ "$n" -ge 40 ]; do sleep 0.5; n=$((n + 1)); done
 sleep 1
 kill -HUP "$dpid" 2>/dev/null
 # The wait is bounded: a watchdog (its own pid, ended below) kills a drill that ignores the HUP.
-( sleep 30; kill -KILL "$dpid" 2>/dev/null ) &
+( sleep 30; kill -KILL "$dpid" 2>/dev/null ) >/dev/null 2>&1 &
 wdog=$!
 wait "$dpid"
 got=$?
@@ -323,6 +323,34 @@ for o in 0 1; do
   until refused "$((P + o))" || [ "$n" -ge 6 ]; do sleep 0.5; n=$((n + 1)); done
   refused "$((P + o))" || fail "hup: port $((P + o)) is still held after the HUP"
 done
+reap_pids
+
+# trapstop: stop() runs from the EXIT trap (after a HUP) and the group KILL fails (a kill shim that
+# refuses KILL, as when the group is already gone but the leader is not). The trap must still remove
+# the temp directory, which holds the drill's bearer token and database, and the HUP's exit status
+# 129 must survive. The drill is sourced into a shell that defines the shim.
+freebase
+: >"$t/curl.log"
+rm -f "$t/pids"
+mkdir -p "$t/tmpd"
+PATH="$t/curlbin:$t/stubbin:$PATH" CURL_LOG="$t/curl.log" STUB_PIDS="$t/pids" FAKE_HEALTH=teapot \
+  STUB_MODE=stubborn TMPDIR="$t/tmpd" YH_DRILL_PORT_BASE="$P" YH_DRILL_READY_SECS=60 YH_DRILL_STOP_SECS=2 \
+  "$tsh" -c 'kill() { case "$*" in *KILL*) return 1 ;; esac; command kill "$@"; }; . "$0"' "$script" >"$t/out" 2>"$t/err" &
+dpid=$!
+n=0
+until [ -s "$t/pids" ] && grep -q '/healthz' "$t/curl.log" || [ "$n" -ge 40 ]; do sleep 0.5; n=$((n + 1)); done
+sleep 1
+kill -HUP "$dpid" 2>/dev/null
+( sleep 30; kill -KILL "$dpid" 2>/dev/null ) >/dev/null 2>&1 &
+wdog=$!
+wait "$dpid"
+got=$?
+kill "$wdog" 2>/dev/null
+wait "$wdog" 2>/dev/null
+left=0
+for f in "$t/tmpd"/*; do [ -e "$f" ] && left=1; done
+if [ "$got" != 129 ]; then fail "trapstop: want exit 129, got $got"; else echo "ok   trapstop (exit 129)"; fi
+[ "$left" = 0 ] || fail "trapstop: the temp directory (with the token file) was left behind"
 reap_pids
 
 # realdrill: the real litestream, only when the owner has said go.
