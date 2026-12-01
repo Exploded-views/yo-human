@@ -8,7 +8,7 @@ import (
 )
 
 var selfcheckApproval = Approval{
-	Scenario: "hosted-selfcheck", From: "p95", To: "median", BudgetMs: 25,
+	Scenario: "hosted-selfcheck", From: "p95", FromMs: 30, To: "median", BudgetMs: 25,
 	OwnerWords: "perf median ok", Date: "2026-12-01",
 }
 
@@ -39,6 +39,8 @@ func TestOnlyAnExactApprovalAllowsTheSwitch(t *testing.T) {
 		"another from":     with(func(a *Approval) { a.From = "median" }),
 		"another to":       with(func(a *Approval) { a.To = "p95" }),
 		"another budget":   with(func(a *Approval) { a.BudgetMs = 26 }),
+		"another from_ms":  with(func(a *Approval) { a.FromMs = 31 }),
+		"no from_ms":       with(func(a *Approval) { a.FromMs = 0 }),
 		"no words":         with(func(a *Approval) { a.OwnerWords = "" }),
 		"blank words":      with(func(a *Approval) { a.OwnerWords = "  " }),
 		"no date":          with(func(a *Approval) { a.Date = "" }),
@@ -63,6 +65,33 @@ func TestApprovalDoesNotCoverAnotherBudgetOrScenario(t *testing.T) {
 	}
 }
 
+// The entry is bound to the base it was given for: p95 30. After the scenario was tightened to a p95
+// of 20 and then switched to the median, or switched back at 25, the entry does not apply.
+func TestApprovalIsBoundToTheBaseP95(t *testing.T) {
+	ap := []Approval{selfcheckApproval}
+	for _, from := range []int{20, 25, 31, 100} {
+		vs := CheckBaseApproved(selfcheck(Budget{MedianMs: 25}), selfcheck(Budget{P95Ms: from}), ap)
+		if len(vs) != 1 || vs[0].String() != switchViolation {
+			t.Errorf("base p95 %d: got %v, want [%s]", from, vs, switchViolation)
+		}
+	}
+	// median 25, then p95 20, then median 25: each step is judged against its own base.
+	if vs := CheckBaseApproved(selfcheck(Budget{P95Ms: 20}), selfcheck(Budget{MedianMs: 25}), ap); len(vs) != 0 {
+		t.Fatalf("median 25 to p95 20 is a tightening, got %v", vs)
+	}
+	if vs := CheckBaseApproved(selfcheck(Budget{MedianMs: 25}), selfcheck(Budget{P95Ms: 20}), ap); len(vs) != 1 {
+		t.Errorf("p95 20 back to median 25 with the entry: got %v, want it refused", vs)
+	}
+}
+
+// A raise of a median is refused even when the entry names the very number it was raised to.
+func TestApprovalDoesNotWaiveARaisedMedian(t *testing.T) {
+	vs := CheckBaseApproved(selfcheck(Budget{MedianMs: 25}), selfcheck(Budget{MedianMs: 20}), []Approval{selfcheckApproval})
+	if len(vs) != 1 || vs[0].String() != "hosted-selfcheck: budget raised 20ms → 25ms" {
+		t.Errorf("got %v, want [hosted-selfcheck: budget raised 20ms → 25ms]", vs)
+	}
+}
+
 // Once the base has the median the entry is inert: a raised median is still refused.
 func TestApprovalIsInertOnceTheBaseHasTheMedian(t *testing.T) {
 	ap := []Approval{selfcheckApproval}
@@ -81,7 +110,7 @@ func TestReadApprovals(t *testing.T) {
 		t.Errorf("missing file: %v, %v; want none and no error", got, err)
 	}
 	p := filepath.Join(dir, "a.json")
-	body := `{"approvals": [{"scenario": "hosted-selfcheck", "from": "p95", "to": "median", "budget_ms": 25, "owner_words": "perf median ok", "date": "2026-12-01"}]}`
+	body := `{"approvals": [{"scenario": "hosted-selfcheck", "from": "p95", "from_ms": 30, "to": "median", "budget_ms": 25, "owner_words": "perf median ok", "date": "2026-12-01"}]}`
 	if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +132,7 @@ func TestRunAcceptsTheApprovedSwitchAgainstTheBase(t *testing.T) {
 	if err := os.WriteFile(basePath, []byte(`{"runs": 3, "ci_headroom": 2.0, "budgets": {"x": {"p95_ms": 30}}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	ap := `{"approvals": [{"scenario": "x", "from": "p95", "to": "median", "budget_ms": 25, "owner_words": "perf median ok", "date": "2026-12-01"}]}`
+	ap := `{"approvals": [{"scenario": "x", "from": "p95", "from_ms": 30, "to": "median", "budget_ms": 25, "owner_words": "perf median ok", "date": "2026-12-01"}]}`
 	run2 := func(extra ...string) (int, string) {
 		stubPause(t, nil)
 		var out, errb strings.Builder

@@ -18,6 +18,7 @@ import (
 type Approval struct {
 	Scenario   string `json:"scenario"`
 	From       string `json:"from"`
+	FromMs     int    `json:"from_ms"`
 	To         string `json:"to"`
 	BudgetMs   int    `json:"budget_ms"`
 	OwnerWords string `json:"owner_words"`

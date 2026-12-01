@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -82,6 +83,10 @@ func TestMedianFailsWhenHalfTheRunsAreSlow(t *testing.T) {
 	code, out := runMedian(t, medBudgets, m, true)
 	if code != 1 || len(m.ns) != 2 {
 		t.Errorf("exit %d after %d measurements, output %q; want exit 1 after 2 (16 slow of 31 put the median at 200ms)", code, len(m.ns), out)
+	}
+	// The re-measure gets the same plan as the first measurement: 31 runs after 3 warm-ups.
+	if fmt.Sprint(m.ns) != "[31 31]" || fmt.Sprint(m.warmups) != "[3 3]" {
+		t.Errorf("measured with n=%v warmups=%v, want n=[31 31] and warmups=[3 3]", m.ns, m.warmups)
 	}
 	if !strings.Contains(out, "x: median 200.0ms > budget 50.0ms (25ms x 2.0 CI headroom); first measurement median 200.0ms") {
 		t.Errorf("output %q lacks the median violation naming both measurements", out)

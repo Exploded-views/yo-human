@@ -45,10 +45,11 @@ FAIL
 
 # fix round: the median of 31 is index 15, so 15 slow samples do not move it and 16 do. The RED test used 15 slow as the failing case; it was corrected to 16 slow (15 fast), and a case that 15 slow still passes was added.
 # budget reasoning, hosted-selfcheck, median_ms 25 (no p95_ms): 31 timed runs after 3 discarded warm-ups.
-#   data: single runs on shared CI runners 20 to 55 ms, with p95 misses of 65.6 and 83.6 ms (ubuntu), 72 ms (macOS) and 131 ms once; a CI median is therefore about 30 ms.
-#   `make perf` on a developer Mac, four runs: median 18.4, 20.1, 18.5 and 18.8 ms (p95 19.7 ms before the change).
-#   25 ms is 1.25x the worst local median and 1.7x the CI one with the 2.0 headroom (50 ms in CI); a real 2x slowdown is 60 ms in CI and about 38 ms locally, and fails both.
-#   TestARealDoubleSlowdownOfSelfcheckFails pins that: typical medians (30 ms CI, 19 ms local) pass, doubled ones fail, against the committed budget.
+#   data: single runs on shared CI runners 20 to 55 ms, with p95 misses of 65.6 and 83.6 ms (ubuntu), 72 ms (macOS) and 131 ms once. No CI median has been measured yet: the 30 ms used in the test is an assumption from those single runs.
+#   `make perf` on a developer Mac, five runs: median 18.4, 20.1, 18.5, 18.8 and 20.5 ms (p95 19.7 ms before the change).
+#   25 ms is 1.2x the worst local median. A 2x slowdown (about 38 ms) fails locally. In CI the limit is 25 ms x 2.0 = 50 ms, so a 2x slowdown fails there only when the CI median is above 25 ms.
+#   TestARealDoubleSlowdownOfSelfcheckFails pins that against the committed budget with a local median of 19 ms (measured) and a CI median of 30 ms (assumed).
+#   CI medians from this PR's perf jobs (ubuntu-latest, macos-latest): PLACEHOLDER, to be filled in from the run; if either is 25 ms or less, a 2x slowdown passes CI and the owner decides.
 # base-budgets: the p95 to median switch of this scenario is refused by CheckBase (statistic switched p95 → median), by design; this change is the deliberate, reviewed one.
 # command: go test ./tools/perf/... -count=1
 # exit code: 0
@@ -68,3 +69,21 @@ FAIL
 FAIL
 # exit code: 1
 # the refusal tests (no entry, each non-matching entry, inert once the base has the median) pass against the stubs, as they must: they pin what stays refused
+# correction: TestRunAcceptsTheApprovedSwitchAgainstTheBase failed with exit 2 and empty stdout because the stub had no --approvals flag (a flag parse error), not because approvals were read and ignored.
+
+# review fix round (PR #82, head 86a6685): F1 the entry is bound to the base (from_ms 30, the base must be p95 at exactly that), against a stub that has the from_ms field but ignores it, RED
+# command: go test ./tools/perf/ -run 'Approv|Approved|HalfTheRuns|Committed' -count=1
+--- FAIL: TestOnlyAnExactApprovalAllowsTheSwitch (0.00s)
+    approval_test.go:51: another from_ms: got [], want [hosted-selfcheck: statistic switched p95 → median]
+    approval_test.go:51: no from_ms: got [], want [hosted-selfcheck: statistic switched p95 → median]
+--- FAIL: TestApprovalIsBoundToTheBaseP95 (0.00s)
+    approval_test.go:75: base p95 20: got [], want [hosted-selfcheck: statistic switched p95 → median]
+    approval_test.go:75: base p95 25: got [], want [hosted-selfcheck: statistic switched p95 → median]
+    approval_test.go:75: base p95 31: got [], want [hosted-selfcheck: statistic switched p95 → median]
+    approval_test.go:75: base p95 100: got [], want [hosted-selfcheck: statistic switched p95 → median]
+    approval_test.go:83: p95 20 back to median 25 with the entry: got [], want it refused
+--- FAIL: TestTheCommittedApprovalIsTheSelfcheckSwitch (0.00s)
+    approval_test.go:157: perf-approvals.json = [{Scenario:hosted-selfcheck From:p95 FromMs:0 To:median BudgetMs:25 OwnerWords:perf median ok Date:2026-12-01}], <nil>; want exactly the owner's hosted-selfcheck approval
+FAIL
+# exit code: 1
+# F2 (TestApprovalDoesNotWaiveARaisedMedian: base median 20 to median 25 with the entry is refused) and F3 (the re-measure of a median scenario gets n=31 and 3 warm-ups) pass against the current code: they pin mutants the reviewer found alive (the dropped `v.Message == switchMessage` guard; the re-measure back to `measure(s, b.Runs)`). They are checked by mutation below.
