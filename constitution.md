@@ -2,7 +2,7 @@
 
 ### v1.4.0 — 2026-12-01
 - **Amended Principle II**: CI runs on pinned runner images, never a floating `-latest` label
-- **Rationale**: `ubuntu-latest` and `macos-latest` moved to new images under a green tree, which shifted the perf numbers. A pin makes an image change a reviewed diff. The workflow lint (`tools/check-workflows.py`) enforces it. The owner approved this text and version on 2026-12-01 ("v1.4.0 ok"), relayed by the orchestrator
+- **Rationale**: `ubuntu-latest` and `macos-latest` moved to new images under a green tree, which shifted the perf numbers. A pin makes an image change a reviewed diff. The workflow lint (`tools/check-workflows.py`) enforces it. The owner approved this text and version on 2026-12-01 (his words "2 ok and ok", item 2: "v1.4.0 ok"), relayed by the orchestrator
 - **Impact**: `.github/workflows/*` (ubuntu-26.04, macos-26), `tools/check-workflows.py`, `CONTRIBUTING.md`
 
 ### v1.3.0 — 2026-11-30
