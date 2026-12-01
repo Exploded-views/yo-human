@@ -93,6 +93,7 @@ func keyedNotifyBehindAHeldLock(t *testing.T, slowAdmission time.Duration) {
 		t.Fatalf("Notify = %+v, sent %d; want queued with a flush as the next step, and nothing sent", r, sentCount(e, "a"))
 	}
 	release()
+	e.unhurried() // the 200ms deadline only deferred the message; the flush is not what it is for
 	core.BeforeAdmit(e.p, func() { time.Sleep(slowAdmission) })
 	admittedOnce(t, e)
 }
@@ -213,7 +214,9 @@ func TestRecoveryBehindAHeldLockIsPostponedOnASlowDisk(t *testing.T) {
 
 func recoveryBehindAHeldLock(t *testing.T, slow time.Duration) {
 	t.Helper()
-	e := newEnv(t, levelsCfg(200*time.Millisecond, page(retry5, "a")), one)
+	// The lock is never waited for here (recovery is postponed at once), so no short deadline is
+	// needed: one that a slow disk can spend would only turn the delivery into a queued send.
+	e := newEnv(t, levelsCfg(time.Minute, page(retry5, "a")), one)
 	core.AfterEnqueue(e.p, func() { time.Sleep(slow) })
 	if err := e.st.Enqueue(store.Pending{Key: "OLD.a", Data: []byte(`{"instance":"a"}`)}); err != nil {
 		t.Fatal(err)
