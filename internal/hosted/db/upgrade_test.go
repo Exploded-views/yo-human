@@ -10,9 +10,9 @@ import (
 	"github.com/Exploded-views/yo-human/internal/hosted/db"
 )
 
-// v5Database builds a database at schema 5 from the shipped migrations 0001 to 0005, holding a
+// v6Database builds a database at schema 6 from the shipped migrations 0001 to 0006, holding a
 // live node, a revoked node of the same name, a desk starter and a desk human token.
-func v5Database(t *testing.T) string {
+func v6Database(t *testing.T) string {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "data")
 	if err := os.Mkdir(dir, 0o700); err != nil {
@@ -24,7 +24,7 @@ func v5Database(t *testing.T) string {
 		t.Fatal(err)
 	}
 	defer func() { _ = raw.Close() }()
-	for _, f := range []string{"0001_init", "0002_urgency", "0003_tokens", "0004_outbox", "0005_stuck"} {
+	for _, f := range []string{"0001_init", "0002_urgency", "0003_tokens", "0004_outbox", "0005_stuck", "0006_crew"} {
 		body, err := os.ReadFile(filepath.Join("migrations", f+".sql"))
 		if err != nil {
 			t.Fatal(err)
@@ -38,7 +38,7 @@ func v5Database(t *testing.T) string {
 		"INSERT INTO tokens (name, kind, swarm, shown, hash, created, revoked) VALUES ('ci-1', 'node', 'crew', 'yhn_bbbb', 'hash-old', '2026-09-01T00:00:00.000000000Z', '2026-09-30T00:00:00.000000000Z')",
 		"INSERT INTO tokens (name, kind, swarm, shown, hash, created) VALUES ('mac', 'desk-starter', '', 'yhd_cccc', 'hash-starter', '2026-10-03T00:00:00.000000000Z')",
 		"INSERT INTO desk_tokens (hash, created) VALUES ('hash-desk', '2026-10-04T00:00:00.000000000Z')",
-		"PRAGMA user_version = 5",
+		"PRAGMA user_version = 6",
 	} {
 		if _, err := raw.Exec(s); err != nil {
 			t.Fatalf("%s: %v", s, err)
@@ -50,16 +50,16 @@ func v5Database(t *testing.T) string {
 	return path
 }
 
-// TestMigration0006KeepsEveryTokenRow: upgrading a live schema-5 database keeps each row with its
-// kind, swarm, hash and revoked state, recreates the indexes and lands on schema 6.
-func TestMigration0006KeepsEveryTokenRow(t *testing.T) {
-	path := v5Database(t)
+// TestMigration0007KeepsEveryTokenRow: upgrading a live schema-6 database keeps each row with its
+// kind, swarm, hash and revoked state, recreates the indexes and lands on schema 7.
+func TestMigration0007KeepsEveryTokenRow(t *testing.T) {
+	path := v6Database(t)
 	d, err := db.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v := userVersion(t, path); v != 6 {
-		t.Fatalf("user_version = %d, want 6", v)
+	if v := userVersion(t, path); v != 7 {
+		t.Fatalf("user_version = %d, want 7", v)
 	}
 	checkUpgradedRows(t, d)
 	_ = d.Close()
@@ -115,7 +115,7 @@ func checkUpgradedIndexes(t *testing.T, path string) {
 	}
 }
 
-// TestNoOtherMigrationReferencesTokens: the table rebuild in 0006 drops and renames `tokens`, so
+// TestNoOtherMigrationReferencesTokens: the table rebuild in 0007 drops and renames `tokens`, so
 // no earlier table, view or trigger may name it (a foreign key or trigger would break or dangle).
 func TestNoOtherMigrationReferencesTokens(t *testing.T) {
 	d, path := openTemp(t)

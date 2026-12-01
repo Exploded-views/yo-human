@@ -1,4 +1,4 @@
--- Hosted mode, schema 6: the Duet portal token (F1-portal).
+-- Hosted mode, schema 7: the Duet portal token (F1-portal).
 --
 -- Cloud clients reach the bus through the operator's Cloudflare MCP portal, which calls with one
 -- static upstream bearer. That bearer is Duet's, so it is its own kind of token, 'duet-portal'

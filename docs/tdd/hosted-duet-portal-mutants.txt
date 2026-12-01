@@ -227,3 +227,5 @@ FAIL
 FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	5.217s
 FAIL
 exit=1
+
+# Note: after s1 landed 0006_crew.sql, migration 0006_duet_portal.sql was renumbered 0007_duet_portal.sql and TestMigration0006KeepsEveryTokenRow became TestMigration0007KeepsEveryTokenRow (it now builds v6 and expects 7). The entries above are the raw runs before the rename.

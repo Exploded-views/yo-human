@@ -21,6 +21,9 @@ const (
 	CodeTooEarly       Code = "too_early"
 	CodeNotAllowed     Code = "not_allowed"
 	CodeInternal       Code = "internal"
+	// CodePrefixNotWriter and CodeReservedBy are the crew messages' (M3.5 slice s1).
+	CodePrefixNotWriter Code = "prefix_not_writer"
+	CodeReservedBy      Code = "reserved_by"
 )
 
 // Error is a bus error: what was wrong, what is valid, and how to fix it. What names a field

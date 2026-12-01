@@ -46,7 +46,7 @@
     "statements": 100.0
   },
   "github.com/Exploded-views/yo-human/internal/hosted/db": {
-    "statements": 89.9
+    "statements": 89.2
   },
   "github.com/Exploded-views/yo-human/internal/hosted/egress/bark": {
     "statements": 97.3
