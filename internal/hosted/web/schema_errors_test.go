@@ -107,7 +107,27 @@ func TestSchemaErrorFirstIsStable(t *testing.T) {
 func TestSchemaErrorOnAnotherTool(t *testing.T) {
 	e, _ := schemaFail(t, "thread", obj{"id": "aa-1", "bogus": true})
 	eq(t, "what", e["what"], "arguments.bogus")
-	mustContain(t, "valid", e["valid"].(string), "id (required)", "scope")
+	mustContain(t, "valid", e["valid"].(string), "id", "scope")
+	mustNotContain(t, "valid", e["valid"].(string), "(required)", "bogus")
+	e, _ = schemaFail(t, "send", obj{"kind": "task", "bogus": true})
+	mustContain(t, "valid", e["valid"].(string), "writer (required)", "kind (required)")
+}
+
+// TestSchemaErrorTypes: each wrong type is named by its kind, a whole number passes for an integer
+// and a fractional one does not.
+func TestSchemaErrorTypes(t *testing.T) {
+	for name, args := range map[string]obj{
+		"a number for a string":  {"reader": 5},
+		"an object for a list":   {"reader": "b", "kinds": obj{}},
+		"a null for a string":    {"reader": nil},
+		"a boolean for a count":  {"reader": "b", "since": true},
+		"a fraction for a count": {"reader": "b", "wait_seconds": 1.5},
+		"a list for a string":    {"reader": []string{"b"}},
+	} {
+		e, _ := schemaFail(t, "inbox", args)
+		mustContain(t, name+": what", e["what"].(string), "arguments.")
+		mustContain(t, name+": fix", e["fix"].(string), "right type")
+	}
 }
 
 // TestSchemaErrorKeepsTheCall: a call the schema accepts still goes through (the happy path of

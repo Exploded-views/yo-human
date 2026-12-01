@@ -113,14 +113,15 @@ func (s *service) fail(tool string, err error) *mcp.CallToolResult {
 }
 
 // schemaErrors turns what the SDK says about arguments that fail the input schema (an isError
-// result with plain text, which may repeat a value the caller sent) into the v 1 invalid error.
+// result with plain text, which may repeat a value the caller sent) into the v 1 invalid error,
+// built by schemaErrorFor from the arguments' keys and the tool's schema, never from that text.
 // Every result this server builds itself carries structured content, so one without is the SDK's.
 func schemaErrors(next mcp.MethodHandler) mcp.MethodHandler {
 	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
 		res, err := next(ctx, method, req)
-		if r, ok := res.(*mcp.CallToolResult); ok && err == nil && method == "tools/call" && r != nil && r.IsError && r.StructuredContent == nil {
-			return errorResult(&bus.Error{Code: bus.CodeInvalid, What: "arguments", Valid: "the tool's input schema, from tools/list",
-				Fix: "send every required argument, no others, each of the right type"}), nil
+		call, _ := req.(*mcp.CallToolRequest)
+		if r, ok := res.(*mcp.CallToolResult); ok && err == nil && method == "tools/call" && call != nil && r != nil && r.IsError && r.StructuredContent == nil {
+			return errorResult(schemaErrorFor(ctx, next, call)), nil
 		}
 		return res, err
 	}
