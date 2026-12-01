@@ -72,6 +72,18 @@ func deferred(t *testing.T, e *env) (core.Result, func()) {
 	return r, release
 }
 
+// deferred shortens the deadline only for the held-lock wait: once its release has run, the calls
+// that follow have the deadline the env had before.
+func TestDeferredReleaseRestoresTheDeadlineItReplaced(t *testing.T) {
+	e := newEnv(t, incCfg(0, "a"), one)
+	want := e.cfg.Deadline
+	_, release := deferred(t, e)
+	release()
+	if e.cfg.Deadline != want {
+		t.Errorf("deadline after release = %v; want the %v deferred replaced", e.cfg.Deadline, want)
+	}
+}
+
 // A keyed notify cannot check its incident while another process holds the lock past the deadline.
 // It sends nothing (that could page twice), keeps the message in the queue for the incident check,
 // and says to flush (exit 75); the flush admits it once the lock is free.

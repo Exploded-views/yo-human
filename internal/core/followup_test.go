@@ -231,8 +231,20 @@ func TestAResolveOfAnUnknownKeyLeavesAClosedRecord(t *testing.T) {
 // A busy lock met in the backlog after the call's own message went out is a warning on a delivered
 // result, never its error: a delivered message does not exit 75 for the lock (R3).
 func TestABusyLockInTheBacklogIsAWarning(t *testing.T) {
+	checkABusyLockInTheBacklogIsAWarning(t, 0)
+}
+
+// The same when a step before the send is slow, as a slow disk makes it: the send is not what the
+// short deadline was for, and it must still go out.
+func TestABusyLockInTheBacklogIsAWarningWhenAStepBeforeTheSendIsSlow(t *testing.T) {
+	checkABusyLockInTheBacklogIsAWarning(t, 300*time.Millisecond)
+}
+
+func checkABusyLockInTheBacklogIsAWarning(t *testing.T, slow time.Duration) {
+	t.Helper()
 	e := newEnv(t, incCfg(0, "a"), one)
 	deferred(t, e) // the lock stays held, and a waiting message is due in the backlog
+	core.AfterEnqueue(e.p, func() { time.Sleep(slow) })
 	var r core.Result
 	var err error
 	within(t, func() { r, err = e.p.Notify(context.Background(), channel.Message{Level: "page", Title: "keyless"}) })
