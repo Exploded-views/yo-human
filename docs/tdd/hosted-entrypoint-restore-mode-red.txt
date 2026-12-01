@@ -1,0 +1,23 @@
+# mc-630 RED: the restore leaves bus.db at 0644 and serve refuses it. YH_HOST_TEST_ONLY=datamode sh scripts/hosted_entrypoint_host_test.sh against the unchanged entrypoint (host sh, stubs, test umask 022; 2 failures, exit 1). The stub restore creates bus.db as a plain file under the inherited umask, and the stub serve applies db.go checkFile (refuses any group or other bit, through a symlink). Both failing cases fail at "the children did not start": serve refused the 0644 file and exited, so the later assertions are not reached. The cases that expect no change pass at once (characterization): a 0600 file and a symlink are untouched by an entrypoint that touches nothing.
+ok   loose: a 0755 directory ends at 0700
+ok   loose: restore saw 0700 (tightened before the restore)
+ok   loose: the line says it tightened
+ok   tight: a 0700 directory stays 0700
+ok   tight: restore saw 0700
+ok   tight: silent, no chmod
+ok   other-uid: chmod is not called
+ok   other-uid: the mode is unchanged
+ok   other-uid: the line says nothing was changed
+ok   symlink: the target stays 0755
+ok   symlink: chmod is not called
+ok   symlink: the line says nothing was changed
+FAIL restore-new: the children did not start
+FAIL old-files: the children did not start
+ok   tight-file: a 0600 bus.db stays 0600
+ok   tight-file: silent, no chmod
+ok   symlink-file: the target stays 0644
+ok   symlink-file: chmod is not called
+ok   symlink-file: no 'tightened' line
+skip other-uid file: no way to make a file owned by another uid without root
+hosted_entrypoint_host_test: 2 failure(s)
+exit=1

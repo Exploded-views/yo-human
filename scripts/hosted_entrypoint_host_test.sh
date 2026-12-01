@@ -18,6 +18,9 @@ GHSEC=GITHUB-SECRET-FAKE
 REPKEY=REPLICA-KEY-FAKE
 fails=0
 fail() { echo "FAIL $1"; fails=$((fails + 1)); }
+# The usual umask, set on purpose: the restore-mode cases need files that a restore creates to start
+# at 0644, as they do on a normal host, so a missing umask in the entrypoint shows.
+umask 022
 ok() { echo "ok   $1"; }
 
 T=$(mktemp -d) || exit 1
@@ -35,6 +38,20 @@ exec sleep 600
 EOF
 cat >"$T/serve" <<EOF
 #!/bin/sh
+# The real rule, internal/hosted/db/db.go checkFile: an existing database file that group or others
+# can access (os.Stat, so through a symlink) is refused, and serve exits. ENTRYPOINT_DATA_DIR is the
+# entrypoint's own variable, which serve's environment inherits.
+if [ -n "\${ENTRYPOINT_DATA_DIR:-}" ] && [ -e "\$ENTRYPOINT_DATA_DIR/bus.db" ]; then
+  m=\$(ls -ldH "\$ENTRYPOINT_DATA_DIR/bus.db" | cut -c1-10)
+  case \$m in
+  ????------) ;;
+  *)
+    echo "db: database file is looser than 0600" >&2
+    echo refused >$O/serve.refused
+    exit 1
+    ;;
+  esac
+fi
 echo "\$*" >$O/serve.args
 env >$O/serve.env
 echo \$\$ >$O/serve.pid
@@ -47,6 +64,17 @@ restore)
   # record the mode of the data directory (the restore path's parent) as restore sees it
   for last in "\$@"; do :; done
   ls -ld "\${last%/*}" 2>/dev/null | cut -c1-10 >$O/restore.mode
+  # the umask the restore runs under
+  umask >$O/restore.umask
+  # LITESTREAM_STUB_CREATE=1: create the database the way the real restore does, as a plain file
+  # under the inherited umask (so 0644 under 022); LITESTREAM_STUB_SIDE=1 adds -wal and -shm
+  if [ "\${LITESTREAM_STUB_CREATE:-}" = 1 ]; then
+    [ -e "\$last" ] || : >"\$last"
+    if [ "\${LITESTREAM_STUB_SIDE:-}" = 1 ]; then
+      : >"\$last-wal"
+      : >"\$last-shm"
+    fi
+  fi
   exit 0 ;;
 replicate)
   [ "\$2" = -exec ] || exit 64
@@ -129,10 +157,12 @@ running() {
 }
 
 # --- the data directory: tightened to 0700 when this user owns it, before the restore step ---
-# dm NAME DIR: start with the data directory at DIR and wait for the children
+# dm NAME DIR [VAR=value ...]: start with the data directory at DIR and wait for the children
 dm() {
   dm_name=$1
-  running "$dm_name" TUNNEL_TOKEN=$TOKEN ENTRYPOINT_DATA_DIR="$2" ENTRYPOINT_BUSYBOX="$T/bin/busybox"
+  dm_dir=$2
+  shift 2
+  running "$dm_name" TUNNEL_TOKEN=$TOKEN ENTRYPOINT_DATA_DIR="$dm_dir" ENTRYPOINT_BUSYBOX="$T/bin/busybox" "$@"
 }
 modeof() { ls -ldH "$1" | cut -c1-10; }
 chmod_calls() {
@@ -182,6 +212,61 @@ if dm symlink "$T/d-link"; then
   kill -TERM "$ep"
   finish 10
 fi
+
+# --- the database files: a restore creates them under the umask, and serve refuses anything looser
+# than 0600 (db.go checkFile), so the restore runs under 077 and the entrypoint tightens what is there ---
+# an empty data directory and a restore that creates bus.db: it ends 0600 and serve runs. With the
+# umask 077 the file is already tight, so this case prints no line.
+mkdir "$T/d-new" && chmod 700 "$T/d-new"
+if dm restore-new "$T/d-new" LITESTREAM_STUB_CREATE=1; then
+  [ "$(modeof "$T/d-new/bus.db")" = -rw------- ] && ok "restore-new: the restored bus.db ends 0600" || fail "restore-new: bus.db is $(modeof "$T/d-new/bus.db"), want -rw-------"
+  [ -s "$O/serve.pid" ] && [ ! -e "$O/serve.refused" ] && ok "restore-new: serve starts" || fail "restore-new: serve refused the database file"
+  case $(cat "$O/restore.umask" 2>/dev/null) in
+  077 | 0077) ok "restore-new: the restore ran under umask 077" ;;
+  *) fail "restore-new: the restore saw umask '$(cat "$O/restore.umask" 2>/dev/null)', want 077" ;;
+  esac
+  kill -TERM "$ep"
+  finish 10
+fi
+
+# an existing volume holds 0644 files from before: all three end 0600, one line each
+mkdir "$T/d-old" && chmod 700 "$T/d-old"
+for f in bus.db bus.db-wal bus.db-shm; do : >"$T/d-old/$f" && chmod 644 "$T/d-old/$f"; done
+if dm old-files "$T/d-old"; then
+  for f in bus.db bus.db-wal bus.db-shm; do
+    [ "$(modeof "$T/d-old/$f")" = -rw------- ] && ok "old-files: $f ends 0600" || fail "old-files: $f is $(modeof "$T/d-old/$f"), want -rw-------"
+    grep -q "database file $f tightened to 0600" "$O/ep.out" && ok "old-files: the line for $f" || fail "old-files: no 'tightened' line for $f"
+  done
+  [ -s "$O/serve.pid" ] && [ ! -e "$O/serve.refused" ] && ok "old-files: serve starts" || fail "old-files: serve refused the database file"
+  [ "$(chmod_calls)" = 3 ] && ok "old-files: three chmod calls" || fail "old-files: $(chmod_calls) chmod calls, want 3"
+  kill -TERM "$ep"
+  finish 10
+fi
+
+# an existing 0600 bus.db: silent, no chmod
+mkdir "$T/d-ok" && chmod 700 "$T/d-ok"
+: >"$T/d-ok/bus.db" && chmod 600 "$T/d-ok/bus.db"
+if dm tight-file "$T/d-ok"; then
+  [ "$(modeof "$T/d-ok/bus.db")" = -rw------- ] && ok "tight-file: a 0600 bus.db stays 0600" || fail "tight-file: bus.db is $(modeof "$T/d-ok/bus.db")"
+  if grep -q 'database file' "$O/ep.out" || [ "$(chmod_calls)" != 0 ]; then fail "tight-file: something was said or chmod was called"; else ok "tight-file: silent, no chmod"; fi
+  kill -TERM "$ep"
+  finish 10
+fi
+
+# bus.db is a symlink to a loose file: not followed, no chmod (serve then refuses the target, and exits)
+mkdir "$T/d-dbl" && chmod 700 "$T/d-dbl"
+: >"$T/dbl-real.db" && chmod 644 "$T/dbl-real.db"
+ln -s "$T/dbl-real.db" "$T/d-dbl/bus.db"
+start TUNNEL_TOKEN=$TOKEN ENTRYPOINT_DATA_DIR="$T/d-dbl" ENTRYPOINT_BUSYBOX="$T/bin/busybox"
+finish 20
+[ -e "$O/restore.umask" ] || fail "symlink-file: the restore did not run"
+[ "$(modeof "$T/dbl-real.db")" = -rw-r--r-- ] && ok "symlink-file: the target stays 0644" || fail "symlink-file: the target is $(modeof "$T/dbl-real.db")"
+[ "$(chmod_calls)" = 0 ] && ok "symlink-file: chmod is not called" || fail "symlink-file: chmod was called through a symlink"
+if grep -q 'tightened' "$O/ep.out"; then fail "symlink-file: a 'tightened' line for a symlink"; else ok "symlink-file: no 'tightened' line"; fi
+
+# a file owned by another uid is left as is: not testable here, since a file owned by another uid
+# in a directory this user owns cannot be made without root, so the -O check has no host case
+echo "skip other-uid file: no way to make a file owned by another uid without root"
 
 # YH_HOST_TEST_ONLY=datamode: stop here (for a quick run of these cases)
 if [ "${YH_HOST_TEST_ONLY:-}" = datamode ]; then
