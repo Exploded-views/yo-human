@@ -47,6 +47,8 @@ $ yo-human resolve --dedup-key checkout-errors --note "Rolled back"
 RESULT resolved 01JBQ3X7M1T5G9B3J8Q2N6W4ZC
 ```
 
+With a hosted bus, `yo-human post|answers|item|reply|call --hosted` post to it and read it back, one line of JSON on stdout each ([docs/hosted/cli.md](docs/hosted/cli.md)).
+
 The first stdout line is always `RESULT <status> <id>`, and `--json` (after the command) prints one versioned object instead. Agents act on the exit code:
 
 | Exit | Meaning | What the agent does |
