@@ -16,3 +16,5 @@ ok   empty YH_TUNNEL is unset: no token exits 78 with the token message
 ok   empty YH_TUNNEL is unset: cloudflared starts
 hosted_entrypoint_host_test: 28 failure(s)
 exit=1
+
+The first CI run (image job, ash cases) found a test bug: the loop over other YH_TUNNEL values passed OFFV, which holds YH_TUNNEL=off and overrode the value under test, so the run hit the "both set" refusal. Failing lines: "FAIL YH_TUNNEL='on': want exit 78 and 'only value', got 78" (and the same for 'Off', ' off' and '1'). Fixed by passing only the forwarder variables (OFFFWD) there.

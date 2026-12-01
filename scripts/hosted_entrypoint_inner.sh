@@ -414,7 +414,8 @@ fi
 
 # --- YH_TUNNEL=off, under busybox ash (first run in CI: the author had no docker) ---
 # An empty YH_TUNNEL counts as unset (read as ${YH_TUNNEL:-}, like TUNNEL_TOKEN).
-OFFV="YH_TUNNEL=off YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_APPROVE=:8082 FORWARD_BIN=/fakebin/fwd"
+OFFFWD="YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_APPROVE=:8082 FORWARD_BIN=/fakebin/fwd"
+OFFV="YH_TUNNEL=off $OFFFWD"
 # shellcheck disable=SC2086
 if start $OFFV && waitfor /out/serve.pid && waitfor /out/fwd.pid; then
   sleep 1
@@ -455,7 +456,7 @@ finish 10
 noleak off-with-token
 for v in on Off ' off' 1; do
   # shellcheck disable=SC2086
-  start "YH_TUNNEL=$v" TUNNEL_TOKEN=$TOKEN $OFFV
+  start "YH_TUNNEL=$v" TUNNEL_TOKEN=$TOKEN $OFFFWD
   finish 10
   [ "$timed" = 0 ] && [ "$rc" = 78 ] && grep -q 'only value' /out/ep.out && ok "ash: YH_TUNNEL='$v' exits 78, off is the only value" || fail "YH_TUNNEL='$v': want exit 78 and 'only value', got $rc"
   noleak "YH_TUNNEL=$v"
