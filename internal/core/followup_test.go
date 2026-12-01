@@ -82,6 +82,9 @@ func checkAWaitingRepeatOfAStrandedIncidentIsSent(t *testing.T, slowAdmission ti
 	core.BeforeAdmit(e.p, func() { time.Sleep(slowAdmission) })
 	_, release := deferred(t, e)
 	release()
+	// The flush runs in real time against the deadline, which says nothing about what is checked here:
+	// a long one keeps a slow runner from cutting the admission short of its send.
+	e.cfg.Deadline = time.Minute
 	if fr := e.flush(); statuses(fr)["a"] != core.ChannelSent || sentCount(e, "a") != 2 {
 		t.Errorf("flush = %+v; want the repeat sent: the incident reached no one", fr)
 	}
