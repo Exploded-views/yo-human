@@ -18,7 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Duet (the Duet token, prefix `yhq_`, tentative), and Duet's `post` allows `digest` only, tells a
   need from aware by item kind and refuses an `approval` (these land with the b3 code). The
   hosted-mode spec records P2 A plus B, the P3-B ladder, the overlay exposure, Access and "duet push
-  no page".
+  no page", and the ratified containment text (the host trigger and the owner's zone, with B2
+  ciphertext-only).
 
 ## [v0.3.0] - 2026-11-04
 
