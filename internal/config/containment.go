@@ -2,12 +2,13 @@ package config
 
 import "github.com/Exploded-views/yo-human/internal/problem"
 
-// checkHostedURL refuses a hosted.url that comes from a project file (or a --config file outside
-// the user config directory): the CLI sends its node token to that host, and a trusted repo must not
-// be able to choose where the token goes. Like a log path, it must come from the system or user
-// config, or a --config file in the user config directory. The url is not repeated in the problem.
+// checkHostedURL refuses a hosted block that comes from a project file (or a --config file outside
+// the user config directory), whatever it holds: the CLI sends its node token to that host, and a
+// trusted repo must not be able to choose where the token goes. Top-level keys merge whole, so an
+// empty block would also blank the user's own url. Like a log path, it must come from the system
+// or user config, or a --config file in the user config directory. The url is not repeated.
 func checkHostedURL(c *Config) []*problem.Problem {
-	if c.Hosted.URL == "" {
+	if _, present := c.Merged["hosted"]; !present {
 		return nil
 	}
 	if kind := c.OriginLayer["hosted"]; kind != LayerProject && kind != LayerExplicitOutside {

@@ -208,12 +208,13 @@ func TestHostedAnswersMapsAndBoundsItsFlags(t *testing.T) {
 }
 
 func TestHostedTimeoutAddsTheWait(t *testing.T) {
-	expect(t, timeoutFor(nil) == hostedTimeout, "no wait: %s", timeoutFor(nil))
-	expect(t, timeoutFor(map[string]any{"wait_seconds": 25}) == hostedTimeout+25*time.Second, "answers wait 25")
-	expect(t, timeoutFor(map[string]any{"wait_seconds": num("12")}) == hostedTimeout+12*time.Second, "json wait 12")
+	base := 3 * time.Second
+	expect(t, timeoutFor(base, nil) == base, "no wait: %s", timeoutFor(base, nil))
+	expect(t, timeoutFor(base, map[string]any{"wait_seconds": 25}) == base+25*time.Second, "answers wait 25")
+	expect(t, timeoutFor(base, map[string]any{"wait_seconds": num("12")}) == base+12*time.Second, "json wait 12")
 	for _, bad := range []any{-3, 99, num("99"), num("1.5"), "7", nil} {
-		d := timeoutFor(map[string]any{"wait_seconds": bad})
-		expect(t, d >= hostedTimeout && d <= hostedTimeout+25*time.Second, "wait %v gave %s", bad, d)
+		d := timeoutFor(base, map[string]any{"wait_seconds": bad})
+		expect(t, d >= base && d <= base+25*time.Second, "wait %v gave %s", bad, d)
 	}
 }
 

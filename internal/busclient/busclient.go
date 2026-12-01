@@ -142,8 +142,8 @@ func (c *Client) Call(ctx context.Context, tool string, args map[string]any) (js
 func transportError(ctx context.Context, err error) *Error {
 	var nerr net.Error
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) || errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &nerr) && nerr.Timeout()) {
-		return &Error{Code: CodeTimeout, What: "the bus did not answer in time; a post may have committed",
-			Valid: "an answer within the timeout", Fix: "retry; a post with the same --handle is safe to repeat"}
+		return &Error{Code: CodeTimeout, What: "the bus did not answer in time",
+			Valid: "an answer within the timeout", Fix: "retry the call"}
 	}
 	return &Error{Code: CodeUnreachable, What: "the bus cannot be reached", Valid: "a bus that answers over https",
 		Fix: "check the bus url and the network, then retry"}
