@@ -98,4 +98,5 @@ func TestHostedReplyBodyRules(t *testing.T) {
 	s.do("", append(base, "--body-file", "missing.txt")...).fails(t, "missing", ExitUsage, "cannot be opened")
 	s.do("", base...).fails(t, "no body", ExitUsage, "--body is required")
 	s.do("  ", append(base, "--body", "-")...).okLine(t, "a blank body is the bus's to refuse")
+	s.do("", "reply", "--hosted", "--thread", "caf\xe9", "--body", "x").fails(t, "thread not UTF-8", ExitUsage, "--thread is not valid UTF-8")
 }
