@@ -10,8 +10,9 @@ import (
 )
 
 // check is `check [--db PATH]`: SQLite's integrity verdict and the row counts, then the delivery
-// state: always one "delivery:" line, "ok (<channel>)" when the recorded channel is healthy. It reads only YH_DB_PATH: which channel delivery runs through is what serve recorded in
-// the database at its last start, never the environment of the shell that runs check.
+// state, always one "delivery:" line ("ok (<channel>)" when the recorded channel is healthy). It
+// reads only YH_DB_PATH: which channel delivery runs through is what serve recorded in the database
+// at its last start, never the environment of the shell that runs check.
 func (a admin) check(args []string) int {
 	fs, path := a.flags()
 	if code, stop := a.parse(fs, args); stop {
@@ -42,7 +43,9 @@ func (a admin) check(args []string) int {
 		case err != nil:
 			return err
 		case ds == nil:
-			// Healthy: say so, so a healthy bus and a missing line never look the same.
+			// Healthy: say so, so a healthy bus and a missing line never look the same. The
+			// channel is safe to print as is: the schema allows only "bark" and "none"
+			// (migration 0007's CHECK), and "none" took the branch above.
 			_, _ = fmt.Fprintf(a.stdout, "delivery: ok (%s)\n", channel)
 			return nil
 		}
