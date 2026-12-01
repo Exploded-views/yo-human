@@ -94,6 +94,12 @@ func (a admin) result(err error) int {
 	case db.IsConflict(err):
 		a.say("a live token with that name already exists")
 		return ExitFailed
+	case errors.Is(err, db.ErrPrefixTaken):
+		a.say("that prefix already belongs to another session")
+		return ExitFailed
+	case errors.Is(err, db.ErrSessionFixed):
+		a.say("that session is already registered under another crew or prefix; only its role can change")
+		return ExitFailed
 	case errors.Is(err, errDegraded):
 		a.say("%v", err)
 		return ExitDegraded

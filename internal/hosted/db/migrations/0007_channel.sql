@@ -1,4 +1,4 @@
--- Hosted mode, schema 6: the delivery channel serve started with, so `check` can tell "no channel
+-- Hosted mode, schema 7: the delivery channel serve started with, so `check` can tell "no channel
 -- configured" from "delivery stuck" without reading the environment of the shell that runs it.
 -- One row, replaced at every serve startup.
 CREATE TABLE delivery_channel (
