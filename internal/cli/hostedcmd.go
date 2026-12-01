@@ -90,7 +90,7 @@ func (e *env) hostedRun(args []string, parse hostedParser) int {
 	}
 	res, err := client.Call(context.Background(), call.tool, call.args)
 	if err != nil {
-		return e.fail(busProblem(err, call.tool, token))
+		return e.fail(busProblem(err, call, token))
 	}
 	var line bytes.Buffer
 	_ = json.Compact(&line, res) // the client returns only valid JSON

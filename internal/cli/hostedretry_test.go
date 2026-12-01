@@ -6,6 +6,25 @@ import (
 	"time"
 )
 
+// Any other tool keeps the note it always had on a timeout, and none on an unreachable bus.
+func TestHostedRetryNoteOfOtherTools(t *testing.T) {
+	old := hostedTimeout
+	hostedTimeout = 50 * time.Millisecond
+	t.Cleanup(func() { hostedTimeout = old })
+	release := make(chan struct{})
+	b := newFakeBus(t, func(busCall, http.ResponseWriter) { <-release })
+	s := crewSandbox(t, b)
+	r := s.do("", "reply", "--hosted", "--thread", "t", "--body", "x")
+	close(release)
+	r.fails(t, "reply timeout", ExitInternal, "same --handle")
+	b = newFakeBus(t, structured(`{}`))
+	s = crewSandbox(t, b)
+	b.srv.Close()
+	r = s.do("", "reply", "--hosted", "--thread", "t", "--body", "x")
+	r.fails(t, "reply unreachable", ExitFailed, "unreachable")
+	mustNotContain(t, "reply unreachable stderr", r.err, "committed", "--handle")
+}
+
 // The retry note names the tool's own safe retry: a post by its handle, a send by its id and rev
 // (or, for a short kind with no id, its kind and re). A read has nothing that may have committed.
 func TestHostedRetryNoteMatchesTheTool(t *testing.T) {
