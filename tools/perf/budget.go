@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -98,7 +99,25 @@ type Budgets struct {
 	// BinaryBytes is the most the built binary may weigh. Zero means no budget, which only a base
 	// file from before the budget has. CI headroom does not apply: the size does not vary by load.
 	BinaryBytes int64 `json:"binary_bytes"`
+
+	// Runners holds per-runner overlays keyed by GOOS. In CI, on a GOOS with an entry, the entry's
+	// budget for a scenario replaces the default as an absolute ceiling, with no headroom.
+	Runners map[string]Runner `json:"runners,omitempty"`
 }
+
+// Runner is one runner's overlay: CI ceilings measured on that runner, each in the same statistic
+// as the scenario's default budget.
+type Runner struct {
+	Budgets map[string]Budget `json:"budgets,omitempty"`
+
+	// WarnOnly makes a timing miss on this runner in CI a warning, not a failure. The runner keeps
+	// its own budgets (the defaults times the headroom, or its overlay); a missing scenario or
+	// budget, the binary size and the base rule still fail.
+	WarnOnly bool `json:"warn_only,omitempty"`
+}
+
+// runnerGOOS is the runner the overlay is looked up for; a test replaces it.
+var runnerGOOS = runtime.GOOS
 
 // Violation is one failed check, printed as "scenario: message".
 type Violation struct {
@@ -129,7 +148,30 @@ func ReadBudgets(path string) (Budgets, error) {
 			return b, fmt.Errorf("%s: %s: %w", path, name, err)
 		}
 	}
+	if err := b.validateRunners(); err != nil {
+		return b, fmt.Errorf("%s: %w", path, err)
+	}
 	return b, nil
+}
+
+// validateRunners requires each overlay budget to name a scenario with a default budget and to use
+// the same statistic as that default, with a positive ceiling.
+func (b Budgets) validateRunners() error {
+	for _, runner := range sortedKeys(b.Runners) {
+		for _, name := range sortedKeys(b.Runners[runner].Budgets) {
+			ov := b.Runners[runner].Budgets[name]
+			def, ok := b.Budgets[name]
+			switch {
+			case !ok:
+				return fmt.Errorf("%s: no default budget for this scenario", runnerKey(runner, name))
+			case ov.validate() != nil:
+				return fmt.Errorf("%s: %w", runnerKey(runner, name), ov.validate())
+			case ov.Stat() != def.Stat():
+				return fmt.Errorf("%s: uses %s, the default budget uses %s", runnerKey(runner, name), ov.Stat(), def.Stat())
+			}
+		}
+	}
+	return nil
 }
 
 // P95 is the nearest-rank 95th percentile: index ceil(0.95*n)-1 of the sorted samples.
@@ -152,9 +194,12 @@ func Check(results map[string][]time.Duration, b Budgets, ci bool) []Violation {
 			vs = append(vs, Violation{name, "no budget in perf-budgets.json"})
 			continue
 		}
-		limit := limitFor(bud, b, ci)
+		limit, overlay := limitFor(name, bud, b, ci)
 		note := ""
-		if ci {
+		switch {
+		case overlay:
+			note = fmt.Sprintf(" (runner overlay %s, no CI headroom)", runnerGOOS)
+		case ci:
 			note = fmt.Sprintf(" (%dms x %.1f CI headroom)", bud.Ms(), b.CIHeadroom)
 		}
 		if p := bud.Of(results[name]); p > limit {
@@ -169,20 +214,46 @@ func Check(results map[string][]time.Duration, b Budgets, ci bool) []Violation {
 	return vs
 }
 
-// limitFor is a budget's ceiling: headroom multiplies it only when ci is true.
-func limitFor(bud Budget, b Budgets, ci bool) time.Duration {
+// ciOverlay is the running runner's overlay budget for the scenario, which applies only in CI.
+func (b Budgets) ciOverlay(name string, ci bool) (Budget, bool) {
+	if !ci {
+		return Budget{}, false
+	}
+	o, ok := b.Runners[runnerGOOS].Budgets[name]
+	return o, ok
+}
+
+// effective is the budget a run is judged by: the runner overlay in CI where there is one, else the
+// scenario's default.
+func (b Budgets) effective(name string, ci bool) Budget {
+	if o, ok := b.ciOverlay(name, ci); ok {
+		return o
+	}
+	return b.Budgets[name]
+}
+
+// limitFor is a budget's ceiling: headroom multiplies the default only when ci is true; a runner
+// overlay (reported by the second result) is an absolute ceiling and gets no headroom.
+func limitFor(name string, bud Budget, b Budgets, ci bool) (time.Duration, bool) {
+	if o, ok := b.ciOverlay(name, ci); ok {
+		return time.Duration(o.Ms()) * time.Millisecond, true
+	}
 	limit := time.Duration(bud.Ms()) * time.Millisecond
 	if ci {
 		limit = time.Duration(float64(limit) * b.CIHeadroom)
 	}
-	return limit
+	return limit, false
 }
 
 // OverBudget reports whether the statistic the scenario's budget bounds, taken of samples, is over
 // its ceiling. A scenario with no budget is not over: Check reports that.
 func OverBudget(name string, samples []time.Duration, b Budgets, ci bool) bool {
 	bud, ok := b.Budgets[name]
-	return ok && bud.Of(samples) > limitFor(bud, b, ci)
+	if !ok {
+		return false
+	}
+	limit, _ := limitFor(name, bud, b, ci)
+	return bud.Of(samples) > limit
 }
 
 // WithFirstMiss adds the first measurement's statistic to the violation of each re-measured
