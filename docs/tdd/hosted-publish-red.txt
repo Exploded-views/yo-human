@@ -1,0 +1,199 @@
+# hosted-image-publish workflow check: the test against a stub check that accepts everything
+
+sh scripts/hosted_publish_check_test.sh   (scripts/hosted_publish_check.sh is `exit 0`; the workflow does not exist yet)
+
+FAIL trigger-push: want exit 1, got 0
+FAIL trigger-pull-request: want exit 1, got 0
+FAIL trigger-schedule: want exit 1, got 0
+FAIL trigger-workflow-run: want exit 1, got 0
+FAIL trigger-release: want exit 1, got 0
+FAIL trigger-no-dispatch: want exit 1, got 0
+FAIL trigger-inline: want exit 1, got 0
+FAIL top-permissions-missing: want exit 1, got 0
+FAIL top-permissions-read: want exit 1, got 0
+FAIL top-permissions-write-all: want exit 1, got 0
+FAIL job-permissions-missing: want exit 1, got 0
+FAIL job-permissions-extra: want exit 1, got 0
+FAIL job-contents-write: want exit 1, got 0
+FAIL job-packages-read: want exit 1, got 0
+FAIL job-no-packages: want exit 1, got 0
+FAIL job-no-contents: want exit 1, got 0
+FAIL job-write-all: want exit 1, got 0
+FAIL pin-tag: want exit 1, got 0
+FAIL pin-branch: want exit 1, got 0
+FAIL pin-none: want exit 1, got 0
+FAIL pin-short: want exit 1, got 0
+FAIL pin-long: want exit 1, got 0
+FAIL pin-second-action: want exit 1, got 0
+FAIL pin-docker-ref: want exit 1, got 0
+FAIL run-expression-inline: want exit 1, got 0
+FAIL run-expression-block: want exit 1, got 0
+FAIL run-expression-folded: want exit 1, got 0
+FAIL latest-tag: want exit 1, got 0
+FAIL latest-block: want exit 1, got 0
+FAIL latest-at: want exit 1, got 0
+FAIL missing-file: want exit 2, got 0
+FAIL two-args: want exit 2
+hosted_publish_check_test: 32 failure(s)
+exit=1
+
+The accepting cases (pristine, dispatch-with-input, env-after-run) pass at once against the stub.
+
+# Round 1 (review of 1d62e35, FIX): new fixtures against the round-0 check
+
+The fixture now has the job guard, an IMAGE-naming step and a push step. The guard (`if: github.ref ==
+'refs/heads/main'`), the fail-closed refusals (flow style, quoted keys, anchors, a `uses:` not
+`owner/repo@<40 hex>`, quoted run values, `${{` in a run comment, `secrets.` outside the login step, a
+push that is not the one `docker push "$IMAGE"`, no `docker tag`, an untagged IMAGE) are new. The
+two-jobs, duplicate-permissions, 4-space-on, pin-quoted and pin-long cases already fail closed and pass.
+
+sh scripts/hosted_publish_check_test.sh   (the round-0 check script)
+
+FAIL guard-missing: want exit 1, got 0
+FAIL guard-negated: want exit 1, got 0
+FAIL guard-other-branch: want exit 1, got 0
+FAIL guard-true: want exit 1, got 0
+FAIL guard-or-true: want exit 1, got 0
+FAIL guard-prefix: want exit 1, got 0
+FAIL guard-on-step-only: want exit 1, got 0
+FAIL flow-step-uses: want exit 1, got 0
+FAIL flow-step-run: want exit 1, got 0
+FAIL flow-sequence: output lacks 'flow-style'
+FAIL flow-mapping-dispatch: want exit 1, got 0
+FAIL flow-list-item: want exit 1, got 0
+FAIL quoted-key-uses: want exit 1, got 0
+FAIL quoted-key-run: want exit 1, got 0
+FAIL quoted-key-trigger: output lacks 'quoted-key'
+FAIL anchor: output lacks 'anchor'
+FAIL alias: want exit 1, got 0
+FAIL merge-key: want exit 1, got 0
+FAIL uses-no-owner: want exit 1, got 0
+FAIL run-expression-comment: want exit 1, got 0
+FAIL run-quoted: want exit 1, got 0
+FAIL run-single-quoted: want exit 1, got 0
+FAIL secrets-other-step: want exit 1, got 0
+FAIL secrets-job-env: want exit 1, got 0
+FAIL secrets-other-name: want exit 1, got 0
+FAIL push-untagged: want exit 1, got 0
+FAIL push-all-tags: want exit 1, got 0
+FAIL push-twice: want exit 1, got 0
+FAIL docker-tag: want exit 1, got 0
+FAIL image-no-tag: want exit 1, got 0
+hosted_publish_check_test: 30 failure(s)
+
+# Round 3 (review of 5ad14aa, FIX): an allowlist instead of more forms
+
+The fixture's run values are block scalars now. New fixtures: the review's four forms (the token as
+`github.token`, `secrets['GITHUB_TOKEN']`, `toJSON(secrets)` and `Secrets.`; a quoted run value on the
+next line; a space before the colon and a `? run` key; anchor names `&.t`, `*.t`, `*-t`), YAML tags, `\x24`
+and `$'` in run content, uppercase and tab keys, a single-line, folded and empty run, the lookalike
+push and tag commands (`docker image push --all-tags`, two spaces, crane, skopeo, imagetools, oras,
+`docker image tag`), `secrets` and `github.token` as words anywhere, and a `${{` on a line the allowlist
+does not name. `extra-block-step` and `uses-comment-ok` (accepting) pass at once.
+
+sh scripts/hosted_publish_check_test.sh   (the round-1 check script)
+
+FAIL token-github-token: want exit 1, got 0
+FAIL token-index-syntax: want exit 1, got 0
+FAIL token-tojson: want exit 1, got 0
+FAIL token-capital-s: want exit 1, got 0
+FAIL run-next-line-quoted: want exit 1, got 0
+FAIL run-next-line-single-quoted: want exit 1, got 0
+FAIL key-space-before-colon: want exit 1, got 0
+FAIL uses-space-before-colon: want exit 1, got 0
+FAIL complex-key: want exit 1, got 0
+FAIL anchor-odd-name: want exit 1, got 0
+FAIL alias-dash-name: want exit 1, got 0
+FAIL tag-on-run: want exit 1, got 0
+FAIL tag-on-env: want exit 1, got 0
+FAIL run-hex-dollar: want exit 1, got 0
+FAIL run-dollar-quote: want exit 1, got 0
+FAIL key-uppercase: want exit 1, got 0
+FAIL key-tab: want exit 1, got 0
+FAIL run-single-line: want exit 1, got 0
+FAIL run-folded: want exit 1, got 0
+FAIL run-empty: want exit 1, got 0
+FAIL image-push-all-tags: want exit 1, got 0
+FAIL push-two-spaces: want exit 1, got 0
+FAIL crane: want exit 1, got 0
+FAIL skopeo: want exit 1, got 0
+FAIL imagetools: want exit 1, got 0
+FAIL oras: want exit 1, got 0
+FAIL image-tag: want exit 1, got 0
+FAIL secrets-word-in-run: want exit 1, got 0
+FAIL github-token-in-run: want exit 1, got 0
+FAIL secrets-in-comment: want exit 1, got 0
+FAIL expression-other-line: want exit 1, got 0
+hosted_publish_check_test: 31 failure(s)
+
+(The round numbers are the review rounds: round 1 above was the fix to the first review's FIX, at
+1ba13a1; round 2 was the merge of main (5ad14aa) with no check change; round 3 is the allowlist, bb4fbcc
+for these fixtures and 4da411f for the fix.)
+
+# Round 4 (review of 4da411f, FIX): bytes and a pin, plus the cheap line-rule fixes
+
+Two hard layers: the workflow file must be LF and printable ASCII (a lone CR, NEL or U+2028 hides
+YAML structure from the line rules), and the check holds the file's sha256 and refuses any other
+content. The fixtures run with the pin skipped by an environment variable that only the test script sets; the cases on
+the real workflow and its copies enforce the pin. The cheap fixes: the token line only as the exact
+untrimmed line in the login step (the job env with a `docker login` note must not count), no
+exempt `${{` line inside a run block, and checkout as the only action.
+
+sh scripts/hosted_publish_check_test.sh   (the round-3 check script, 4da411f)
+
+FAIL bytes-cr-in-value: want exit 1, got 0
+FAIL bytes-cr-in-comment: want exit 1, got 0
+FAIL bytes-line-separator: want exit 1, got 0
+FAIL bytes-nel: want exit 1, got 0
+FAIL bytes-tab: want exit 1, got 0
+FAIL bytes-control: want exit 1, got 0
+FAIL bytes-non-ascii: want exit 1, got 0
+FAIL bytes-names-line: output lacks 'line 30 '
+FAIL pin-one-byte: want exit 1, got 0
+FAIL pin-added-comment: want exit 1, got 0
+FAIL pin-skip-only-exact: want exit 1, got 0
+FAIL pin-skip-not-yes: want exit 1, got 0
+FAIL token-job-env-note: want exit 1, got 0
+FAIL token-line-in-run-block: output lacks 'expression'
+FAIL owner-line-wrong-indent: want exit 1, got 0
+FAIL login-text-is-not-login: want exit 1, got 0
+FAIL second-action-pinned: want exit 1, got 0
+FAIL other-action-pinned: want exit 1, got 0
+hosted_publish_check_test: 18 failure(s)
+
+The real workflow passes, the unmodified fixtures pass, and `pin-skip-fixture` and `pin-skip-unused`
+pass at once (the 4da411f check has no pin and no skip).
+
+Correction (round 5): the `FAIL login-text-is-not-login: want exit 1, got 0` line above was the run of
+the fixture as first written, a step with `note: docker login` and no token line. That fixture had
+nothing to refuse, so it failed on every check, the fixed one included. The fixture was then EDITED
+after this RED run: the decoy step got the exact token line, which made the case pass at the fix, but
+for the wrong reason (the real login step still held a token, so the count of token lines was 2).
+
+# Round 5 (review of 4d69fc8, FIX)
+
+F1: the case now overrides the real login step's token (`x: y`), so the decoy's line is the only
+token line and only the rule "a login is run content, not a value" can refuse it.
+Run against the 4da411f check (the round-4 edits to the check undone: no byte or pin layer, trimmed
+token and owner lines, any `docker login` text counts as a login, any owner/repo action) with the
+corrected test:
+
+FAIL login-text-is-not-login: want exit 1, got 0     (the decoy's `note: docker login` makes it a login step)
+
+(the other lines of that run are the round-4 list again, plus the three skip cases below.) The
+round-4 fixture as it stood after the edit, with a token in both steps, exits 1 on that same check:
+`ok   login-text-is-not-login (exit 1)`, the count of two token lines.
+
+Mutant, on the fixed check: the `cont &&` guard on `login_step` deleted (`if (index(line, "docker login"))`):
+
+FAIL pin-skip-on-real-workflow: want exit 1, got 0     (the round-5 RED case, not from the mutant)
+FAIL login-text-is-not-login: want exit 1, got 0       (killed by the corrected fixture)
+hosted_publish_check_test: 2 failure(s)
+
+New RED cases, against the round-4 check at 4d69fc8: the pin skip must be refused on the real workflow.
+
+FAIL pin-skip-on-real-workflow: want exit 1, got 0
+hosted_publish_check_test: 1 failure(s)
+
+(`pin-skip-upper-case` and `pin-skip-trailing-space`, the near-miss values that replace the duplicate
+of `pin-one-byte`, and the `git ls-files` search for other uses of the skip pass at once.)

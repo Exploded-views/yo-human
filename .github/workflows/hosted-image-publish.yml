@@ -1,0 +1,81 @@
+name: hosted-image-publish
+
+# Publishes the hosted example image to GHCR, by hand only: dispatch it from the Actions tab, on
+# main (the job refuses any other ref). It builds the commit it is dispatched on (github.sha), runs
+# the same checks hosted-image.yml runs, and pushes only if they pass. The one tag is the full
+# commit sha, never latest; pin consumers by the digest the run summary prints. GHCR creates a new
+# package private: the owner sets it public in the package settings after the first run. The ref
+# guard stops mistakes, not a writer who edits this file on a branch. scripts/hosted_publish_check.sh
+# holds the rules this file keeps (workflow_dispatch only, the main-only guard, minimal permissions,
+# the only action, actions/checkout, pinned by sha, no expression in a run block, no latest tag, one
+# tagged push) and pins this file's sha256, so any edit here must also edit that pin;
+# `make scripts-test` runs its tests.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: hosted-image-publish
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    env:
+      OWNER: ${{ github.repository_owner }}
+      COMMIT_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Name the image
+        run: |
+          owner=$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]')
+          echo "IMAGE=ghcr.io/$owner/yo-human-hosted:$COMMIT_SHA" >> "$GITHUB_ENV"
+      # The forwarder must be a static ELF, since the final stage is distroless static: build the
+      # socat stage (which checks the tarball's sha512) and run `file` on the built binary.
+      - name: The built socat is statically linked
+        run: |
+          docker build --target socat -t socat-stage -f deploy/example/Dockerfile .
+          id=$(docker create socat-stage)
+          docker cp "$id:/out/socat" /tmp/socat
+          docker rm "$id" >/dev/null
+          file /tmp/socat
+          file /tmp/socat | grep -q 'statically linked'
+      # Builds the image under the registry name and runs the entrypoint, smoke and forwarder tests
+      # against that same image, so what is pushed is what was tested.
+      - name: Build and test the image
+        run: |
+          make hosted-image-test HOSTED_IMAGE="$IMAGE"
+      - name: Log in to GHCR
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Push and report the digest
+        run: |
+          docker push "$IMAGE"
+          # Exactly one digest, for this repository, as sha256 and 64 hex: anything else fails the run.
+          test "$(docker inspect --format '{{len .RepoDigests}}' "$IMAGE")" = 1
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE")
+          repo=${IMAGE%:*}
+          case "$digest" in "$repo@sha256:"*) ;; *) echo "unexpected digest"; exit 1 ;; esac
+          printf '%s' "${digest#"$repo@sha256:"}" | grep -Exq '[0-9a-f]{64}'
+          echo "pushed $digest"
+          {
+            echo "### Published image"
+            echo
+            echo "Pin by digest, not tag:"
+            echo
+            echo "\`$digest\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Log out of GHCR
+        if: always()
+        run: |
+          docker logout ghcr.io

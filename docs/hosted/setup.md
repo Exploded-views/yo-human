@@ -190,3 +190,13 @@ The example `fly.toml` also sets `kill_timeout = 15` and `auto_stop_machines = '
 - A new image or settings: deploy from the scratch copy as in step 5, then the route check again.
 - A new address on the app: add its `--ip` to the route check.
 - Anything you suspect leaked: `bus_token revoke` (step 7), and rotate the secret with the same `op read` pipe.
+
+## Publish the image to GHCR
+
+The `hosted-image-publish` workflow pushes the image to `ghcr.io/<owner>/yo-human-hosted`, where `<owner>` is the repository's owner, lowercased. Nothing runs it but you.
+
+- Dispatch it from the Actions tab, on `main` only: choose `hosted-image-publish`, leave the branch at `main`, and run it. The job refuses any other ref. That guard stops mistakes, not a writer who edits the workflow on a branch, since `packages: write` on the token is not gated by environments. It builds the commit it was dispatched on, runs the same checks as `hosted-image` (the static socat check and `make hosted-image-test`), and pushes only if they pass.
+- The only tag is the full commit sha. There is no `latest`. Dispatching again on the same sha rebuilds the image and re-pushes the same tag, which can move it to a different digest (the build is not byte-reproducible), so pin by digest.
+- GHCR creates a new package private. After the first run, the owner sets the package's visibility to public in its settings (an organisation may restrict the visibilities it allows), then checks an anonymous pull by digest: `docker pull ghcr.io/<owner>/yo-human-hosted@sha256:...` from a machine that is not logged in to GHCR. Until then the package cannot be pulled without a login.
+- The run summary prints the pushed digest (`ghcr.io/<owner>/yo-human-hosted@sha256:...`); the run fails if the digest is not that repository's, `sha256:` and 64 hex. Pin by that digest, not by a tag: a tag can be moved, a digest cannot.
+- The workflow's rules (`workflow_dispatch` only, the `main`-only job guard, `contents: read` and `packages: write` for the one job, every action pinned by commit sha, no expression inside a `run:` block, no `latest`, one tagged push, the token only in the login step) are checked by `scripts/hosted_publish_check.sh`, whose tests run in `make scripts-test`. The check also requires the file to be LF and printable ASCII and holds the file's exact sha256, so any edit to the workflow must update the pin in the same reviewed change. It does not read the Makefile targets the workflow runs (`make hosted-image-test` and what it calls); review those separately.
