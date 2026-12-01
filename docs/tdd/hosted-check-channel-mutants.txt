@@ -1,0 +1,105 @@
+# check judges delivery from the channel serve records (owner decision S1, review of 82d2159): mutation checks C1 to C8, raw failing lines, each mutant restored exactly
+# C3 and C4 of hosted-check-none-mutants.txt (env-based partial set, none printed with all four set) no longer exist: check does not read the environment
+# baseline (clean tree)
+$ go test ./internal/hosted/app ./internal/hosted/db
+ok  	github.com/Exploded-views/yo-human/internal/hosted/app	1.236s
+ok  	github.com/Exploded-views/yo-human/internal/hosted/db	1.100s
+exit=0
+
+# C5: the queued count counts every row (the review's M1 mutant)
+  channel.go: FROM outbox WHERE state = 'pending'  ->  FROM outbox
+$ go test ./internal/hosted/app ./internal/hosted/db
+--- FAIL: TestCheckWithNoChannelCountsOnlyPendingRows (0.01s)
+    check_none_test.go:93: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (4 queued)\n", want (1 queued)
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	6.660s
+--- FAIL: TestPendingCountCountsOnlyPendingRows (0.01s)
+    channel_test.go:83: PendingCount = 5, <nil>, want 2
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	1.058s
+FAIL
+exit=1
+
+# C1: none configured still returns errDegraded
+  check_cmd.go: return a.printNoChannel(d)  ->  _ = a.printNoChannel(d); return errDegraded
+$ go test ./internal/hosted/app ./internal/hosted/db
+--- FAIL: TestCheckWithNoChannelNamesTheQueuedRowsAndExitsZero (0.01s)
+    check_none_test.go:76: code=1 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (1 queued)\n" err="yo-human-hosted: delivery is not healthy: see the delivery lines on stdout\n", want exit 0 and "delivery: none configured (1 queued)"
+    check_none_test.go:80: two rows: code=1 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (2 queued)\n"
+--- FAIL: TestCheckWithNoChannelCountsOnlyPendingRows (0.01s)
+    check_none_test.go:93: code=1 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (1 queued)\n", want (1 queued)
+--- FAIL: TestCheckWithNoChannelAndNothingQueuedSaysSoExplicitly (0.01s)
+    check_none_test.go:103: code=1 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (0 queued)\n" err="yo-human-hosted: delivery is not healthy: see the delivery lines on stdout\n", want exit 0 and "delivery: none configured (0 queued)"
+--- FAIL: TestCheckIgnoresTheShellsBarkVariables (0.03s)
+    check_none_test.go:150: code=1 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (1 queued)\n" err="yo-human-hosted: delivery is not healthy: see the delivery lines on stdout\n", want none configured and exit 0 whatever the shell sets
+    check_none_test.go:150: code=1 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (1 queued)\n" err="yo-human-hosted: delivery is not healthy: see the delivery lines on stdout\n", want none configured and exit 0 whatever the shell sets
+--- FAIL: TestCheckReportsUnreadableDeliveryTablesAsStoreFailures (0.03s)
+    check_none_test.go:175: the outbox with no channel: code=1 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\n" err="yo-human-hosted: delivery is not healthy: see the delivery lines on stdout\n", want exit 74 and no none-configured line
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	6.405s
+ok  	github.com/Exploded-views/yo-human/internal/hosted/db	(cached)
+FAIL
+exit=1
+
+# C2: the queued count printed is always 0
+  check_cmd.go: (%d queued)\n", queued)  ->  (%d queued)\n", 0*queued)
+$ go test ./internal/hosted/app ./internal/hosted/db
+--- FAIL: TestCheckWithNoChannelNamesTheQueuedRowsAndExitsZero (0.01s)
+    check_none_test.go:76: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (0 queued)\n" err="", want exit 0 and "delivery: none configured (1 queued)"
+    check_none_test.go:80: two rows: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (0 queued)\n"
+--- FAIL: TestCheckWithNoChannelCountsOnlyPendingRows (0.02s)
+    check_none_test.go:93: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (0 queued)\n", want (1 queued)
+--- FAIL: TestCheckIgnoresTheShellsBarkVariables (0.03s)
+    check_none_test.go:150: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (0 queued)\n" err="", want none configured and exit 0 whatever the shell sets
+    check_none_test.go:150: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (0 queued)\n" err="", want none configured and exit 0 whatever the shell sets
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	6.499s
+ok  	github.com/Exploded-views/yo-human/internal/hosted/db	(cached)
+FAIL
+exit=1
+
+# C6: an unrecorded channel falls through to the old stuck logic
+  check_cmd.go: case !recorded:  ->  case false && !recorded:
+$ go test ./internal/hosted/app ./internal/hosted/db
+--- FAIL: TestCheckReportsIntegrityAndCounts (0.01s)
+    check_cmd_test.go:16: code=0 err="" out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\n"
+--- FAIL: TestCheckWithNoRecordedChannelSaysUnknownAndExitsZero (0.01s)
+    check_none_test.go:137: code=1 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: stuck\ndelivery_status: 0\ndelivery_failed: 0\ndelivery_pending: 1\n" err="yo-human-hosted: delivery is not healthy: see the delivery lines on stdout\n", want exit 0 and the unknown line
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	1.090s
+ok  	github.com/Exploded-views/yo-human/internal/hosted/db	(cached)
+FAIL
+exit=1
+
+# C7: serve records the inverted channel (bark when none is configured)
+  serve_cmd.go: if ch != nil {  ->  if ch == nil {
+$ go test ./internal/hosted/app ./internal/hosted/db
+--- FAIL: TestServeRecordsItsDeliveryChannelForCheck (0.02s)
+    serve_channel_test.go:40: no bark: recorded "bark" (true), want "none"
+    serve_channel_test.go:40: all four: recorded "none" (true), want "bark"
+--- FAIL: TestServeReplacesTheRecordedChannelOnRestart (0.01s)
+    serve_channel_test.go:56: recorded "bark" (true), want none after a restart without Bark
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	1.244s
+ok  	github.com/Exploded-views/yo-human/internal/hosted/db	(cached)
+FAIL
+exit=1
+
+# C8: a recorded none is read as bark
+  check_cmd.go: case channel == db.ChannelNone:  ->  case channel == "x":
+$ go test ./internal/hosted/app ./internal/hosted/db
+--- FAIL: TestCheckWithNoChannelNamesTheQueuedRowsAndExitsZero (0.04s)
+    check_none_test.go:76: code=1 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: stuck\ndelivery_status: 0\ndelivery_failed: 0\ndelivery_pending: 1\n" err="yo-human-hosted: delivery is not healthy: see the delivery lines on stdout\n", want exit 0 and "delivery: none configured (1 queued)"
+    check_none_test.go:80: two rows: code=1 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: stuck\ndelivery_status: 0\ndelivery_failed: 0\ndelivery_pending: 2\n"
+--- FAIL: TestCheckWithNoChannelCountsOnlyPendingRows (0.08s)
+    check_none_test.go:93: code=1 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: refused\ndelivery_status: 400\ndelivery_failed: 1\ndelivery_pending: 1\n", want (1 queued)
+--- FAIL: TestCheckWithNoChannelAndNothingQueuedSaysSoExplicitly (0.01s)
+    check_none_test.go:103: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\n" err="", want exit 0 and "delivery: none configured (0 queued)"
+--- FAIL: TestCheckIgnoresTheShellsBarkVariables (0.11s)
+    check_none_test.go:150: code=1 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: stuck\ndelivery_status: 0\ndelivery_failed: 0\ndelivery_pending: 1\n" err="yo-human-hosted: delivery is not healthy: see the delivery lines on stdout\n", want none configured and exit 0 whatever the shell sets
+    check_none_test.go:150: code=1 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: stuck\ndelivery_status: 0\ndelivery_failed: 0\ndelivery_pending: 1\n" err="yo-human-hosted: delivery is not healthy: see the delivery lines on stdout\n", want none configured and exit 0 whatever the shell sets
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	10.493s
+ok  	github.com/Exploded-views/yo-human/internal/hosted/db	(cached)
+FAIL
+exit=1

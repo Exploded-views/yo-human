@@ -9,7 +9,9 @@ import (
 	"github.com/Exploded-views/yo-human/internal/hosted/db"
 )
 
-// check is `check [--db PATH]`: SQLite's integrity verdict and the row counts.
+// check is `check [--db PATH]`: SQLite's integrity verdict and the row counts, then the delivery
+// state. It reads only YH_DB_PATH: which channel delivery runs through is what serve recorded in
+// the database at its last start, never the environment of the shell that runs check.
 func (a admin) check(args []string) int {
 	fs, path := a.flags()
 	if code, stop := a.parse(fs, args); stop {
@@ -25,6 +27,16 @@ func (a admin) check(args []string) int {
 		if c.Integrity != "ok" {
 			return errDamaged
 		}
+		channel, recorded, err := d.Channel(context.Background())
+		switch {
+		case err != nil:
+			return err
+		case !recorded:
+			_, _ = fmt.Fprintln(a.stdout, "delivery: unknown (serve has not recorded its channel)")
+			return nil
+		case channel == db.ChannelNone:
+			return a.printNoChannel(d)
+		}
 		ds, err := d.Delivery(context.Background(), now())
 		if err != nil || ds == nil {
 			return err
@@ -32,6 +44,19 @@ func (a admin) check(args []string) int {
 		a.printDelivery(ds)
 		return errDegraded
 	})
+}
+
+// printNoChannel is the delivery line when serve started with no Bark channel: it runs no worker,
+// so a queued page is never drained, and that is not a fault. The line says how many are queued.
+// A broken flag or a refused message left from an earlier run with Bark is not reported while no
+// channel is configured.
+func (a admin) printNoChannel(d *db.DB) error {
+	queued, err := d.PendingCount(context.Background())
+	if err != nil {
+		return err
+	}
+	_, _ = fmt.Fprintf(a.stdout, "delivery: none configured (%d queued)\n", queued)
+	return nil
 }
 
 // printDelivery says why delivery is not healthy, with the same counts Duet's views carry.
