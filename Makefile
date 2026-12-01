@@ -121,6 +121,8 @@ scripts-test:
 	sh scripts/release_build_test.sh
 	sh scripts/lint_touched_test.sh
 	sh scripts/floors_rise_test.sh
+	sh scripts/hosted_publish_check.sh
+	sh scripts/hosted_publish_check_test.sh
 
 vuln:
 	govulncheck ./...

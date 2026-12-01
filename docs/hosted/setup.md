@@ -190,3 +190,13 @@ The example `fly.toml` also sets `kill_timeout = 15` and `auto_stop_machines = '
 - A new image or settings: deploy from the scratch copy as in step 5, then the route check again.
 - A new address on the app: add its `--ip` to the route check.
 - Anything you suspect leaked: `bus_token revoke` (step 7), and rotate the secret with the same `op read` pipe.
+
+## Publish the image to GHCR
+
+The `hosted-image-publish` workflow pushes the image to `ghcr.io/<owner>/yo-human-hosted`, where `<owner>` is the repository's owner, lowercased. Nothing runs it but you.
+
+- Dispatch it from the Actions tab: choose `hosted-image-publish`, pick the branch or commit's ref, and run it. It builds the commit it was dispatched on, runs the same checks as `hosted-image` (the static socat check and `make hosted-image-test`), and pushes only if they pass.
+- The only tag is the full commit sha. There is no `latest`.
+- The first run creates a public package under the owner. A public package can be pulled without a login.
+- The run summary prints the pushed digest (`ghcr.io/<owner>/yo-human-hosted@sha256:...`). Pin by that digest, not by a tag: a tag can be moved, a digest cannot.
+- The workflow's rules (`workflow_dispatch` only, `contents: read` and `packages: write` for the one job, every action pinned by commit sha, no expression inside a `run:` block, no `latest`) are checked by `scripts/hosted_publish_check.sh`, whose tests run in `make scripts-test`.
