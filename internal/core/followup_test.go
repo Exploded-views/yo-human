@@ -40,6 +40,7 @@ func TestAWaitingMessageClaimedBeforeAResolveDoesNotPage(t *testing.T) {
 func TestAWaitingRepeatClaimedBeforeAResolveDoesNotReopen(t *testing.T) {
 	e := newEnv(t, incCfg(0, "a"), one)
 	e.say("low", "k", "t")
+	was := e.cfg.Deadline
 	e.cfg.Deadline = 200 * time.Millisecond
 	release := holdLock(t, e)
 	var r core.Result
@@ -50,6 +51,9 @@ func TestAWaitingRepeatClaimedBeforeAResolveDoesNotReopen(t *testing.T) {
 		t.Fatalf("louder repeat: %q; want it waiting", r.Status)
 	}
 	release()
+	if e.cfg.Deadline != was { // the flush below must not run under the 200ms the wait needed
+		t.Fatalf("deadline after release = %v; want the %v the test started with", e.cfg.Deadline, was)
+	}
 	resolveWhileClaimed(t, e)
 	if n := sentCount(e, "a"); n != 2 || titles(e, "a")[1] == "louder" {
 		t.Errorf("sent %v; want the first page and the resolve note, never the louder repeat", titles(e, "a"))
