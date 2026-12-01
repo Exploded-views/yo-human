@@ -223,3 +223,21 @@ func TestCreateDuetNameClashWithLiveNodeIsRefused(t *testing.T) {
 		t.Fatalf("code=%d out=%q err=%q", code, out, errs)
 	}
 }
+
+// TestCreateDuetMintFailureStoresAndPrintsNothing: if minting ever failed, the command fails with
+// the store exit code and prints no token.
+func TestCreateDuetMintFailureStoresAndPrintsNothing(t *testing.T) {
+	old := mintToken
+	mintToken = func(string) (string, string, error) { return "", "", errors.New("no entropy") }
+	defer func() { mintToken = old }()
+	a := newAdmin(t)
+	code, out, errs := a.run("token", "create-duet", "--name", "portal")
+	if code != ExitStore || out != "" || !strings.Contains(errs, "no entropy") {
+		t.Fatalf("code=%d out=%q err=%q", code, out, errs)
+	}
+	mintToken = old
+	_, list, _ := a.run("token", "list")
+	if strings.Contains(list, "portal") {
+		t.Fatal("a token was stored after a failed mint")
+	}
+}

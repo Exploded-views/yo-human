@@ -74,6 +74,9 @@ func (a admin) createStarter(args []string) int {
 	})
 }
 
+// mintToken is auth.Mint; a test replaces it to reach the failure path.
+var mintToken = auth.Mint
+
 // createDuet is `token create-duet --name N [--replace]`: it mints the one long-lived Duet token
 // for the Cloudflare MCP portal's upstream bearer and prints it, and only it. One is live at a
 // time; --replace revokes the live one in the same transaction.
@@ -88,7 +91,7 @@ func (a admin) createDuet(args []string) int {
 		return a.usageErr("--name is required: lowercase letters, digits and hyphens, at most 63 characters")
 	}
 	return a.withDB(dbPath(a.env, *path), false, func(d *db.DB) error {
-		token, hash, err := auth.Mint(auth.PrefixDuetPortal)
+		token, hash, err := mintToken(auth.PrefixDuetPortal)
 		if err != nil {
 			return err
 		}
