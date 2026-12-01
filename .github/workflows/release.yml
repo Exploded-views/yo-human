@@ -9,7 +9,7 @@ env:
 
 jobs:
   release:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     # The only write scope: goreleaser creates the release and uploads the archives.
     permissions:
       contents: write

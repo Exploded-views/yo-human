@@ -65,8 +65,11 @@ median.
 
 What `make ci-base` cannot reproduce:
 
-- The OS matrix. CI runs the test and perf jobs on both `ubuntu-latest` and
-  `macos-latest`; a local run covers only your OS.
+- The OS matrix. CI runs the test and perf jobs on both `ubuntu-26.04` and
+  `macos-26`; a local run covers only your OS. The runner labels are pinned,
+  never `-latest` (the workflow lint refuses it). The pin moves in a reviewed
+  PR that changes the labels in `.github/workflows/` and the lint's suggestion
+  in `tools/check-workflows.py` (and its sha256) together.
 - Perf headroom. CI sets `CI=true`, which applies the budgets' headroom; a
   local run has none, so it is stricter, not looser.
 - Push events. On a push to `main`, CI compares against the previous tip

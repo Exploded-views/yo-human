@@ -17,7 +17,7 @@ env:
 
 jobs:
   workflows:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -25,7 +25,7 @@ jobs:
       - run: make workflows
 
   lint:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     # The release is built with cgo off; scripts/lint.sh sets CGO_ENABLED per pass (0, then 1
     # for the test build) and GOOS/GOARCH from RELEASE_TARGETS, and release_net_check uses 0.
     env:
@@ -45,7 +45,7 @@ jobs:
   test:
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-26.04, macos-26]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,7 +61,7 @@ jobs:
   perf:
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-26.04, macos-26]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -72,10 +72,10 @@ jobs:
         with:
           go-version: "1.27.4"
       - name: p95 within budget
-        if: matrix.os != 'ubuntu-latest'
+        if: matrix.os != 'ubuntu-26.04'
         run: make perf
       - name: p95 within budget, and budgets only tighten
-        if: matrix.os == 'ubuntu-latest'
+        if: matrix.os == 'ubuntu-26.04'
         env:
           EVENT: ${{ github.event_name }}
           PR_BASE: ${{ github.base_ref }}
@@ -98,7 +98,7 @@ jobs:
           make perf $args
 
   coverage:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -130,7 +130,7 @@ jobs:
           make floors $args
 
   secrets:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -148,7 +148,7 @@ jobs:
       - run: make hosted-deploy-check
 
   vuln:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

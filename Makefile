@@ -117,6 +117,7 @@ secrets-test:
 # builds every target as the release does.
 scripts-test:
 	sh scripts/grep_status_test.sh
+	sh scripts/check_workflows_test.sh
 	sh scripts/nodeps_test.sh
 	sh scripts/release_build_test.sh
 	sh scripts/lint_touched_test.sh
