@@ -47,8 +47,9 @@ func scheduledEnvAfter(t *testing.T, slow time.Duration) *env {
 	core.AfterEnqueue(e.p, func() { time.Sleep(slow) })
 	// The setup is not what a test is for, and the deadline runs in real time: a slow runner must not
 	// cut the provider's send off, leaving the incident with nothing scheduled to cancel.
+	was := cfg.Deadline
 	cfg.Deadline = time.Minute
-	defer func() { cfg.Deadline = time.Second }()
+	defer func() { cfg.Deadline = was }()
 	r, err := e.p.Notify(context.Background(), channel.Message{Level: "page", Title: "disk", DedupKey: "disk"})
 	if err != nil || r.Status != core.StatusHeld {
 		t.Fatalf("Notify = %+v, %v; want held with the provider holding the send", r, err)

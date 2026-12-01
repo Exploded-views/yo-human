@@ -139,13 +139,18 @@ func checkNewMessageBeforeBacklog(t *testing.T, afterDeadline time.Duration) {
 	e.clk.Advance(time.Minute) // all 50 are due
 	// The deadline bounds the call by the context every send gets, not by how long the call is seen
 	// to take (that includes the store work after the deadline, which a slow disk stretches): each
-	// send must be handed a deadline no more than the configured one away.
+	// send must be handed a deadline no more than the configured one away, and every send the same
+	// one: a deadline per send would bound each send but not the call.
 	var mu sync.Mutex
+	var shared time.Time
 	unbounded := 0
 	e.fakes["a"].SendFunc = func(ctx context.Context, _ channel.Message, _ channel.SendSpec) (channel.Receipt, error) {
 		dl, ok := ctx.Deadline()
 		mu.Lock()
-		if !ok || time.Until(dl) > cfg.Deadline {
+		if shared.IsZero() {
+			shared = dl
+		}
+		if !ok || time.Until(dl) > cfg.Deadline || !dl.Equal(shared) {
 			unbounded++
 		}
 		mu.Unlock()
@@ -161,7 +166,7 @@ func checkNewMessageBeforeBacklog(t *testing.T, afterDeadline time.Duration) {
 	mu.Lock()
 	defer mu.Unlock()
 	if unbounded != 0 {
-		t.Errorf("%d sends were not handed a deadline within %v; want every send bounded by the call's deadline", unbounded, cfg.Deadline)
+		t.Errorf("%d sends were not handed the call's one deadline, within %v; want every send bounded by it", unbounded, cfg.Deadline)
 	}
 	sent := e.fakes["a"].Sent[before:]
 	if len(sent) == 0 || sent[0].ID != "M051" {
