@@ -1,7 +1,7 @@
 #!/bin/sh
 # hosted_deploy_check.sh [DIR]: check the example deploy (default deploy/example/) against Task 12's
 # image and fly.toml bullets. Reports RULE: what is wrong, one line each. Rules: digest,
-# go-version, litestream-version, cloudflared, socat, socat-sha, socat-static, socat-features, user, final-base, file-note, entrypoint (the
+# go-version, litestream-version, cloudflared, socat, socat-sha, socat-source, socat-static, socat-features, user, final-base, file-note, entrypoint (the
 # Dockerfile); kill_timeout, auto_stop, min_machines, internal-port, mount, healthz, vm, listen,
 # no-secret, overlay-forward, placeholder (fly.toml); replica-path, placeholder (litestream.yml). A missing file
 # is reported by name.
@@ -57,8 +57,9 @@ if [ -f "$d" ]; then
     /^COPY / { for (i = 1; i <= NF; i++) if ($i ~ /^--from=/) { n = substr($i, 8); if (!(n in stages)) print NR } }' "$d") || exit 2
   [ -z "$stray" ] || fail digest "a COPY --from does not name an earlier stage (line $(echo $stray))"
   need "$d" socat '^FROM alpine:[0-9][^ ]* AS socat' "socat is not built in an alpine builder stage by a versioned tag"
-  need "$d" socat-sha '^ARG SOCAT_SHA256=' "the socat stage has no SOCAT_SHA256 build argument"
-  need "$d" socat-sha 'sha256sum -c' "the socat tarball is not checked against SOCAT_SHA256"
+  need "$d" socat-sha '^ARG SOCAT_SHA512=[0-9a-f]{128}$' "the socat stage has no pinned 128-hex SOCAT_SHA512 build argument"
+  need "$d" socat-sha 'sha512sum -c' "the socat tarball is not checked against SOCAT_SHA512"
+  need "$d" socat-source 'https://distfiles\.alpinelinux\.org/distfiles/v[0-9.]+/socat-' "the socat tarball is not fetched from Alpine's distfiles mirror"
   need "$d" socat-static 'LDFLAGS=-static' "socat is not linked statically (the final stage is distroless static)"
   for opt in openssl readline libwrap; do
     need "$d" socat-features "--disable-$opt" "socat must be configured with --disable-$opt"

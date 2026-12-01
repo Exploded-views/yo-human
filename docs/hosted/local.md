@@ -113,7 +113,8 @@ set, and the Fly example does not set it.
 
 - Set `YH_OVERLAY_FORWARD=0.0.0.0:8080`. The entrypoint forwards that address to `YH_LISTEN_MCP`
   (default `127.0.0.1:8081`), which serve still requires to be loopback: serve's rule is unchanged.
-- The forwarder is socat, built from its release tarball (checked against a pinned sha256) in a
+- The forwarder is socat 1.8.1.3, built from the tarball on Alpine's distfiles mirror (checked against
+  the sha512 in Alpine's aports) in a
   digest-pinned alpine builder stage, linked statically, with OpenSSL, readline and libwrap off. It
   runs as a third child next to cloudflared and Litestream: if it or serve exits, the other stops and the
   container exits non-zero. Its environment is `PATH` and `HOME`: no `YH_*` value and no tunnel token.

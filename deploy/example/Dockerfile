@@ -31,15 +31,15 @@ FROM cloudflare/cloudflared:2026.11.1@sha256:e613aadbc2d9511785d2e67a86b0c8ac18d
 # The overlay forwarder (entrypoint.sh runs it only when YH_OVERLAY_FORWARD is set), built from
 # socat's release tarball: no maintained image ships a static socat, and the final stage is distroless
 # static. OpenSSL, readline and libwrap are off, so the binary is a plain static TCP relay.
-# PIN-PENDING digest: hosted-image.yml prints the alpine digest, pinned after review. Until then this
-# FROM has a tag and no digest, and `make hosted-deploy-check` fails its digest rule on purpose.
-FROM alpine:3.22.2 AS socat
-ARG SOCAT_VERSION=1.8.0.3
-# PIN-PENDING: printed by CI (hosted-image.yml prints the tarball's sha256). Empty fails the build.
-ARG SOCAT_SHA256=
+# The source is Alpine's own distfiles mirror (socat's upstream host serves a certificate for another
+# name), and the version is the one in Alpine's 3.22-stable aports.
+FROM alpine:3.22.2@sha256:4b7ce07002c69e8f3d704a9c5d6fd3053be500b7f1c69fc0d80990c2ad8dd412 AS socat
+ARG SOCAT_VERSION=1.8.1.3
+# sha512 of socat-1.8.1.3.tar.gz, from main/socat/APKBUILD on the 3.22-stable branch of Alpine's aports.
+ARG SOCAT_SHA512=cd5f88a347fc7ea9431e235d7151d2007cd37143132eea625f7520b68e703e4c95f99fe6959869b3f0300633f039f666850cf3b0e26d43affd540967a119a3f3
 RUN apk add --no-cache build-base linux-headers \
-    && wget -q -O /tmp/socat.tar.gz "https://www.dest-unreach.org/socat/download/socat-${SOCAT_VERSION}.tar.gz" \
-    && echo "${SOCAT_SHA256}  /tmp/socat.tar.gz" | sha256sum -c - \
+    && wget -q -O /tmp/socat.tar.gz "https://distfiles.alpinelinux.org/distfiles/v3.22/socat-${SOCAT_VERSION}.tar.gz" \
+    && echo "${SOCAT_SHA512}  /tmp/socat.tar.gz" | sha512sum -c - \
     && tar -xzf /tmp/socat.tar.gz -C /tmp \
     && cd "/tmp/socat-${SOCAT_VERSION}" \
     && ./configure --disable-openssl --disable-readline --disable-libwrap LDFLAGS=-static \

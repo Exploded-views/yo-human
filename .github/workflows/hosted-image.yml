@@ -25,27 +25,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The pins for the socat stage are computed here and printed first, before any step that can
-      # fail, so a reviewer can read them from this run: the alpine builder's manifest digest and the
-      # sha256 of the upstream tarball. The Dockerfile carries the tag and an empty SOCAT_SHA256 until
-      # a follow-up commit pins both.
+      # Informational: the socat stage's pins as the Dockerfile holds them, and the digest the
+      # builder tag resolves to now, for a reviewer to compare. Nothing here can fail the job.
       - name: Print the socat pins
         run: |
-          tag=$(sed -n 's/^FROM \(alpine:[^ ]*\) AS socat.*$/\1/p' deploy/example/Dockerfile)
-          ver=$(sed -n 's/^ARG SOCAT_VERSION=\(.*\)$/\1/p' deploy/example/Dockerfile)
-          echo "builder tag: $tag"
-          docker buildx imagetools inspect "$tag" | sed -n 's/^\(Name\|Digest\):/\1:/p'
-          echo "socat version: $ver"
-          curl -fsSL -o /tmp/socat.tar.gz "https://www.dest-unreach.org/socat/download/socat-${ver}.tar.gz"
-          echo "tarball sha256: $(sha256sum /tmp/socat.tar.gz | cut -d' ' -f1)"
-      # The forwarder must be a static ELF, since the final stage is distroless static. This builds
-      # the socat stage with the runner's own hash of the tarball (the stage's check cannot fail
-      # before the pin lands), then runs `file` on the built binary. The real image build below
-      # still fails closed on an empty SOCAT_SHA256.
+          grep -E '^(FROM alpine:|ARG SOCAT_)' deploy/example/Dockerfile
+          tag=$(sed -n 's/^FROM \(alpine:[^@ ]*\)@.* AS socat.*$/\1/p' deploy/example/Dockerfile)
+          docker buildx imagetools inspect "$tag" | sed -n 's/^\(Name\|Digest\):/\1:/p' || true
+      # The forwarder must be a static ELF, since the final stage is distroless static: build the
+      # socat stage (which checks the tarball's sha512) and run `file` on the built binary.
       - name: The built socat is statically linked
         run: |
-          sha=$(sha256sum /tmp/socat.tar.gz | cut -d' ' -f1)
-          docker build --target socat --build-arg "SOCAT_SHA256=$sha" -t socat-stage -f deploy/example/Dockerfile .
+          docker build --target socat -t socat-stage -f deploy/example/Dockerfile .
           id=$(docker create socat-stage)
           docker cp "$id:/out/socat" /tmp/socat
           docker rm "$id" >/dev/null
