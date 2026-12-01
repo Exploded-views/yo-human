@@ -163,21 +163,22 @@ fi
 # An existing volume may already hold a 0644 database file from before the umask above, so after the
 # restore, take group and other access off bus.db and its -wal and -shm, each only if it exists.
 # Same rules as the data directory: only a regular file this user owns, never through a symlink (nor
-# under a symlinked data directory); it only ever tightens (go-rw adds no bit); a failed chmod does
-# not stop the start, serve's check decides.
+# under a symlinked data directory); it only ever tightens (u-x,go-rwx adds no bit); a failed chmod
+# does not stop the start, serve's check decides. Serve refuses any bit but the owner's read and
+# write (perm &^ 0600), so the owner's x bit counts too.
 for db_name in bus.db bus.db-wal bus.db-shm; do
   db_file=$data_dir/$db_name
   [ ! -L "$data_dir" ] || continue
   [ ! -L "$db_file" ] || continue
   [ -f "$db_file" ] || continue
   [ -O "$db_file" ] || continue
-  # the mode string's group and other triplets (characters 5 to 10) are all dashes when it is tight
+  # the mode string's owner x and the group and other triplets (characters 4 to 10) are all dashes when it is tight
   db_mode=$("$bb" ls -l "$db_file" 2>/dev/null)
   db_mode=${db_mode%% *}
   case $db_mode in
-  ????------*) ;;
+  ???-------*) ;;
   *)
-    if "$bb" chmod go-rw "$db_file" 2>/dev/null; then
+    if "$bb" chmod u-x,go-rwx "$db_file" 2>/dev/null; then
       echo "database file $db_name tightened to 0600"
     else
       echo "database file $db_name could not be tightened, left as is"
