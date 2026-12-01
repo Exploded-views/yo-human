@@ -183,6 +183,11 @@ func TestWarnOnlyOnAnotherRunnerCanNeverBeApproved(t *testing.T) {
 		if len(vs) != 1 || vs[0].Scenario != "runners."+goos+".warn_only" {
 			t.Errorf("%s: got %v, want exactly its warn_only refused", goos, runnerViolations(vs))
 		}
+		// The unmodified darwin approval does not cover another runner either.
+		vs = CheckBaseRunners(cur, overlayed(2.0, nil), []RunnerApproval{warnApproval})
+		if len(vs) != 1 || vs[0].Scenario != "runners."+goos+".warn_only" {
+			t.Errorf("%s with the darwin approval: got %v, want exactly its warn_only refused", goos, runnerViolations(vs))
+		}
 	}
 }
 
