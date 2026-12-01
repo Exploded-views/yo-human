@@ -1,0 +1,184 @@
+# F1-portal mutation checks (ruling ev-2300). Each mutant is one edit to the code under test, restored exactly with the Edit tool. Raw go test output and exit= follow the mutant line. Baseline: go test ./internal/hosted/... passes (exit=0).
+
+== M1: the yhq_ prefix is looked up as a node (verify.go: case PrefixDuetPortal calls v.node)
+$ go test ./internal/hosted/auth
+--- FAIL: TestVerifyDuetPortalIsDuet (0.00s)
+    portal_test.go:39: p={Kind: Name: Swarm:} exp=0001-01-01 00:00:00 +0000 UTC err=auth: invalid token, want Duet with no expiry
+--- FAIL: TestVerifyDuetPortalTouchesAtMostOncePerMinute (0.00s)
+    portal_test.go:52: auth: invalid token
+--- FAIL: TestVerifyDuetPortalTouchFailureDoesNotFailAuth (0.00s)
+    portal_test.go:69: a failed last-used write failed the request: auth: invalid token
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/auth	0.149s
+FAIL
+exit=1
+
+== M1b: the portal token verifies to a node principal (portal.go returns Kind node, swarm crew)
+$ go test ./internal/hosted/auth ./internal/hosted/app ./internal/hosted/web
+--- FAIL: TestVerifyDuetPortalIsDuet (0.00s)
+    portal_test.go:39: p={Kind:node Name:duet Swarm:crew} exp=0001-01-01 00:00:00 +0000 UTC err=<nil>, want Duet with no expiry
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/auth	0.143s
+--- FAIL: TestDuetPortalTokenVerifiesAsDuetOnly (0.01s)
+    token_duet_test.go:35: the portal token verified as {Kind:node Name:duet Swarm:crew}, err=<nil>, want Duet
+--- FAIL: TestCreateDuetReplaceRevokesTheOld (0.01s)
+    token_duet_test.go:79: the new token: p={Kind:node Name:duet Swarm:crew} err=<nil>
+--- FAIL: TestCreateDuetReplaceWithNothingLive (0.01s)
+    token_duet_test.go:91: p={Kind:node Name:duet Swarm:crew} err=<nil>
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.966s
+--- FAIL: TestDuetPortalTokenAcceptedWithAndWithoutEdgeHeaders (0.01s)
+    portal_test.go:88: the portal token with a JWT assertion header: 403, want 200
+    portal_test.go:88: the portal token with a user email header: 403, want 200
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/web	3.419s
+FAIL
+exit=1
+
+== M8: the stored hash is compared with != instead of subtle.ConstantTimeCompare (portal.go). Behaviour is identical, so only the source check in TestPortalHashIsComparedInConstantTime can see it
+$ go test ./internal/hosted/auth
+--- FAIL: TestPortalHashIsComparedInConstantTime (0.00s)
+    portal_test.go:148: portal.go compares the stored hash with == or !=
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/auth	0.152s
+FAIL
+exit=1
+
+== M2: --replace does not revoke the live token (db/portal.go: the UPDATE is skipped)
+$ go test ./internal/hosted/db ./internal/hosted/app
+--- FAIL: TestDuetPortalReplaceRevokesInTheSameStep (0.01s)
+    portal_test.go:56: replace: revoked=0 err=db: insert duet portal token: constraint failed: UNIQUE constraint failed: tokens.kind (2067), want 1
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	1.104s
+--- FAIL: TestCreateDuetReplaceRevokesTheOld (0.01s)
+    token_duet_test.go:71: [token create-duet --name portal --replace]: code=69 err="yo-human-hosted: a live token with that name already exists\n"
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	6.350s
+FAIL
+exit=1
+
+== M3: a second live token is not refused in code (db/portal.go: the live-count refusal removed; the partial unique index remains as the backstop, so the insert fails with a raw conflict instead of ErrDuetPortalLive)
+$ go test ./internal/hosted/db ./internal/hosted/app
+--- FAIL: TestDuetPortalOnlyOneLive (0.01s)
+    portal_test.go:38: a second live portal token: err=db: insert duet portal token: constraint failed: UNIQUE constraint failed: tokens.kind (2067), want ErrDuetPortalLive
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	1.204s
+--- FAIL: TestCreateDuetRefusedWhileOneIsLive (0.01s)
+    token_duet_test.go:54: code=69 out="" err="yo-human-hosted: a live token with that name already exists\n", want a refusal that names --replace
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	1.045s
+FAIL
+exit=1
+
+== M3b: two live tokens really allowed (M3 plus the partial unique index dropped from migration 0006)
+$ go test ./internal/hosted/db ./internal/hosted/app
+--- FAIL: TestDuetPortalOnlyOneLive (0.01s)
+    portal_test.go:38: a second live portal token: err=<nil>, want ErrDuetPortalLive
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	1.058s
+--- FAIL: TestCreateDuetRefusedWhileOneIsLive (0.01s)
+    token_duet_test.go:54: code=0 out="yhq_[52 base32 characters, redacted]\n" err="", want a refusal that names --replace
+--- FAIL: TestCreateDuetReplaceRevokesTheOld (0.01s)
+    token_duet_test.go:83: a third create without --replace: code=0, want 69
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	1.006s
+FAIL
+exit=1
+
+== M4: the header check is skipped (web/middleware.go: refuseNodeFromEdge not in the pipeline)
+$ go test ./internal/hosted/web -run EdgeHeader|NodeToken|DuetPortal|Portal
+--- FAIL: TestNodeTokenWithEdgeHeaderGets403 (0.02s)
+    portal_test.go:32: a node with a JWT assertion header: 200, want 403
+    portal_test.go:32: a node with a JWT assertion header: 200, want 403
+    portal_test.go:32: a node with a user email header: 200, want 403
+    portal_test.go:32: a node with a user email header: 200, want 403
+    portal_test.go:41: a node with both headers: 200, want 403
+--- FAIL: TestEmptyEdgeHeaderStillCounts (0.01s)
+    portal_test.go:50: a node with an empty JWT assertion header: 200, want 403
+    portal_test.go:50: a node with an empty user email header: 200, want 403
+--- FAIL: TestEdgeHeaderCaseIsNotASignalGap (0.01s)
+    portal_test.go:64: a node with header "cf-access-jwt-assertion": 200, want 403
+    portal_test.go:64: a node with header "CF-ACCESS-AUTHENTICATED-USER-EMAIL": 200, want 403
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/web	0.329s
+FAIL
+exit=1
+
+== M5: the header check refuses Duet too (web/middleware.go: every kind but a desk starter is refused with an edge header)
+$ go test ./internal/hosted/web -run EdgeHeader|NodeToken|DuetPortal|Portal
+--- FAIL: TestDuetPortalTokenAcceptedWithAndWithoutEdgeHeaders (0.01s)
+    portal_test.go:88: the portal token with a JWT assertion header: 403, want 200
+    portal_test.go:88: the portal token with a user email header: 403, want 200
+    portal_test.go:93: a Duet access token with an edge header: 403, want 200
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/web	0.309s
+FAIL
+exit=1
+
+== M6: the Authenticated-User-Email header is not in the list (web/middleware.go: edgeHeaders has only the JWT header)
+$ go test ./internal/hosted/web -run EdgeHeader|NodeToken|DuetPortal|Portal
+--- FAIL: TestNodeTokenWithEdgeHeaderGets403 (0.02s)
+    portal_test.go:32: a node with a user email header: 200, want 403
+    portal_test.go:32: a node with a user email header: 200, want 403
+--- FAIL: TestEmptyEdgeHeaderStillCounts (0.01s)
+    portal_test.go:50: a node with an empty user email header: 200, want 403
+--- FAIL: TestEdgeHeaderCaseIsNotASignalGap (0.01s)
+    portal_test.go:64: a node with header "CF-ACCESS-AUTHENTICATED-USER-EMAIL": 200, want 403
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/web	0.315s
+FAIL
+exit=1
+
+== M7: an empty edge header is ignored (web/middleware.go: Header.Get(k) != "" instead of presence)
+$ go test ./internal/hosted/web -run EdgeHeader|NodeToken|DuetPortal|Portal
+--- FAIL: TestEmptyEdgeHeaderStillCounts (0.01s)
+    portal_test.go:50: a node with an empty JWT assertion header: 200, want 403
+    portal_test.go:50: a node with an empty user email header: 200, want 403
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/web	0.441s
+FAIL
+exit=1
+
+== M9: --duet-all skips the portal kind (db/portal.go RevokeDuet: WHERE kind = another kind)
+$ go test ./internal/hosted/db ./internal/hosted/app
+--- FAIL: TestRevokeDuetRevokesThePortalToken (0.02s)
+    portal_test.go:109: RevokeDuet = 0, <nil>, want 1
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	1.731s
+--- FAIL: TestDuetAllRevokesThePortalToken (0.02s)
+    token_duet_test.go:103: after --duet-all: err=<nil>, want ErrInvalid
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	1.476s
+FAIL
+exit=1
+
+== M10: `token list` shows the whole token as its prefix (app/token_cmd.go: the stored shown value is the token, not its first 8 characters). The raw lines carried a freshly minted test token, redacted below
+$ go test ./internal/hosted/app
+--- FAIL: TestTokenListShowsThePortalTokenAsDuetPortal (0.01s)
+    token_duet_test.go:143: row = ["portal" "duet-portal" "-" "yhq_[52 base32 characters, redacted]" "2026-12-01T01:29:31Z" "2026-12-01T01:29:31Z" "-"]
+--- FAIL: TestCreateDuetNeverStoresOrLogsTheToken (0.01s)
+    token_duet_test.go:181: <temp dir>/data/bus.db holds the token
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	1.272s
+FAIL
+exit=1
+
+== M11: the portal token is never marked used (auth/portal.go: the TouchDuetPortal call removed)
+$ go test ./internal/hosted/auth
+--- FAIL: TestVerifyDuetPortalTouchesAtMostOncePerMinute (0.00s)
+    portal_test.go:56: touches = [], want one for the portal
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/auth	0.167s
+FAIL
+exit=1
+
+== M12: LiveDuetPortal returns the newest portal row, revoked or not (db/portal.go: the revoked filter dropped)
+$ go test ./internal/hosted/db
+--- FAIL: TestRevokeDuetRevokesThePortalToken (0.01s)
+    portal_test.go:112: the portal token is still live
+--- FAIL: TestRevokeByNameRevokesThePortalToken (0.01s)
+    portal_test.go:133: the portal token is still live
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	1.099s
+FAIL
+exit=1
