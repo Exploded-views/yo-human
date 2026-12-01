@@ -91,6 +91,7 @@ func TestCrewCommandsAgainstTheRealBus(t *testing.T) {
 	// A short kind: --re, and no id or rev; the bus defaults the recipient to the task's writer.
 	acked := ok("send", "--hosted", "--kind", "ack", "--re", "aa-1@1", "--body", "got it")
 	has(t, "ack", acked, map[string]any{"outcome": "created", "message.kind": "ack", "message.to": "lead", "message.writer": "me"})
+	has(t, "ack again", ok("send", "--hosted", "--kind", "ack", "--re", "aa-1@1", "--body", "got it"), map[string]any{"outcome": "unchanged"})
 
 	th := ok("thread", "--hosted", "--id", "aa-1")
 	has(t, "thread", th, map[string]any{"threads.0.root.id": "aa-1", "threads.0.state": "acked", "threads.0.reply_count": 1.0, "threads.0.replies.0.kind": "ack"})
