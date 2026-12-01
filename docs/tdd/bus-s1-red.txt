@@ -1,0 +1,387 @@
+# M3.5 slice s1 (crew messages on the bus, within one crew), RED 1 of 6: the db layer
+# Stubs: every new Tx method and DB.SetRegistry / ListRegistry return "db: not implemented"; there is no migration 0006 yet.
+$ go test -count=1 -timeout 300s ./internal/hosted/db/ -run 'TestRegistry|TestRegistered|TestCrew'
+--- FAIL: TestRegistrySetAndList (0.03s)
+    crew_test.go:39: SetRegistry {b crew bb member}: db: not implemented
+--- FAIL: TestRegistrySetRefusals (0.02s)
+    crew_test.go:47: SetRegistry {b crew bb member}: db: not implemented
+--- FAIL: TestRegistrySetMayChangeARoleAndRepeat (0.03s)
+    crew_test.go:68: SetRegistry {b crew bb member}: db: not implemented
+--- FAIL: TestRegisteredLooksUpASession (0.02s)
+    crew_test.go:81: db: not implemented
+--- FAIL: TestCrewMessagesRoundTrip (0.02s)
+    crew_test.go:112: Tx: db: not implemented
+--- FAIL: TestCrewRootIsUniquePerIDAndRev (0.03s)
+    crew_test.go:135: Tx: db: not implemented
+--- FAIL: TestCrewSetStateChangesOnlyState (0.01s)
+    crew_test.go:146: Tx: db: not implemented
+--- FAIL: TestCrewMessagesAreAppendOnly (0.02s)
+    crew_test.go:164: Tx: db: not implemented
+--- FAIL: TestCrewLatestShortIsKeyed (0.02s)
+    crew_test.go:189: Tx: db: not implemented
+--- FAIL: TestCrewInboxListsAReadersMessages (0.02s)
+    crew_test.go:227: Tx: db: not implemented
+--- FAIL: TestCrewRepliesAndByScopeStayInTheCrew (0.02s)
+    crew_test.go:263: Tx: db: not implemented
+--- FAIL: TestCrewCursorOnlyRises (0.02s)
+    crew_test.go:281: a new cursor = [0 db: not implemented], want [0 <nil>]
+    crew_test.go:284: db: not implemented
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	0.450s
+FAIL
+exit=1
+
+# RED 2 of 6: the `registry` admin command and bus.ValidPrefix (a stub that returns false); no `registry` command exists yet
+$ go test -count=1 -timeout 300s ./internal/hosted/app/ -run 'TestRegistry'
+--- FAIL: TestRegistrySetAndList (0.00s)
+    registry_cmd_test.go:25: set [b crew bb member]: code=64 out="" err="yo-human-hosted: unknown command \"registry\""
+--- FAIL: TestRegistrySetRefusals (0.00s)
+    registry_cmd_test.go:56: a prefix owned by another session: code=64 out="" err="yo-human-hosted: unknown command \"registry\""
+    registry_cmd_test.go:56: a session in another crew: code=64 out="" err="yo-human-hosted: unknown command \"registry\""
+    registry_cmd_test.go:56: a session with another prefix: code=64 out="" err="yo-human-hosted: unknown command \"registry\""
+    registry_cmd_test.go:56: a bad session: code=64 out="" err="yo-human-hosted: unknown command \"registry\""
+    registry_cmd_test.go:56: a bad crew: code=64 out="" err="yo-human-hosted: unknown command \"registry\""
+    registry_cmd_test.go:56: a bad prefix: code=64 out="" err="yo-human-hosted: unknown command \"registry\""
+    registry_cmd_test.go:56: a bad role: code=64 out="" err="yo-human-hosted: unknown command \"registry\""
+--- FAIL: TestRegistryUsage (0.00s)
+    registry_cmd_test.go:69: -h: code=64
+--- FAIL: TestRegistryListNeedsADatabaseAndSetFailsOnABrokenOne (0.00s)
+    registry_cmd_test.go:76: list with no database: code=64 out="" err="yo-human-hosted: unknown command \"registry\""
+    registry_cmd_test.go:79: unable to open database file (14)
+--- FAIL: TestRegistryUsageLineListsTheCommand (0.00s)
+    registry_cmd_test.go:91: the usage text does not list the registry command
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.250s
+FAIL
+exit=1
+
+$ go test -count=1 -timeout 300s ./internal/hosted/bus/ -run 'TestValidPrefix'
+--- FAIL: TestValidPrefix (0.00s)
+    crew_prefix_test.go:13: ValidPrefix("a") = false
+    crew_prefix_test.go:13: ValidPrefix("aa") = false
+    crew_prefix_test.go:13: ValidPrefix("ab") = false
+    crew_prefix_test.go:13: ValidPrefix("lead-a") = false
+    crew_prefix_test.go:13: ValidPrefix("a1") = false
+    crew_prefix_test.go:13: ValidPrefix("a-1") = false
+    crew_prefix_test.go:22: a 32 character prefix is refused
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.197s
+FAIL
+exit=1
+
+# RED 3 of 6: the bus rules, against the real db (RED 1 is fixed) and stubs: Send, CrewInbox and Threads return "not implemented"
+$ go test -count=1 -timeout 300s ./internal/hosted/bus/ -run 'TestSend|TestState|TestInbox|TestThread|TestCrew'
+--- FAIL: TestCrewStoreFailureIsInternalAndRollsBack (0.03s)
+    crew_faulty_test.go:169: Send task aa-1: not implemented
+--- FAIL: TestInboxHoldsWhatIsAddressedToTheReader (0.03s)
+    crew_inbox_test.go:18: Send task aa-1: not implemented
+--- FAIL: TestInboxHoldsRepliesInThreadsTheReaderWrote (0.03s)
+    crew_inbox_test.go:35: Send task aa-1: not implemented
+--- FAIL: TestInboxReaderMustBeASessionOfTheCallersCrew (0.03s)
+    crew_inbox_test.go:51: Send task aa-1: not implemented
+--- FAIL: TestInboxFiltersByKindsAndScope (0.03s)
+    crew_inbox_test.go:65: Send task aa-1: not implemented
+--- FAIL: TestInboxReadingNeverMovesTheCursorOnlyAckDoes (0.01s)
+    crew_inbox_test.go:88: Send task aa-1: not implemented
+--- FAIL: TestInboxSinceOverridesTheCursorAndAckNeverLowersIt (0.03s)
+    crew_inbox_test.go:103: Send task aa-1: not implemented
+--- FAIL: TestInboxAckAndSinceMustBeSane (0.02s)
+    crew_inbox_test.go:129: Send task aa-1: not implemented
+--- FAIL: TestInboxPageHoldsAtMostMaxInbox (0.02s)
+    crew_inbox_test.go:153: Send info aa-1: not implemented
+--- FAIL: TestInboxWaitBelowZeroOrAboveMaxIsClamped (5.03s)
+    crew_inbox_test.go:173: the waiter never started its timer
+--- FAIL: TestInboxLongPollWakesOnASendToTheReader (5.02s)
+    crew_inbox_test.go:217: the waiter never started its timer
+--- FAIL: TestInboxLongPollKeepsWaitingThroughOthersMessagesThenTimesOut (5.01s)
+    crew_inbox_test.go:234: the waiter never started its timer
+--- FAIL: TestInboxLongPollIgnoresAnotherCrewsSends (5.01s)
+    crew_inbox_test.go:254: the waiter never started its timer
+--- FAIL: TestInboxLongPollCancelReturnsAtOnce (5.01s)
+    crew_inbox_test.go:272: the waiter never started its timer
+--- FAIL: TestInboxNeverShowsAnotherCrewsMessages (0.01s)
+    crew_inbox_test.go:284: Send task aa-1: not implemented
+--- FAIL: TestSendStoresEveryLongKind (0.01s)
+    crew_send_test.go:15: Send task aa-1: not implemented
+--- FAIL: TestSendRefusesAnythingButANodeCredential (0.01s)
+    crew_send_test.go:26: err = not implemented (*errors.errorString), want a *bus.Error with code forbidden
+--- FAIL: TestSendWriterMustBeRegisteredInTheTokensCrew (0.01s)
+    crew_send_test.go:33: err = not implemented (*errors.errorString), want a *bus.Error with code forbidden
+--- FAIL: TestSendIDPrefixMustBeTheWriters (0.01s)
+    crew_send_test.go:45: err = not implemented (*errors.errorString), want a *bus.Error with code prefix_not_writer
+--- FAIL: TestSendReservedByIsRefused (0.01s)
+    crew_send_test.go:59: err = not implemented (*errors.errorString), want a *bus.Error with code reserved_by
+--- FAIL: TestSendByIsTheWriterUnlessViaIsTheWriter (0.01s)
+    crew_send_test.go:69: Send task aa-1: not implemented
+--- FAIL: TestSendToMustBeASessionOfTheSendersCrew (0.01s)
+    crew_send_test.go:93: CrewInbox {Reader:x Since:0x114fb2ced208 Ack:<nil> Wait:0s Kinds:[] Scope:}: not implemented
+--- FAIL: TestSendRevRules (0.01s)
+    crew_send_test.go:109: Send task aa-1: not implemented
+--- FAIL: TestSendRevCanChangeTheKind (0.01s)
+    crew_send_test.go:132: Send ask aa-1: not implemented
+--- FAIL: TestSendShortKindsAreKeyedByWriterKindAndRe (0.01s)
+    crew_send_test.go:142: Send task aa-1: not implemented
+--- FAIL: TestSendShortKindKeyIncludesTheKind (0.01s)
+    crew_send_test.go:171: Send task aa-1: not implemented
+--- FAIL: TestSendRequiredFields (0.01s)
+    crew_send_test.go:205: Send task aa-1: not implemented
+--- FAIL: TestSendRefusesTheKindsAndFieldsOutsideSlice1 (0.01s)
+    crew_send_test.go:222: err = not implemented (*errors.errorString), want a *bus.Error with code invalid
+--- FAIL: TestSendReAndSupMustNameAVisibleMessage (0.01s)
+    crew_send_test.go:228: Send task aa-1: not implemented
+--- FAIL: TestSendTextLimits (0.01s)
+    crew_send_test.go:258: Send info aa-1: not implemented
+--- FAIL: TestSendFieldShapes (0.01s)
+    crew_send_test.go:288: err = not implemented (*errors.errorString), want a *bus.Error with code invalid
+--- FAIL: TestSendWakesTheCrewsReaders (0.01s)
+    crew_send_test.go:308: send: err=not implemented woken=0, want one commit notice
+--- FAIL: TestStateAckAndNackCountOnlyFromTo (0.01s)
+    crew_state_test.go:22: Send task aa-1: not implemented
+--- FAIL: TestStateDoneCountsOnlyFromTo (0.01s)
+    crew_state_test.go:36: Send task aa-1: not implemented
+--- FAIL: TestStateSenderWhoIsAlsoTheToCanClose (0.01s)
+    crew_state_test.go:51: Send task aa-1: not implemented
+--- FAIL: TestStateSenderClosesOnlyByRevokeOrHigherRev (0.01s)
+    crew_state_test.go:59: Send task aa-1: not implemented
+--- FAIL: TestStateIsTerminalOnceDoneOrRevoked (0.01s)
+    crew_state_test.go:72: Send task aa-1: not implemented
+--- FAIL: TestStateAckedStaysAckedOnAnotherAckAndBlockedChangesNothing (0.01s)
+    crew_state_test.go:89: Send task aa-1: not implemented
+--- FAIL: TestStateCountsOnlyTheCurrentRev (0.01s)
+    crew_state_test.go:103: Send task aa-1: not implemented
+--- FAIL: TestStateIsAttributedToByNotWriter (0.01s)
+    crew_state_test.go:123: Send task aa-1: not implemented
+--- FAIL: TestStateIsStoredNotRecomputed (0.01s)
+    crew_state_test.go:140: Send task aa-1: not implemented
+--- FAIL: TestStateSupersededIsStoredOnTheOldRev (0.01s)
+    crew_state_test.go:149: Send task aa-1: not implemented
+--- FAIL: TestThreadByIDHoldsTheRootItsRepliesAndItsState (0.01s)
+    crew_thread_test.go:12: Send task aa-1: not implemented
+--- FAIL: TestThreadShowsTheLatestRevAndRepliesToEveryRev (0.01s)
+    crew_thread_test.go:26: Send task aa-1: not implemented
+--- FAIL: TestThreadByScopeListsTheRootsNewestFirst (0.01s)
+    crew_thread_test.go:42: Send info aa-1: not implemented
+--- FAIL: TestThreadByScopeUsesTheLatestRevsScope (0.01s)
+    crew_thread_test.go:58: Send info aa-1: not implemented
+--- FAIL: TestThreadNeedsExactlyOneOfIDAndScope (0.01s)
+    crew_thread_test.go:70: Send task aa-1: not implemented
+--- FAIL: TestThreadPageLimits (0.01s)
+    crew_thread_test.go:86: Send info aa-1: not implemented
+--- FAIL: TestCrewMessagesNeverCrossCrews (0.01s)
+    crew_visibility_test.go:14: Send task aa-1: not implemented
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	25.837s
+FAIL
+exit=1
+
+# RED 4 of 6: the MCP tools send, inbox and thread; the node server registers none of them yet
+# (TestInstructionsAndHints and TestCrewToolsAreTheNodesOnly pass at once: with no tool registered there is none to mark read-only and none a Duet or desk session can call)
+$ go test -count=1 -timeout 300s ./internal/hosted/web/ -run 'TestSendTool|TestInboxTool|TestThreadTool|TestCrewTools|TestToolListsPerPrincipal|TestInstructionsAndHints|TestToolSchemas'
+--- FAIL: TestSendToolStoresAndReports (0.01s)
+    tools_crew_test.go:39: send: calling "tools/call": sending "tools/call": unknown tool "send": rejected by transport: Bad Request
+--- FAIL: TestSendToolErrorCodes (0.01s)
+    tools_crew_test.go:61: send: calling "tools/call": sending "tools/call": unknown tool "send": rejected by transport: Bad Request
+--- FAIL: TestSendToolSchemaRefusesForgedAndUnknownFields (0.01s)
+    tools_crew_test.go:102: send: protocol error calling "tools/call": sending "tools/call": unknown tool "send": rejected by transport: Bad Request, want a tool error invalid
+--- FAIL: TestSendToolCrewComesFromTheToken (0.01s)
+    tools_crew_test.go:111: send: calling "tools/call": sending "tools/call": unknown tool "send": rejected by transport: Bad Request
+--- FAIL: TestInboxToolReadsAndAcks (0.01s)
+    tools_crew_test.go:120: send: calling "tools/call": sending "tools/call": unknown tool "send": rejected by transport: Bad Request
+--- FAIL: TestInboxToolErrors (0.01s)
+    tools_crew_test.go:142: send: calling "tools/call": sending "tools/call": unknown tool "send": rejected by transport: Bad Request
+--- FAIL: TestInboxToolLongPollWakes (0.32s)
+    tools_crew_test.go:176: send: calling "tools/call": sending "tools/call": unknown tool "send": rejected by transport: Bad Request
+--- FAIL: TestThreadTool (0.01s)
+    tools_crew_test.go:191: send: calling "tools/call": sending "tools/call": unknown tool "send": rejected by transport: Bad Request
+--- FAIL: TestToolListsPerPrincipal (0.02s)
+    --- FAIL: TestToolListsPerPrincipal/a_node_sees_exactly_its_nine_tools_(escalate_lands_with_Task_11b) (0.00s)
+        tools_lists_test.go:26: node tools = [answers item post relay reply status_push], want [answers inbox item post relay reply send status_push thread]
+--- FAIL: TestToolSchemasHaveNoFileFields (0.01s)
+    tools_lists_test.go:144: tools checked = 13, want 16
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/web	0.693s
+FAIL
+exit=1
+
+# RED 5 of 6 (Opus review of the slice, FIX): the crew tools behind YH_CREW_TOOLS (off by default), walled swarms refused, a blocked from
+# the to counts as acked, short kinds may carry needs, class, due, eta and dep, a bounded thread-by-scope, an inbox scan cap, a filtered
+# read that is not an ack point, reserved session names and prefixes, and a bounded rev. The changed expectation of
+# TestInboxLongPollKeepsWaitingThroughOthersMessagesThenTimesOut (next is the last message looked at, 1, not the cursor, 0) is in this commit too.
+# Stubs: Config.CrewTools fields that nothing reads, webConfig that does not pass it, bus.ReservedSession and ReservedPrefix that return
+# false, the Tx method CrewInbox returning an InboxPage with only Messages, CrewReplyCount returning 0.
+# Pass at once, by design, against the stubs (declared, as RED 4 does): TestRevUpToNineDigitsIsAccepted (the old rev bound is wider than the
+# new one, so a valid rev passes; the refusal side is TestSendRequiredFields), TestStateAckedStaysAckedOnAnotherAckAndBlocked (a regression
+# guard: no stub changes it), TestInboxWaitKeepsScanningWithoutSleepingWhileTheScanIsCapped (the stub phase still read lastSeq, so next came
+# out right; this test is rewritten in RED 6).
+$ go test -count=1 -timeout 300s ./internal/hosted/db/ -run 'TestCrewInboxScanIsBounded|TestCrewReplyCount'
+--- FAIL: TestCrewInboxScanIsBounded (0.01s)
+    crew_test.go:286: cap before the match = [true 0 false <nil>], want [false 3 true <nil>]
+    crew_test.go:286: cap exactly at the end = [false 0 false <nil>], want [false 6 true <nil>]
+    crew_test.go:286: a short history = [false 0 false <nil>], want [false 6 false <nil>]
+    crew_test.go:286: the match inside the cap = [true 0 false <nil>], want [true 6 false <nil>]
+    crew_test.go:286: a full page ends at its last match = [true 0 false <nil>], want [true 1 false <nil>]
+    crew_test.go:292: nothing after the newest = [0 0 false <nil>], want [0 6 false <nil>]
+--- FAIL: TestCrewReplyCount (0.01s)
+    crew_test.go:302: CrewReplyCount = [0 <nil>], want [1 <nil>]
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	0.204s
+FAIL
+exit=1
+
+$ go test -count=1 -timeout 300s ./internal/hosted/bus/ -run 'TestWalledSwarmIsRefused|TestResolvedBy|TestReservedSession|TestShortKindsMayCarry|TestRevUpToNine|TestFilteredRead|TestInboxScan|TestInboxWaitKeepsScanning|TestInboxLongPollKeepsWaiting|TestStateBlocked|TestStateAcked|TestThreadByScope|TestSendRequiredFields|TestCrewStoreFailure'
+--- FAIL: TestCrewStoreFailureIsInternalAndRollsBack (0.17s)
+    crew_faulty_test.go:179: err = <nil> (<nil>), want a *bus.Error with code internal
+--- FAIL: TestInboxLongPollKeepsWaitingThroughOthersMessagesThenTimesOut (0.11s)
+    crew_inbox_test.go:255: timed-out result = {r:{Messages:[] Next:0} err:<nil>}, want empty with next == the last message it looked at (1)
+--- FAIL: TestWalledSwarmIsRefusedByEveryCrewTool (0.01s)
+    crew_review_test.go:15: err = <nil> (<nil>), want a *bus.Error with code forbidden
+--- FAIL: TestResolvedByIsCheckedAgainstTheReservedAuthors (0.01s)
+    crew_review_test.go:33: err = <nil> (<nil>), want a *bus.Error with code reserved_by
+--- FAIL: TestReservedSessionNamesAndPrefixes (0.00s)
+    crew_review_test.go:40: ReservedSession("owner") = false
+    crew_review_test.go:40: ReservedSession("owner-script") = false
+    crew_review_test.go:40: ReservedSession("watcher") = false
+    crew_review_test.go:40: ReservedSession("default") = false
+    crew_review_test.go:40: ReservedSession("duet") = false
+    crew_review_test.go:40: ReservedSession("human") = false
+    crew_review_test.go:40: ReservedSession("fleet") = false
+    crew_review_test.go:40: ReservedSession("hub") = false
+    crew_review_test.go:40: ReservedSession("crew") = false
+    crew_review_test.go:40: ReservedSession("crews") = false
+    crew_review_test.go:40: ReservedSession("all") = false
+    crew_review_test.go:50: ReservedPrefix("w") = false
+    crew_review_test.go:50: ReservedPrefix("ob") = false
+    crew_review_test.go:50: ReservedPrefix("th") = false
+--- FAIL: TestShortKindsMayCarryTheEscalationFields (0.01s)
+    crew_review_test.go:65: Send blocked aa-1@1: invalid: needs (valid: empty on a short kind)
+--- FAIL: TestFilteredReadIsNotAnAckPoint (0.01s)
+    crew_review_test.go:88: kinds filter = [2 3], want [2 0]
+    crew_review_test.go:91: scope filter = 3, want 0
+--- FAIL: TestInboxScanIsBounded (0.01s)
+    crew_review_test.go:109: the first read, which finds nothing in its 3 = [1 6], want [0 3]
+    crew_review_test.go:113: the second read = [[] 6], want [[fyi] 6]
+--- FAIL: TestSendRequiredFields (0.01s)
+    crew_send_test.go:206: err = <nil> (<nil>), want a *bus.Error with code invalid
+--- FAIL: TestStateBlockedFromTheToCountsAsAckedAndFromAnyoneElseDoesNot (0.01s)
+    crew_state_test.go:98: blocked from the to: open, want acked
+--- FAIL: TestThreadByScopeListsTheRootsNewestFirst (0.01s)
+    crew_thread_test.go:47: threads = [{Root:{Seq:3 Crew:crew Created:2026-10-28 09:30:03 +0000 UTC State:open Writer:a ID:aa-3 Rev:1 Kind:info To:b Scope:s1 Needs:none Class: Due:0001-01-01 00:00:00 +0000 UTC Eta:0001-01-01 00:00:00 +0000 UTC Re: Dep: Sup: Model: By:a Via: Body:fyi Detail:} Replies:[] ReplyCount:0 State:open} {Root:{Seq:1 Crew:crew Created:2026-10-28 09:30:01 +0000 UTC State:acked Writer:a ID:aa-1 Rev:1 Kind:info To:b Scope:s1 Needs:none Class: Due:0001-01-01 00:00:00 +0000 UTC Eta:0001-01-01 00:00:00 +0000 UTC Re: Dep: Sup: Model: By:a Via: Body:fyi Detail:} Replies:[{Seq:4 Crew:crew Created:2026-10-28 09:30:04 +0000 UTC State: Writer:b ID: Rev:0 Kind:ack To:a Scope: Needs: Class: Due:0001-01-01 00:00:00 +0000 UTC Eta:0001-01-01 00:00:00 +0000 UTC Re:aa-1@1 Dep: Sup: Model: By:b Via: Body:x Detail:}] ReplyCount:0 State:acked}]
+--- FAIL: TestThreadByScopeBoundsTheResponse (0.01s)
+    crew_thread_test.go:62: by scope: replies and count = [2 0], want [0 2]
+    crew_thread_test.go:64: by id: replies and count = [2 0], want [2 2]
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.590s
+FAIL
+exit=1
+
+$ go test -count=1 -timeout 300s ./internal/hosted/web/ -run 'TestCrewToolsAreOff|TestThreadTool'
+--- FAIL: TestThreadTool (0.06s)
+    tools_crew_test.go:202: by scope: replies and reply_count = [[map[body:got it by:b class: created:2026-10-28T09:30:02Z crew:crew dep: detail: due: eta: id: kind:ack model: needs: re:aa-1@1 rev:0 scope: seq:2 state: sup: to:a via: writer:b]] <nil>], want [[] 1]
+    tools_crew_test.go:203: by id: reply_count = <nil>, want 1
+--- FAIL: TestCrewToolsAreOffUnlessEnabled (0.06s)
+    tools_crew_test.go:216: node tools with the crew tools off = [answers inbox item post relay reply send status_push thread], want [answers item post relay reply status_push]
+    tools_crew_test.go:218: send is an unknown tool = false, want true
+    tools_crew_test.go:218: inbox is an unknown tool = false, want true
+    tools_crew_test.go:218: thread is an unknown tool = false, want true
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/web	0.388s
+FAIL
+exit=1
+
+$ go test -count=1 -timeout 300s ./internal/hosted/app/ -run 'TestCrewTools|TestWebConfig|TestRegistrySetRefusals'
+--- FAIL: TestCrewToolsDefaultOffAndTakeOnAndOff (0.00s)
+    crew_config_test.go:18: "on": CrewTools=false err=<nil>, want true
+    crew_config_test.go:23: "yes": err = <nil>, want a refusal naming the variable
+    crew_config_test.go:23: "ON": err = <nil>, want a refusal naming the variable
+    crew_config_test.go:23: "1": err = <nil>, want a refusal naming the variable
+--- FAIL: TestWebConfigFollowsTheCrewToolsSwitch (0.00s)
+    crew_config_test.go:33: CrewTools=true: web config {PublicURL:https://bus.example.com ApproveOrigin:https://approve.example.com OriginAllow:[] ToolDeadline:0s Log:0x1e72f2d57260 Approve:<nil> CrewTools:false}
+--- FAIL: TestRegistrySetRefusals (0.02s)
+    registry_cmd_test.go:59: a reserved session name: code=0 out="" err=""
+    registry_cmd_test.go:59: another reserved session name: code=69 out="" err="yo-human-hosted: that prefix already belongs to another session"
+    registry_cmd_test.go:59: a reserved prefix: code=0 out="" err=""
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.258s
+FAIL
+exit=1
+
+# RED 6 of 6 (second Opus review of the slice, FIX): a capped inbox scan returns at once (the long poll no longer walks the whole history
+# in one call) and the result gains `resume`, the seq to pass as since to get past a capped window (next stays the safe ack point, so a
+# filtered read reaches a later match by resume); the inbox query's subquery bound to the crew with a (crew, writer) index, pinned by an
+# EXPLAIN QUERY PLAN test (the plan is in the failure below); reply_count by id is the true count, not the 200-reply page; and the capped
+# long-poll test now fails within 5 s instead of hanging (it goes through pollInbox and inboxWithin and asserts no timer started).
+# Stubs: InboxResult.Resume exists and nothing sets it; inboxArgs and the db test helper InboxPlan are in place; the web tool has no
+# resume field yet. The query, the migration and Threads are unchanged.
+$ go test -count=1 -timeout 300s ./internal/hosted/db/ -run 'TestCrewInboxQueryPlan|TestCrewInboxScanIsBounded'
+--- FAIL: TestCrewInboxQueryPlan (0.16s)
+    crew_test.go:308: inbox query plan:
+        5<-0 SEARCH crew_messages USING INDEX crew_messages_by_crew (crew=? AND seq>? AND seq<?)
+        23<-0 LIST SUBQUERY 2
+        26<-23 SCAN json_each VIRTUAL TABLE INDEX 1:
+        35<-23 CREATE BLOOM FILTER
+        49<-0 CORRELATED LIST SUBQUERY 1
+        52<-49 SEARCH r USING INDEX crew_messages_by_scope (crew=?)
+    crew_test.go:310: the inbox query has a correlated subquery:
+        5<-0 SEARCH crew_messages USING INDEX crew_messages_by_crew (crew=? AND seq>? AND seq<?)
+        23<-0 LIST SUBQUERY 2
+        26<-23 SCAN json_each VIRTUAL TABLE INDEX 1:
+        35<-23 CREATE BLOOM FILTER
+        49<-0 CORRELATED LIST SUBQUERY 1
+        52<-49 SEARCH r USING INDEX crew_messages_by_scope (crew=?)
+    crew_test.go:313: the roots the reader wrote are not found by the (crew, writer) index:
+        5<-0 SEARCH crew_messages USING INDEX crew_messages_by_crew (crew=? AND seq>? AND seq<?)
+        23<-0 LIST SUBQUERY 2
+        26<-23 SCAN json_each VIRTUAL TABLE INDEX 1:
+        35<-23 CREATE BLOOM FILTER
+        49<-0 CORRELATED LIST SUBQUERY 1
+        52<-49 SEARCH r USING INDEX crew_messages_by_scope (crew=?)
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	0.536s
+FAIL
+exit=1
+
+$ go test -count=1 -timeout 300s ./internal/hosted/bus/ -run 'TestInboxScanIsBounded|TestInboxCappedScan|TestFilteredRead|TestThreadByID'
+--- FAIL: TestFilteredReadIsNotAnAckPoint (0.01s)
+    crew_review_test.go:89: kinds filter = [2 0 0], want [2 0 3]
+--- FAIL: TestInboxScanIsBounded (0.01s)
+    crew_review_test.go:110: the first read, which finds nothing in its 3 = [0 3 0], want [0 3 3]
+    crew_review_test.go:114: the second read = [[] 3 0], want [[fyi] 6 6]
+--- FAIL: TestInboxCappedScanReturnsAtOnceEvenWithAWait (0.01s)
+    crew_review_test.go:131: the capped read = [<nil> 1 6 0 0], want [<nil> 0 3 3 0]
+    crew_review_test.go:134: the read after the cap = [<nil> 1 0 0], want [<nil> 1 6 0]
+    crew_review_test.go:140: the timed-out wait = [<nil> 0 6 0], want [<nil> 0 6 6]
+--- FAIL: TestFilteredReadPastACappedWindowReachesALaterMatch (0.02s)
+    crew_review_test.go:155: the first window = [0 0 0], want [0 0 3]
+    crew_review_test.go:158: the next window = [0 0 0], want [1 3 6]
+--- FAIL: TestThreadByIDReplyCountIsTheTrueCount (0.11s)
+    crew_review_test.go:169: replies and reply_count = [200 200], want [200 201]
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.357s
+FAIL
+exit=1
+
+$ go test -count=1 -timeout 300s ./internal/hosted/web/ -run 'TestInboxToolReadsAndAcks'
+--- FAIL: TestInboxToolReadsAndAcks (0.07s)
+    tools_crew_test.go:130: resume is the seq to carry on from = <nil>, want 2
+    tools_crew_test.go:132: a filtered read's next and resume = [0 <nil>], want [0 2]
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/web	0.319s
+FAIL
+exit=1
+
+# After the fix (migration 0006 gains crew_messages_by_writer, the subquery binds the crew): the same test, passing, and its plan
+$ go test -count=1 -v ./internal/hosted/db/ -run 'TestCrewInboxQueryPlan'
+=== RUN   TestCrewInboxQueryPlan
+    crew_test.go:308: inbox query plan:
+        5<-0 SEARCH crew_messages USING INDEX crew_messages_by_crew (crew=? AND seq>? AND seq<?)
+        24<-0 LIST SUBQUERY 1
+        28<-24 SEARCH r USING INDEX crew_messages_by_writer (crew=? AND writer=?)
+        41<-24 CREATE BLOOM FILTER
+        53<-0 LIST SUBQUERY 2
+        56<-53 SCAN json_each VIRTUAL TABLE INDEX 1:
+        65<-53 CREATE BLOOM FILTER
+--- PASS: TestCrewInboxQueryPlan (0.04s)
+PASS
+ok  	github.com/Exploded-views/yo-human/internal/hosted/db	0.246s
+exit=0
+

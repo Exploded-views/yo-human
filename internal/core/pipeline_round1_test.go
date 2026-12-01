@@ -12,6 +12,7 @@ import (
 
 	"github.com/Exploded-views/yo-human/internal/channel"
 	"github.com/Exploded-views/yo-human/internal/channel/channeltest"
+	"github.com/Exploded-views/yo-human/internal/config"
 	"github.com/Exploded-views/yo-human/internal/core"
 	"github.com/Exploded-views/yo-human/internal/store"
 )
@@ -150,6 +151,63 @@ func TestSendThatRanHalfTheDeadlineCountsAsAFailure(t *testing.T) {
 	e.notify("page")
 	if got, ok := attempts(t, e)["M001.a"]; !ok || got != 1 {
 		t.Errorf("Attempts = %d (queued %v); want 1, so a provider that always hangs still reaches the dead letter", got, ok)
+	}
+}
+
+func TestHangingSendStartedLateStillCountsAsAFailure(t *testing.T) {
+	e := newEnv(t, levelsCfg(400*time.Millisecond, page(retry5, "a")), map[string]channel.Capabilities{"a": human})
+	e.fakes["a"].SendFunc = func(c context.Context, _ channel.Message, _ channel.SendSpec) (channel.Receipt, error) {
+		<-c.Done() // a provider that always hangs
+		return channel.Receipt{}, c.Err()
+	}
+	// The send started late (the deadline covers the whole call) and hung to the deadline: it had
+	// its whole window, so it counts. 250ms of 400ms leaves 150ms, well above the eighth-of-the-deadline
+	// floor, and wide margins keep a slow runner from pushing it below.
+	core.AfterEnqueue(e.p, func() { time.Sleep(250 * time.Millisecond) })
+	e.notify("page")
+	if got, ok := attempts(t, e)["M001.a"]; !ok || got != 1 {
+		t.Errorf("Attempts = %d (queued %v); want 1: a send that hung to the deadline had its whole window, however late it started", got, ok)
+	}
+}
+
+func TestSendGivenNoTimeIsReleasedNotCounted(t *testing.T) {
+	// A send that started with no time left (or a few milliseconds) was not given a fair window,
+	// whatever share of it ran: it is released with no attempt spent. Counting it would send a
+	// healthy channel straight to the dead letter when retry.times is 0.
+	for name, c := range map[string]struct{ took, budget time.Duration }{
+		"zero":     {0, 0},
+		"negative": {0, -5 * time.Millisecond},
+		"a few ms": {2 * time.Millisecond, 2 * time.Millisecond},
+	} {
+		t.Run(name, func(t *testing.T) {
+			noRetry := config.Retry{Every: 60 * time.Second, Times: 0}
+			e := newEnv(t, levelsCfg(400*time.Millisecond, page(noRetry, "a")), map[string]channel.Capabilities{"a": human})
+			enqueueRaw(t, e, "X1.a", `{"instance":"a","fingerprint":"`+core.FingerprintOf(e.cfg.Channels["a"])+`","message":{"level":"page"}}`)
+			if err := core.SettleTransient(e.p, "X1.a", c.took, c.budget); err != nil {
+				t.Fatal(err)
+			}
+			if got, ok := attempts(t, e)["X1.a"]; !ok || got != 0 {
+				t.Errorf("Attempts = %d (queued %v); want 0, still queued: a send given no time is not the channel's failure", got, ok)
+			}
+			if _, _, dead := e.counts(); dead != 0 {
+				t.Errorf("dead = %d; want 0", dead)
+			}
+		})
+	}
+}
+
+func TestSendBudgetWithoutACallDeadlineIsTheConfiguredDeadline(t *testing.T) {
+	e := newEnv(t, levelsCfg(400*time.Millisecond, page(retry5, "a")), map[string]channel.Capabilities{"a": human})
+	if got := core.SendBudget(context.Background(), e.p, time.Now()); got != 400*time.Millisecond {
+		t.Errorf("budget = %v; want the configured deadline when the context has none", got)
+	}
+	// The context's deadline is tighter than the configured one: the budget is what the context
+	// leaves, never the configured Deadline. started is fixed, so the answer does not depend on the clock.
+	started := time.Now()
+	ctx, cancel := context.WithDeadline(context.Background(), started.Add(100*time.Millisecond))
+	defer cancel()
+	if got := core.SendBudget(ctx, e.p, started); got != 100*time.Millisecond {
+		t.Errorf("budget = %v; want the 100ms the context leaves, not the configured %v", got, e.cfg.Deadline)
 	}
 }
 
