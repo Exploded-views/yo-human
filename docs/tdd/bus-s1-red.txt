@@ -369,3 +369,19 @@ FAIL	github.com/Exploded-views/yo-human/internal/hosted/web	0.319s
 FAIL
 exit=1
 
+# After the fix (migration 0006 gains crew_messages_by_writer, the subquery binds the crew): the same test, passing, and its plan
+$ go test -count=1 -v ./internal/hosted/db/ -run 'TestCrewInboxQueryPlan'
+=== RUN   TestCrewInboxQueryPlan
+    crew_test.go:308: inbox query plan:
+        5<-0 SEARCH crew_messages USING INDEX crew_messages_by_crew (crew=? AND seq>? AND seq<?)
+        24<-0 LIST SUBQUERY 1
+        28<-24 SEARCH r USING INDEX crew_messages_by_writer (crew=? AND writer=?)
+        41<-24 CREATE BLOOM FILTER
+        53<-0 LIST SUBQUERY 2
+        56<-53 SCAN json_each VIRTUAL TABLE INDEX 1:
+        65<-53 CREATE BLOOM FILTER
+--- PASS: TestCrewInboxQueryPlan (0.04s)
+PASS
+ok  	github.com/Exploded-views/yo-human/internal/hosted/db	0.246s
+exit=0
+

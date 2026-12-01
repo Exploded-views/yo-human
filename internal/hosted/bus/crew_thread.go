@@ -45,11 +45,9 @@ func threads(x Tx, crew, id, scope string) ([]CrewThread, error) {
 	out := make([]CrewThread, 0, len(roots))
 	for _, root := range roots {
 		t := CrewThread{Root: root, State: root.State}
-		if id == "" {
-			t.ReplyCount, err = x.CrewReplyCount(crew, root.ID) // by scope: the count only, so one call stays small
-		} else {
+		t.ReplyCount, err = x.CrewReplyCount(crew, root.ID) // the true count, whatever the page holds
+		if err == nil && id != "" {                         // by scope the count only, so one call stays small
 			t.Replies, err = x.CrewReplies(crew, root.ID, MaxReplies)
-			t.ReplyCount = len(t.Replies)
 		}
 		if err != nil {
 			return nil, err

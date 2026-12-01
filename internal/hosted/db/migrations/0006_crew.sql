@@ -53,6 +53,7 @@ CREATE INDEX crew_messages_by_crew ON crew_messages (crew, seq);
 CREATE INDEX crew_messages_by_to ON crew_messages (crew, to_session, seq);
 CREATE INDEX crew_messages_by_re ON crew_messages (crew, re_id, seq);
 CREATE INDEX crew_messages_by_scope ON crew_messages (crew, scope) WHERE id <> '';
+CREATE INDEX crew_messages_by_writer ON crew_messages (crew, writer) WHERE id <> '';
 CREATE INDEX crew_messages_short ON crew_messages (crew, writer, kind, re) WHERE id = '';
 
 -- Only the derived state of a row may change, and no row is deleted.

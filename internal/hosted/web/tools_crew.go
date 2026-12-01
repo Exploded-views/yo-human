@@ -14,7 +14,7 @@ import (
 func (s *service) crewTools(srv *mcp.Server, b *bus.Bus) {
 	addTool(s, srv, "send", "Send an envelope message to a session of your own crew: kinds task, ask, answer, info (with an id and a rev) and ack, done, nack, revoke, blocked (with re, and no id). writer is the sending session, registered in your crew, and an id's prefix must be its own. A higher rev supersedes; the same rev with the same content changes nothing.",
 		false, nil, func(ctx context.Context, p bus.Principal, in sendIn) (any, error) { return crewSend(ctx, b, p, in) })
-	addTool(s, srv, "inbox", "Read the direct lane of one session of your crew: messages addressed to reader, and replies in threads it wrote, after since (or after its stored cursor). Reading moves nothing; ack moves the reader's stored cursor to that seq, never lower. With wait_seconds it waits for news.",
+	addTool(s, srv, "inbox", "Read the direct lane of one session of your crew: messages addressed to reader, and replies in threads it wrote, after since (or after its stored cursor). Reading moves nothing; ack moves the reader's stored cursor to that seq, never lower. One call looks at a bounded number of messages and may return none: pass resume as since to carry on (next is the safe point to ack). With wait_seconds it waits for news.",
 		true, inboxWait, func(ctx context.Context, p bus.Principal, in inboxIn) (any, error) { return crewInbox(ctx, b, p, in) })
 	addTool(s, srv, "thread", "Read the thread of one message id, or the threads of one scope, in your crew: the root at its latest rev, the messages naming it in re, and its derived state (open, acked, done, revoked or superseded).",
 		true, nil, func(ctx context.Context, p bus.Principal, in threadIn) (any, error) {
@@ -130,7 +130,7 @@ func crewSend(ctx context.Context, b *bus.Bus, p bus.Principal, in sendIn) (any,
 
 type inboxIn struct {
 	Reader      string   `json:"reader" jsonschema:"a session registered in your crew"`
-	Since       *int64   `json:"since,omitempty" jsonschema:"read after this seq, instead of after the reader's stored cursor; 0 or more"`
+	Since       *int64   `json:"since,omitempty" jsonschema:"read after this seq, instead of after the reader's stored cursor; 0 or more, such as the resume of a previous result"`
 	Ack         *int64   `json:"ack,omitempty" jsonschema:"move the reader's stored cursor to this seq (never lower, never past the newest in your crew); 0 or more"`
 	WaitSeconds int      `json:"wait_seconds,omitempty" jsonschema:"0 to 25: how long to wait for news when there is none"`
 	Kinds       []string `json:"kinds,omitempty" jsonschema:"only these kinds"`
@@ -141,6 +141,7 @@ type crewInboxOut struct {
 	envelope
 	Messages []crewMsgWire `json:"messages"`
 	Next     int64         `json:"next"`
+	Resume   int64         `json:"resume"`
 }
 
 // inboxWait is the part of an inbox call's deadline that is its own wait, clamped to what the bus
@@ -162,7 +163,7 @@ func crewInbox(ctx context.Context, b *bus.Bus, p bus.Principal, in inboxIn) (an
 	if err != nil {
 		return nil, err
 	}
-	return crewInboxOut{v1(), crewMsgsOf(res.Messages), res.Next}, nil
+	return crewInboxOut{v1(), crewMsgsOf(res.Messages), res.Next, res.Resume}, nil
 }
 
 type threadIn struct {

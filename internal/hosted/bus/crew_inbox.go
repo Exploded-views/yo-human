@@ -11,12 +11,13 @@ import (
 // after the cursor, oldest first, at most MaxInbox. The cursor is Since when it is set, else the
 // reader's stored cursor. Reading moves nothing: only Ack moves the stored cursor, to the seq
 // given (never lower, never past the crew's newest). A read looks at no more than MaxInboxScan of
-// the crew's messages, those it skips included. Next is how far the read got (the last seq
-// returned, or the last it looked at, or the cursor): acking it never skips a message addressed
-// to the reader. With kinds or scope set, Next is the cursor the read started from instead, since
-// the filter hid messages the reader has not seen: to page, pass the last message's seq as Since.
-// With Wait above zero (capped at MaxWait) and nothing new, it blocks until a
-// commit in the crew or the wait ends, as Answers does. The reader must be registered in the
+// the crew's messages, those it skips included, and a capped scan ends the call at once, wait or no
+// wait. Resume is how far the read got (the last seq returned, or the last it looked at, or the
+// cursor): pass it as Since to carry on. Next is the safe point to ack: Resume, so acking it never
+// skips a message addressed to the reader; with kinds or scope set it is the cursor the read
+// started from instead, since the filter hid messages the reader has not seen, and a filtered read
+// gets past a capped window by Resume. With Wait above zero (capped at MaxWait) and nothing new,
+// it blocks until a commit in the crew or the wait ends, as Answers does. The reader must be registered in the
 // caller's crew. A message of another crew is never returned, by any path.
 func (b *Bus) CrewInbox(ctx context.Context, p Principal, q InboxQuery) (InboxResult, error) {
 	if e := b.crewNode(p, "read your crew's inbox"); e != nil {
@@ -114,11 +115,10 @@ func (b *Bus) waitInbox(ctx context.Context, r InboxRead, wait time.Duration) (I
 			return InboxResult{}, err
 		}
 		r.After = page.Through
-		switch {
-		case len(page.Messages) > 0 || wait == 0:
-			return InboxResult{Messages: page.Messages, Next: next(page.Through)}, nil
-		case page.Capped:
-			continue // the scan cap ended the look with more to look at: no reason to sleep
+		// The cap ends the call, as answers does: one call looks at no more than the cap, so a long
+		// history is never walked in one transaction chain; Resume says where to carry on.
+		if len(page.Messages) > 0 || wait == 0 || page.Capped {
+			return InboxResult{Messages: page.Messages, Next: next(page.Through), Resume: page.Through}, nil
 		}
 		if fired == nil {
 			fired, stop = b.timer(wait)
@@ -126,7 +126,7 @@ func (b *Bus) waitInbox(ctx context.Context, r InboxRead, wait time.Duration) (I
 		select {
 		case <-wake:
 		case <-fired:
-			return InboxResult{Messages: []CrewMessage{}, Next: next(r.After)}, nil
+			return InboxResult{Messages: []CrewMessage{}, Next: next(r.After), Resume: r.After}, nil
 		case <-ctx.Done():
 			return InboxResult{}, ctx.Err()
 		}

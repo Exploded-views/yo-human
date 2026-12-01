@@ -106,7 +106,7 @@ const inboxScanQuery = `SELECT COALESCE(MAX(seq), 0), COUNT(*) FROM
 	(SELECT seq FROM crew_messages WHERE crew = ? AND seq > ? ORDER BY seq LIMIT ?)`
 
 const inboxQuery = selCrew + `WHERE crew = ? AND seq > ? AND seq <= ? AND writer <> ?
-	AND (to_session = ? OR re_id IN (SELECT r.id FROM crew_messages r WHERE r.crew = crew_messages.crew AND r.writer = ? AND r.id <> ''))
+	AND (to_session = ? OR re_id IN (SELECT r.id FROM crew_messages r WHERE r.crew = ? AND r.writer = ? AND r.id <> ''))
 	AND (? = '[]' OR kind IN (SELECT value FROM json_each(?)))
 	AND (? = '' OR scope = ?)
 	ORDER BY seq LIMIT ?`
@@ -118,7 +118,7 @@ func inboxArgs(q bus.InboxRead, bound int64) []any {
 		raw, _ := json.Marshal(q.Kinds) // cannot fail: a list of strings
 		kinds = string(raw)
 	}
-	return []any{q.Crew, q.After, bound, q.Reader, q.Reader, q.Reader, kinds, kinds, q.Scope, q.Scope, q.Limit}
+	return []any{q.Crew, q.After, bound, q.Reader, q.Reader, q.Crew, q.Reader, kinds, kinds, q.Scope, q.Scope, q.Limit}
 }
 
 // CrewInbox lists the messages addressed to the reader, or naming a root the reader wrote in re,
