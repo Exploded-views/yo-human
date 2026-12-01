@@ -57,3 +57,15 @@ FAIL refused: a port over 65535: want exit 78, got 137 (timed out: 1)
 FAIL refused: a port over 65535: a child started
 hosted_entrypoint_host_test: 2 failure(s)
 exit=1
+
+## m9 the YH_LISTEN_APPROVE port refusal removed (port compared with the literal nope); baseline passes, exit=0
+scripts/hosted_entrypoint_host_test.sh: line 97: 47717 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: the default approval port (8080): want exit 78, got 137 (timed out: 1)
+FAIL refused: the default approval port (8080): a child started
+FAIL refused: the default approval port: the message does not name YH_OVERLAY_FORWARD and YH_LISTEN_APPROVE
+scripts/hosted_entrypoint_host_test.sh: line 97: 60222 Killed: 9               env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$@" /bin/sh "$EP" > "$O/ep.out" 2>&1
+FAIL refused: the approval port, set: want exit 78, got 137 (timed out: 1)
+FAIL refused: the approval port, set: a child started
+FAIL refused: the approval port, set: the message does not name YH_OVERLAY_FORWARD and YH_LISTEN_APPROVE
+hosted_entrypoint_host_test: 6 failure(s)
+exit=1
