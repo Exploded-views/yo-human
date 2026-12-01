@@ -211,7 +211,7 @@ run() {
   : >"$t/curl.log"
   : >"$t/pids"
   : >"$t/legacy"
-  env PATH="$t/curlbin:$t/stubbin:$PATH" CURL_LOG="$t/curl.log" STUB_PIDS="$t/pids" STUB_LEGACY="$t/legacy" YH_DRILL_SYNC_WINDOW=2 "$@" "$tsh" "$script" >"$t/out" 2>"$t/err"
+  env PATH="$t/curlbin:$t/stubbin:$PATH" CURL_LOG="$t/curl.log" STUB_PIDS="$t/pids" STUB_LEGACY="$t/legacy" "$@" "$tsh" "$script" >"$t/out" 2>"$t/err"
   got=$?
   if [ "$got" = 2 ] && grep -q 'own process group' "$t/err"; then
     fail "$name: under $tsh the drill cannot start litestream in its own process group (no setsid, no perl)"

@@ -21,8 +21,7 @@
 # Test hooks: YH_DRILL_BIN (the server binary, default dist/yo-human-hosted), YH_DRILL_ITEMS (how
 # many items to post, default 3; the check still wants 3), YH_DRILL_PORT_BASE (the first MCP port to
 # try), YH_DRILL_READY_SECS and YH_DRILL_STOP_SECS (the readiness and TERM budgets, default 20),
-# YH_DRILL_SYNC_WINDOW (seconds the replica must stay unchanged before litestream is stopped,
-# default 3) and YH_DRILL_SYNC_SECS (the budget for that, default 30).
+# and YH_DRILL_SYNC_SECS (the budget for the replica's first file, default 30).
 # Exit: 0 the drill passed, 1 it failed, 2 usage, or litestream, curl, the binary or a way to start
 # a process group is missing.
 set -u
@@ -40,9 +39,8 @@ case $bin in *[[:space:]]*) echo "hosted_restore_drill: $bin has white space in 
 items=${YH_DRILL_ITEMS:-3}
 ready_secs=${YH_DRILL_READY_SECS:-20}
 stop_secs=${YH_DRILL_STOP_SECS:-20}
-sync_window=${YH_DRILL_SYNC_WINDOW:-3}
 sync_secs=${YH_DRILL_SYNC_SECS:-30}
-case $items$ready_secs$stop_secs$sync_window$sync_secs in '' | *[!0-9]*) echo "hosted_restore_drill: the YH_DRILL_ numbers must be digits" >&2; exit 2 ;; esac
+case $items$ready_secs$stop_secs$sync_secs in '' | *[!0-9]*) echo "hosted_restore_drill: the YH_DRILL_ numbers must be digits" >&2; exit 2 ;; esac
 want=3
 
 umask 077
@@ -115,22 +113,19 @@ wait_ok() {
   done
 }
 
-# wait_synced: litestream 0.5.17 syncs on its interval (1 s) and not at shutdown, so a TERM right after
-# the last write leaves an empty replica. Wait until the replica holds a file and its listing has not
-# changed for sync_window seconds (default 3, at least two sync intervals), while litestream is alive.
+# wait_synced: wait until the replica holds a file. litestream 0.5.17 does sync at shutdown, but only
+# a database it has initialised, which happens at its first sync tick (about 1 s after it starts: its
+# debug log says "db not ready: page size not initialized" until then). A TERM before that
+# replicates nothing, and the restore finds no backup. A file in the replica proves the first tick
+# and an upload happened; the shutdown sync then carries the rest, and the restore and the check
+# below are the proof of that.
 wait_synced() {
   n=0
-  same=0
-  last=
-  while :; do
-    sig=$(ls -lR "$tmp/replica" 2>/dev/null)
-    if [ -n "$(find "$tmp/replica" -type f 2>/dev/null)" ] && [ "$sig" = "$last" ]; then same=$((same + 1)); else same=0; fi
-    last=$sig
-    [ "$same" -lt "$sync_window" ] || return 0
-    alive "$pid" || fail "litestream exited before the replica caught up"
+  until [ -n "$(find "$tmp/replica" -type f 2>/dev/null)" ]; do
+    alive "$pid" || fail "litestream exited before it wrote to the replica"
     n=$((n + 1))
-    [ "$n" -lt "$sync_secs" ] || fail "the replica did not catch up in $sync_secs s"
-    sleep 1
+    [ "$n" -lt $((sync_secs * 2)) ] || fail "litestream wrote nothing to the replica in $sync_secs s"
+    sleep 0.5
   done
 }
 
