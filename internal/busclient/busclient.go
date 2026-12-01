@@ -22,10 +22,11 @@ import (
 
 // Error codes the client itself raises. Every other code is the bus's own, passed through by name.
 const (
-	CodeUnreachable = "unreachable" // dial, TLS or a non-2xx answer
-	CodeTimeout     = "timeout"     // the deadline passed; a write may have committed
-	CodeProtocol    = "protocol"    // the answer was not the MCP shape
-	CodeUnknownTool = "unknown_tool"
+	CodeUnreachable  = "unreachable" // dial, TLS or a non-2xx answer other than 401 and 403
+	CodeTimeout      = "timeout"     // the deadline passed; a write may have committed
+	CodeProtocol     = "protocol"    // the answer was not the MCP shape
+	CodeUnknownTool  = "unknown_tool"
+	CodeUnauthorized = "unauthorized"
 )
 
 // maxReply caps what is read of one answer.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -198,7 +199,7 @@ func TestOtherRPCErrorIsProtocol(t *testing.T) {
 }
 
 func TestNon2xxIsUnreachable(t *testing.T) {
-	for _, status := range []int{401, 403, 404, 413, 500, 502, 302} {
+	for _, status := range []int{404, 413, 500, 502, 302} {
 		c := serve(t, func(w http.ResponseWriter, r *http.Request) {
 			if status == 302 {
 				http.Redirect(w, r, "https://elsewhere.example/mcp", status)
@@ -209,6 +210,20 @@ func TestNon2xxIsUnreachable(t *testing.T) {
 		})
 		_, err := c.Call(context.Background(), "post", nil)
 		if be := asErr(t, err); be.Code != busclient.CodeUnreachable {
+			t.Errorf("status %d: got %+v", status, be)
+		}
+	}
+}
+
+// A refused credential is the human's to fix, and nothing can have committed.
+func TestRefusedTokenIsUnauthorized(t *testing.T) {
+	for _, status := range []int{401, 403} {
+		c := serve(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) })
+		_, err := c.Call(context.Background(), "post", nil)
+		be := asErr(t, err)
+		wantWhat := fmt.Sprintf("the bus refused the token (HTTP %d)", status)
+		wantFix := "tell the human: the node token is revoked, expired or not a node token; they issue a fresh one and store it with `yo-human secret set yh-bus-token`"
+		if be.Code != busclient.CodeUnauthorized || be.What != wantWhat || be.Fix != wantFix {
 			t.Errorf("status %d: got %+v", status, be)
 		}
 	}

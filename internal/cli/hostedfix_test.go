@@ -70,6 +70,26 @@ func TestHostedUnreachablePostAdvisesTheSameHandle(t *testing.T) {
 	mustContain(t, "json", r.out, "same --handle")
 }
 
+// A refused token is the human's to fix, and a refused request cannot have committed: exit 78, no retry.
+func TestHostedRefusedTokenIsAConfigProblemWithNoRetryNote(t *testing.T) {
+	for _, status := range []int{401, 403} {
+		s := hostedSandbox(t, newFakeBus(t, httpStatus(status)))
+		r := s.do("", "post", "--hosted", "--handle", "h1", "--severity", "low", "--urgency", "digest", "--title", "T")
+		r.fails(t, "post", ExitConfig, "the bus refused the token")
+		mustContain(t, "stderr", r.err, "yo-human secret set yh-bus-token")
+		mustNotContain(t, "stderr", r.err, "same --handle", "may have committed")
+	}
+}
+
+func TestHostedMalformedTimeoutNamesTheUnitsAndTheRange(t *testing.T) {
+	s := hostedSandbox(t, newFakeBus(t, structured(`{"v":1}`)))
+	for _, bad := range []string{"10", "soon", "5 s", ""} {
+		r := s.do("", "item", "--hosted", "i1", "--timeout", bad)
+		r.fails(t, "--timeout "+bad, ExitUsage, "--timeout needs a duration with a unit")
+		mustContain(t, "stderr", r.err, "1s to 60s")
+	}
+}
+
 func TestHostedTimeoutSaysItOnce(t *testing.T) {
 	old := hostedTimeout
 	hostedTimeout = 50 * time.Millisecond

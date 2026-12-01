@@ -177,5 +177,5 @@ func TestHostedRefusalsFromTheRealBus(t *testing.T) {
 	s.do("", "call", "--hosted", "record_answer", "--args-json", `{}`).fails(t, "unknown tool", ExitFailed, "bus unknown_tool")
 	// a wrong token is a 401 at the door.
 	t.Setenv("YH_BUS_TOKEN", "yhn_not_a_token")
-	s.do("", "item", "--hosted", "nope").fails(t, "wrong token", ExitFailed, "HTTP 401")
+	s.do("", "item", "--hosted", "nope").fails(t, "wrong token", ExitConfig, "HTTP 401")
 }

@@ -342,7 +342,9 @@ func TestHostedExitCodes(t *testing.T) {
 		{"stale_revision", busError("stale_revision"), ExitFailed, "stale_revision"},
 		{"made up", busError("a_code_from_the_future"), ExitFailed, "a_code_from_the_future"},
 		{"unknown tool", rpcUnknownTool, ExitFailed, "unknown_tool"},
-		{"http 401", httpStatus(401), ExitFailed, "unreachable"},
+		{"http 401", httpStatus(401), ExitConfig, "unauthorized"},
+		{"http 403", httpStatus(403), ExitConfig, "unauthorized"},
+		{"http 404", httpStatus(404), ExitFailed, "unreachable"},
 		{"http 500", httpStatus(500), ExitFailed, "unreachable"},
 		{"garbage", garbageReply, ExitInternal, "protocol"},
 	}
