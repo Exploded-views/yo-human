@@ -26,3 +26,6 @@ exit=1
 FAIL value-reply-push-longer: want exit 1, got 0
 hosted_placeholders_test: 1 failure(s)
 exit=1
+
+# Note (review yh-fenits-fffd3fb): the line-3 note above refers to the fu-yhh-25 round, where no
+# partial-set mutant existed; the E3 name was reused in fu-yhh-28 for the key-prefix mutant just above.
