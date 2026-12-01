@@ -219,6 +219,3 @@ func (d *DB) RevokeDesk(at time.Time) (starters, desks int, err error) {
 	}
 	return starters, desks, nil
 }
-
-// RevokeDuet is Task 10's: with no OAuth stores yet there is no Duet token to revoke.
-func (d *DB) RevokeDuet(time.Time) (int, error) { return 0, nil }

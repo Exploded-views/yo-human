@@ -20,8 +20,24 @@ type fakeStore struct {
 	starters map[string]bus.Starter
 	desks    map[string]bus.Desk
 	access   map[string]bus.Access
+	portal   *bus.DuetPortal // the one portal row, live or revoked
 	touches  []string
 	err      error
+}
+
+func (f *fakeStore) LiveDuetPortal() (bus.DuetPortal, bool, error) {
+	if f.portal == nil || !f.portal.Revoked.IsZero() {
+		return bus.DuetPortal{}, false, f.err
+	}
+	return *f.portal, true, f.err
+}
+
+func (f *fakeStore) TouchDuetPortal(name string, at time.Time) error {
+	f.touches = append(f.touches, "portal:"+name)
+	if f.portal != nil {
+		f.portal.LastUsed = at
+	}
+	return f.err
 }
 
 func newStore() *fakeStore {

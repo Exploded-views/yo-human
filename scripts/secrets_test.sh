@@ -201,9 +201,10 @@ newrepo staged-fake
 printf 'secret_key = "R0UTING-KEY-FAKE"\n' >fixture.txt && git add fixture.txt
 check staged-fake-word 0 --staged
 
-# Each token the bus mints (node, OAuth access, refresh, desk starter, desk human, executor) is
-# caught by the yo-human-token rule by name, and the token never appears in the output.
-for k in n a r d h x; do
+# Each token the bus mints (node, OAuth access, refresh, desk starter, desk human, executor,
+# Duet portal) is caught by the yo-human-token rule by name, and the token never appears in the
+# output.
+for k in n a r d h x q; do
   newrepo "token-yh$k"
   printf 'BUS_TOKEN=yh%s_%s\n' "$k" "$(LC_ALL=C tr -dc 'a-z2-7' </dev/urandom | head -c 52)" >bus.env
   git add bus.env && git commit -q -m token
@@ -214,9 +215,9 @@ for k in n a r d h x; do
   }
 done
 
-# Not tokens: an unknown prefix (yhq_) and a known one a character short. No word that the
+# Not tokens: an unknown prefix (yhz_) and a known one a character short. No word that the
 # generic rule keys on, so a finding here is the yo-human-token rule overreaching.
-for c in "yhq_:52" "yhn_:51"; do
+for c in "yhz_:52" "yhn_:51" "yhq_:51"; do
   newrepo "not-token-${c%%:*}${c#*:}"
   printf 'ref %s%s\n' "${c%%:*}" "$(LC_ALL=C tr -dc 'a-z2-7' </dev/urandom | head -c "${c#*:}")" >notes.txt
   git add notes.txt && git commit -q -m note

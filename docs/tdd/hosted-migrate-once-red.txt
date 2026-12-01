@@ -1,0 +1,17 @@
+# F1p perf RED, 2026-12-01T05:03:13Z: migrations still apply one transaction each; the test seam (migrationCommitted, migrateWith) is added, behaviour unchanged
+$ go test -race -run "TestFreshMigrationCommitsOnce|TestFailingMigrationLeavesTheStartingVersion" ./internal/hosted/db/
+--- FAIL: TestFreshMigrationCommitsOnce (0.13s)
+    migrate_internal_test.go:44: 8 commits for 8 migrations, want 1
+--- FAIL: TestFailingMigrationLeavesTheStartingVersion (0.01s)
+    migrate_internal_test.go:67: user_version = 2 after the failure, want 0
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	0.331s
+FAIL
+
+# F1p perf follow-up RED, 2026-12-01T05:11:29Z: a database already at the latest version must open without a write transaction (Opus advisory: an admin open waited up to 5 s behind serve)
+$ go test -race -run TestCurrentDatabaseOpensWithoutTheWriteLock ./internal/hosted/db/
+--- FAIL: TestCurrentDatabaseOpensWithoutTheWriteLock (5.21s)
+    migrate_internal_test.go:108: migrate of a current database behind a writer: db: migrate: database is locked (5) (SQLITE_BUSY)
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	5.391s
+FAIL

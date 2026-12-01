@@ -48,49 +48,71 @@ func loadMigrations() ([]migration, error) {
 	return ms, nil
 }
 
-// migrate brings the database to the latest user_version, each migration in its own
-// transaction. A database newer than this binary is refused.
+// migrate brings the database to the latest user_version in one transaction (one commit, one
+// fsync). A database newer than this binary is refused.
 func migrate(ctx context.Context, d *sql.DB) error {
 	ms, err := loadMigrations()
 	if err != nil {
 		return err
 	}
+	return migrateWith(ctx, d, ms)
+}
+
+// migrationCommitted is a test seam: nil in production, a test sets it to count commits.
+var migrationCommitted func()
+
+// migrateWith applies every migration above the current user_version, in order, in one
+// transaction: all of them or none, and the version moves only with the commit.
+func migrateWith(ctx context.Context, d *sql.DB, ms []migration) error {
+	// Fast path: no transaction, so an open of a current database never waits for a writer.
+	var cur int
+	if err := d.QueryRowContext(ctx, "PRAGMA user_version").Scan(&cur); err != nil {
+		return fmt.Errorf("db: read user_version: %w", err)
+	}
+	if cur > len(ms) {
+		return fmt.Errorf("db: schema version %d is newer than this binary's %d", cur, len(ms))
+	}
+	if cur == len(ms) {
+		return nil
+	}
+	tx, err := d.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("db: migrate: %w", err)
+	}
+	if err := applyPending(ctx, tx, ms); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("db: migrate: %w", err)
+	}
+	if migrationCommitted != nil {
+		migrationCommitted()
+	}
+	return nil
+}
+
+// applyPending re-reads user_version under the write lock (the connection begins IMMEDIATE):
+// another process may have migrated since the fast-path read. It then runs every migration above
+// it and sets user_version, all inside the caller's transaction.
+func applyPending(ctx context.Context, tx *sql.Tx, ms []migration) error {
 	var have int
-	if err := d.QueryRowContext(ctx, "PRAGMA user_version").Scan(&have); err != nil {
+	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&have); err != nil {
 		return fmt.Errorf("db: read user_version: %w", err)
 	}
 	if have > len(ms) {
 		return fmt.Errorf("db: schema version %d is newer than this binary's %d", have, len(ms))
 	}
+	if have == len(ms) {
+		return nil
+	}
 	for _, m := range ms[have:] {
-		if err := apply(ctx, d, m); err != nil {
-			return err
+		if _, err := tx.ExecContext(ctx, m.sql); err != nil {
+			return fmt.Errorf("db: migration %s: %w", m.name, err)
 		}
 	}
-	return nil
-}
-
-func apply(ctx context.Context, d *sql.DB, m migration) error {
-	tx, err := d.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("db: migration %s: %w", m.name, err)
-	}
-	// Re-read under the write lock: another process may have migrated since the check above.
-	var have int
-	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&have); err != nil {
-		_ = tx.Rollback()
-		return fmt.Errorf("db: migration %s: %w", m.name, err)
-	}
-	if have >= m.version {
-		return tx.Rollback()
-	}
-	// user_version is part of the transaction, so a failed migration leaves the old version.
-	if _, err := tx.ExecContext(ctx, m.sql+fmt.Sprintf("\nPRAGMA user_version = %d;", m.version)); err != nil {
-		_ = tx.Rollback()
-		return fmt.Errorf("db: migration %s: %w", m.name, err)
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("db: migration %s: %w", m.name, err)
+	if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", ms[len(ms)-1].version)); err != nil {
+		return fmt.Errorf("db: set user_version: %w", err)
 	}
 	return nil
 }
