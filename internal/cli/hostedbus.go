@@ -18,6 +18,11 @@ const (
 	retryNote = "; a post may have committed, and a retry with the same --handle is safe"
 	// sendNote is a send's, with the fields that name the message filled in.
 	sendNote = "; a send may have been stored; a retry with the same %s and the same content is safe (unchanged)"
+	// replyNote is a reply's: it is not idempotent, so a blind retry may store it twice.
+	replyNote = "; a reply may have been stored, and a retry may store it twice: " +
+		"read the thread (yo-human item --hosted <id>) before retrying"
+	// callNote is for any other tool reached through call, whose writes the CLI does not know.
+	callNote = "; the call may have committed a write: check before retrying"
 	// scrubbed stands where a bus's own text echoed the credential.
 	scrubbed = "[redacted]"
 )
@@ -69,9 +74,9 @@ func (e *env) busClient(timeout time.Duration) (*busclient.Client, string, error
 // from the CLI's existing rules. The bus's `invalid` is a usage error (64) and `internal`, a
 // protocol failure or a timeout are 70, which may have left a write committed. Every other code,
 // one this CLI has never heard of included, is a refusal or an unreachable bus (69), printed by
-// name. A refused token is `unauthorized`, a config problem (78). An unreachable bus on a post or
-// a send may also have committed, so it gets the note too (retryNoteFor). The bus's own text is scrubbed of the token, in
-// case a bus echoes the header it was sent.
+// name. A refused token is `unauthorized`, a config problem (78). An unreachable bus on a post, a
+// send or a reply may also have committed, so it gets the note too (retryNoteFor). The bus's own
+// text is scrubbed of the token, in case a bus echoes the header it was sent.
 func busProblem(err error, call hostedCall, token string) error {
 	note, onUnreachable := retryNoteFor(call)
 	be := &busclient.Error{Code: busclient.CodeProtocol, What: "an error that is not the bus client's", Valid: "a *busclient.Error", Fix: "report this as a bug"}
@@ -93,21 +98,25 @@ func busProblem(err error, call hostedCall, token string) error {
 
 // retryNoteFor is the note a failure that may have left a write committed carries, and whether an
 // unreachable bus gets it too. It names the retry that is safe for the tool: a post by its handle,
-// a send by its id and rev (a short kind has no id, so by its kind and re). A read has nothing
-// that may have committed, so it gets no note.
+// a send by its id and rev (a short kind has no id, so by its kind and re). A reply is not
+// idempotent, so its note says to read the thread first. A read has nothing that may have
+// committed, so it gets no note. Any other tool may be reached through `call`, which has no flags
+// of its own to name, so the note is neutral (and the send note names arguments, not flags).
 func retryNoteFor(call hostedCall) (note string, onUnreachable bool) {
 	switch call.tool {
 	case "post":
 		return retryNote, true
 	case "send":
 		if _, long := call.args["id"]; long {
-			return fmt.Sprintf(sendNote, "--id and --rev"), true
+			return fmt.Sprintf(sendNote, "id and rev"), true
 		}
-		return fmt.Sprintf(sendNote, "--kind and --re"), true
+		return fmt.Sprintf(sendNote, "kind and re"), true
+	case "reply":
+		return replyNote, true
 	case "inbox", "thread", "item", "answers":
 		return "", false
 	}
-	return retryNote, false
+	return callNote, false
 }
 
 // scrub replaces the token wherever s repeats it.
