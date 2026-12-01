@@ -10,7 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Hosted MCP contract (`docs/hosted/mcp-contract.md`): documents version 2 of the result shape, which
-  adds the error codes `too_many`, `prefix_not_writer`, `reserved_by` and `no_allow`. Results carry
+  adds the error codes `too_many` and `no_allow` (`prefix_not_writer` and `reserved_by` already ship
+  at version 1 with the crew message tools). Results carry
   `"v": 2` once the bus code that returns them lands; until then they stay `"v": 1`. Also: Duet's
   `untrusted` mark is set by the bus from the credential, not taken from the poster; the MCP
   listener's address row names the overlay forwarder behind the portal; and `escalate` stops a need
@@ -20,6 +21,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   hosted-mode spec records P2 A plus B, the P3-B ladder, the overlay exposure, Access and "duet push
   no page", and the ratified containment text (the host trigger and the owner's zone, with B2
   ciphertext-only).
+
+### Added
+
+- Hosted mode: a node can send envelope messages to the registered sessions of its own crew with
+  three new MCP tools, `send`, `inbox` and `thread` (`docs/hosted/mcp-contract.md`, "Crew
+  messages"). Results stay `v: 1`: the tools are additive. New error codes `prefix_not_writer` and
+  `reserved_by`. `yo-human-hosted registry set|list` manages the crews' sessions, id prefixes and
+  roles (local only, never over MCP). Cross-crew addressing is not allowed yet. The tools are off
+  unless `YH_CREW_TOOLS=on`, to be set only on a bus whose MCP listener is reachable solely by
+  sessions on its own host, with no off-host replica or backup; a walled swarm is refused
+  (`forbidden`). `registry set` refuses reserved session names and the id prefixes `w`, `ob` and
+  `th`. An inbox call looks at no more than 1,000 messages and returns, with a new `resume` field to
+  pass as `since` to carry on (a filtered read's `next` is its starting cursor, the safe ack point);
+  `thread` returns the true `reply_count`, and by scope no replies.
 
 ## [v0.3.0] - 2026-11-04
 

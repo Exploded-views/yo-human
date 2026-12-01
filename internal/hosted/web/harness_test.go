@@ -112,7 +112,7 @@ func newHarnessOver(t *testing.T, wrap func(*db.DB) bus.Store, edit ...func(*web
 	h.desk, hash = mint(t, auth.PrefixDesk)
 	ts.desks[hash] = bus.Desk{Created: time.Now()}
 	h.cfg = web.Config{PublicURL: "https://" + mcpHost, ApproveOrigin: "https://" + approveHost,
-		OriginAllow: []string{"https://claude.ai"}, ToolDeadline: 5 * time.Second,
+		OriginAllow: []string{"https://claude.ai"}, ToolDeadline: 5 * time.Second, CrewTools: true,
 		Approve: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "approve-page") })}
 	for _, f := range edit {
 		f(&h.cfg)
