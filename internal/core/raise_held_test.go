@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Exploded-views/yo-human/internal/channel"
+	"github.com/Exploded-views/yo-human/internal/config"
 	"github.com/Exploded-views/yo-human/internal/core"
 	"github.com/Exploded-views/yo-human/internal/problem"
 )
@@ -125,6 +126,49 @@ func TestARaisesFailedCancelIsAWarningAndIsQueued(t *testing.T) {
 	}
 	if got := queuedKinds(t, e); len(got) != 1 || got[0] != "cancel" {
 		t.Errorf("queue %v; want only the cancel, kept for a retry", got)
+	}
+}
+
+// The cancel of a replaced scheduled copy that starts with almost none of the deadline left, and is
+// cut off by it, was not given a fair run: it is released for a flush, no attempt spent, and not
+// dead-lettered, even with no retries (retry.times 0).
+func TestACancelAsideStartedWithNoTimeLeftIsReleasedNotDeadLettered(t *testing.T) {
+	e := raiseEnv(t, false, 0)
+	e.say("low", "k", "t")
+	for i := range e.cfg.Levels {
+		e.cfg.Levels[i].Retry = config.Retry{Every: 60 * time.Second, Times: 0}
+	}
+	e.cfg.Deadline = 400 * time.Millisecond
+	p := newWith(e, map[string]channel.Channel{"local": e.fakes["local"], "sched": hangingCancel{e.fakes["sched"]}})
+	core.AfterEnqueue(p, func() { time.Sleep(370 * time.Millisecond) }) // the cancel starts with about 30ms, under an eighth
+	if _, err := p.Notify(context.Background(), channel.Message{Level: "page", Title: "t", DedupKey: "k"}); err != nil {
+		t.Fatal(err)
+	}
+	// Whether the page's own sends made it out in the little time left does not matter here: only
+	// the cancel is looked at.
+	due, err := e.st.Due(e.clk.Now().AddDate(1, 0, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cancels := 0
+	for _, d := range due {
+		var pl struct {
+			Kind string `json:"kind"`
+		}
+		_ = json.Unmarshal(d.Data, &pl)
+		if pl.Kind != "cancel" {
+			continue
+		}
+		cancels++
+		if d.Attempts != 0 {
+			t.Errorf("cancel %s has %d attempts; a cancel cut off with no time left is not the channel's failure", d.Key, d.Attempts)
+		}
+	}
+	if cancels != 1 {
+		t.Errorf("%d cancels queued; want the one, released for a flush", cancels)
+	}
+	if _, _, dead := e.counts(); dead != 0 {
+		t.Errorf("dead = %d; want 0: the cancel must not be dead-lettered", dead)
 	}
 }
 
