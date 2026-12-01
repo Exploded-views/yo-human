@@ -193,6 +193,7 @@ internal/hosted/egress/bark/casetransport|clean|x.go|net/http|an egress package 
 internal/hosted/app/caseevil|hosted-imports|x.go|example.com/evil|a hosted package imports an unreviewed module
 internal/core/casehosted|cli-side-not-hosted|x.go|M/internal/hosted/bus|core imports the hosted bus
 cmd/yo-human/casehosted|cli-side-not-hosted cmd-only-cli|x.go|M/internal/hosted/app|the CLI main imports the hosted app
+internal/cli/casehostedtest|clean|x_test.go|M/internal/hosted/bus M/internal/hosted/web|a cli test starts the real bus handler
 internal/busclient/casehttp|clean|x.go|net/http net net/netip crypto/tls|busclient imports the network packages
 internal/busclient/caseclient|clean|x.go|net/http|busclient builds an http.Client|var _ = &http.Client{}
 internal/busclient/casecore|busclient-imports|x.go|M/internal/core|busclient imports another internal package

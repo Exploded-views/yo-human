@@ -104,11 +104,11 @@ func TestHostedPostMapsEveryFlag(t *testing.T) {
 	s := hostedSandbox(t, b)
 	r := s.do("", "post", "--hosted", "--handle", "h1", "--kind", "question", "--severity", "high", "--urgency", "page",
 		"--title", "Which port?", "--summary", "short", "--detail", "long text", "--to", "human", "--required-action", "answer it",
-		"--link", "https://github.com/o/r/pull/1", "--repo", "o/r", "--ref", "12")
+		"--link", "https://github.com/o/r/pull/1", "--repo", "o/r", "--ref", "12", "--action", "other")
 	expect(t, r.code == ExitOK && r.out == `{"v":1,"outcome":"created","item":{"id":"i1"}}`+"\n" && r.err == "", "post: %+v", r)
 	c := b.one(t)
 	want := map[string]any{"handle": "h1", "kind": "question", "severity": "high", "urgency": "page", "title": "Which port?", "summary": "short",
-		"detail": "long text", "to": "human", "required_action": "answer it", "link": "https://github.com/o/r/pull/1", "repo": "o/r", "ref": "12"}
+		"detail": "long text", "to": "human", "required_action": "answer it", "link": "https://github.com/o/r/pull/1", "repo": "o/r", "ref": "12", "action": "other"}
 	expect(t, c.tool == "post" && reflect.DeepEqual(c.args, want), "post call = %s %v, want post %v", c.tool, c.args, want)
 	expect(t, c.path == "/mcp" && c.auth == "Bearer "+busToken, "path %q auth ok=%v", c.path, c.auth == "Bearer "+busToken)
 }
@@ -117,9 +117,31 @@ func TestHostedPostLeavesAbsentFlagsUnset(t *testing.T) {
 	b := newFakeBus(t, structured(`{"v":1}`))
 	s := hostedSandbox(t, b)
 	s.do("", "post", "--hosted", "--handle", "h1", "--severity", "low", "--urgency", "digest", "--title", "T", "--summary", "").okLine(t, "post")
-	want := map[string]any{"handle": "h1", "severity": "low", "urgency": "digest", "title": "T"}
+	want := map[string]any{"handle": "h1", "severity": "low", "urgency": "digest", "title": "T", "action": "none"}
 	if c := b.one(t); !reflect.DeepEqual(c.args, want) {
 		t.Errorf("args = %v, want %v (absent and empty flags are not sent)", c.args, want)
+	}
+}
+
+// The bus refuses a post with no action; "none" is what everything but an approval takes.
+func TestHostedPostActionDefaultsToNoneExceptForAnApproval(t *testing.T) {
+	b := newFakeBus(t, structured(`{"v":1}`))
+	s := hostedSandbox(t, b)
+	base := []string{"post", "--hosted", "--handle", "h", "--severity", "low", "--urgency", "digest"}
+	for _, args := range [][]string{
+		append(base, "--kind", "question"),
+		append(base, "--kind", "approval"),
+		append(base, "--kind", "approval", "--action", "merge"),
+		append(base, "--kind", "question", "--action", "other"),
+	} {
+		s.do("", args...).okLine(t, strings.Join(args, " "))
+	}
+	got := b.seen()
+	if len(got) != 4 {
+		t.Fatalf("the bus saw %d calls, want 4", len(got))
+	}
+	for i, want := range []any{"none", nil, "merge", "other"} {
+		expect(t, got[i].args["action"] == want, "call %d: action = %v, want %v", i, got[i].args["action"], want)
 	}
 }
 

@@ -20,7 +20,7 @@ import (
 // line of JSON on stdout. They are machine commands: there is no text form of the result.
 
 const (
-	postUsage    = `yo-human post --hosted --handle <h> [--kind <k>] [--severity <s>] [--urgency <u>] [--title <t>] [--summary <t>] [--detail <t> | --detail-file <path>] [--to <t>] [--required-action <t>] [--link <url>] [--repo <r>] [--ref <r>]`
+	postUsage    = `yo-human post --hosted --handle <h> [--kind <k>] [--severity <s>] [--urgency <u>] [--title <t>] [--summary <t>] [--detail <t> | --detail-file <path>] [--to <t>] [--required-action <t>] [--link <url>] [--repo <r>] [--ref <r>] [--action <a>: none unless the kind is approval]`
 	answersUsage = `yo-human answers --hosted [--since <n>] [--wait <0..25 seconds>]`
 	itemUsage    = `yo-human item --hosted <id>`
 	replyUsage   = `yo-human reply --hosted --thread <id> --body <text> [--severity <s>] [--urgency <u>]`
@@ -206,14 +206,14 @@ func stringFlags(fs *flag.FlagSet, names ...string) map[string]*string {
 // postKeys maps each post flag to the bus's field: the Draft's name, with _ for -.
 var postKeys = map[string]string{
 	"handle": "handle", "kind": "kind", "severity": "severity", "urgency": "urgency", "title": "title", "summary": "summary",
-	"to": "to", "required-action": "required_action", "link": "link", "repo": "repo", "ref": "ref",
+	"to": "to", "required-action": "required_action", "link": "link", "repo": "repo", "ref": "ref", "action": "action",
 }
 
 func (e *env) parsePost(args []string) (hostedCall, error) {
 	var vals map[string]*string
 	var detail, detailFile *string
 	fs, _, err := e.hostedParse("post", postUsage, args, 0, "post takes no arguments, only flags", func(fs *flag.FlagSet) {
-		vals = stringFlags(fs, "handle", "kind", "severity", "urgency", "title", "summary", "to", "required-action", "link", "repo", "ref")
+		vals = stringFlags(fs, "handle", "kind", "severity", "urgency", "title", "summary", "to", "required-action", "link", "repo", "ref", "action")
 		detail, detailFile = fs.String("detail", "", ""), fs.String("detail-file", "", "")
 	})
 	if err != nil {
@@ -226,6 +226,11 @@ func (e *env) parsePost(args []string) (hostedCall, error) {
 	call := hostedCall{tool: "post", args: map[string]any{}}
 	if err := optional(call.args, vals, postKeys); err != nil {
 		return hostedCall{}, err
+	}
+	if _, given := call.args["action"]; !given && *vals["kind"] != "approval" {
+		// The bus refuses a post with no action, and "none" is the one that every item but an approval
+		// takes (an approval names what it authorizes, so it is left for the caller to say).
+		call.args["action"] = "none"
 	}
 	set := setFlags(fs)
 	if set["detail"] || set["detail-file"] {
