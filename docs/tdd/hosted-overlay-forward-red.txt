@@ -156,3 +156,9 @@ exit=1
 
 # The ash cases in scripts/hosted_entrypoint_inner.sh (same changes, plus the loop's lost space and its new "no child started" check) run only in the pinned busybox image under Docker, which this session does not have: they are unrun here, so no RED is recorded for them. The "no child started" check on the pre-existing refusals (8081, 8080, 80x, a:b:8080) passes vacuously against the current entrypoint, which already refuses them before starting anything.
 # scripts/hosted_forward_probe_inner.sh (CI image job: "mkdir: not found" at line 20, since /bin has only busybox and four applets) is likewise image-only: its fix calls mkdir and cat through /bin/busybox.
+
+# Fix round 3: forwarder probe, CI image job at 38e230c, 2026-11-30. The RED is the CI log (no Docker here, so no local RED):
+FAIL concurrent: 0 of 4 replies
+ok   the four ran concurrently (0 s)
+FAIL long-poll: no reply after 25 s      (printed 0.5 s after the line before it)
+# Cause, from source: the probe's backend listener (TCP-LISTEN:18081 ... EXEC) had no -t. The clients half-close, the forwarder passes the EOF on, and socat then waits only -t (default 0.5 s) for the other direction: the backend was cut off during its sleep. The forwarder itself already has -t 60. Fix: -t 60 on the backend listener. The probe now also keeps each client's stderr in err.<name>, runs both probe listeners with -d -d -lf <name>.log, and prints those files on any FAIL. The forward argv is otherwise unchanged. Unrun here: it needs the image under Docker.
