@@ -1,0 +1,108 @@
+# check with no Bark channel (ruling ev-2241): mutation checks C1 to C4, raw failing lines, each mutant restored exactly
+# baseline (clean tree)
+$ go test ./internal/hosted/app/ -run TestCheck
+ok  	github.com/Exploded-views/yo-human/internal/hosted/app	0.555s
+exit=0
+
+# C1: none configured still returns errDegraded
+  check_cmd.go: return a.printNoChannel(d)  ->  _ = a.printNoChannel(d); return errDegraded
+$ go test ./internal/hosted/app/ -run TestCheck
+--- FAIL: TestCheckReportsIntegrityAndCounts (0.01s)
+    check_cmd_test.go:16: code=1 err="yo-human-hosted: delivery is not healthy: see the delivery lines on stdout\n" out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (0 queued)\n"
+--- FAIL: TestCheckWithNoBarkNamesTheQueuedRowsAndExitsZero (0.01s)
+    check_none_test.go:41: code=1 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (1 queued)\n" err="yo-human-hosted: delivery is not healthy: see the delivery lines on stdout\n", want exit 0 and "delivery: none configured (1 queued)"
+    check_none_test.go:45: two rows: code=1 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (2 queued)\n"
+--- FAIL: TestCheckWithNoBarkAndNothingQueuedSaysSoExplicitly (0.01s)
+    check_none_test.go:54: code=1 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (0 queued)\n" err="yo-human-hosted: delivery is not healthy: see the delivery lines on stdout\n", want exit 0 and "delivery: none configured (0 queued)"
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.635s
+FAIL
+exit=1
+
+# C2: the queued count is always 0
+  check_cmd.go: queued++  ->  queued += 0
+$ go test ./internal/hosted/app/ -run TestCheck
+--- FAIL: TestCheckWithNoBarkNamesTheQueuedRowsAndExitsZero (0.01s)
+    check_none_test.go:41: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (0 queued)\n" err="", want exit 0 and "delivery: none configured (1 queued)"
+    check_none_test.go:45: two rows: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (0 queued)\n"
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.704s
+FAIL
+exit=1
+
+# C3: a partial set treated as none
+  check_cmd.go: if err != nil {  ->  if err != nil && ch != nil {  (ch is nil on an error, so the refusal never fires)
+$ go test ./internal/hosted/app/ -run TestCheck
+--- FAIL: TestCheckRefusesAHalfConfiguredBarkLikeServe (0.03s)
+    check_none_test.go:79: without YH_BARK_URL: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (0 queued)\n" err="", want a config refusal naming the variables
+    check_none_test.go:79: without YH_BARK_USER: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (0 queued)\n" err="", want a config refusal naming the variables
+    check_none_test.go:79: without YH_BARK_PASSWORD: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (0 queued)\n" err="", want a config refusal naming the variables
+    check_none_test.go:79: without YH_BARK_DEVICE_KEY: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (0 queued)\n" err="", want a config refusal naming the variables
+    check_none_test.go:84: one variable: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (0 queued)\n" err="", want a config refusal naming the variables
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.632s
+FAIL
+exit=1
+
+# C4: "none configured" printed even when all four are set
+  check_cmd.go: if ch == nil {  ->  if ch == nil || ch != nil {
+$ go test ./internal/hosted/app/ -run TestCheck
+--- FAIL: TestCheckWithAllFourBarkVariablesStillCallsAnOverdueRowStuck (0.01s)
+    check_none_test.go:65: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (1 queued)\n", want delivery: stuck and exit 1
+--- FAIL: TestCheckExitsOneAndPrintsTheCountsWhileDeliveryIsNotHealthy (0.01s)
+    outbox_cmd_test.go:100: output lacks "delivery: broken\n":
+        integrity: ok
+        items: 0
+        decisions: 0
+        relays: 0
+        events: 0
+        messages: 0
+        tokens: 1
+        delivery: none configured (0 queued)
+    outbox_cmd_test.go:100: output lacks "delivery_since: 2026-11-02T09:00:00Z\n":
+        integrity: ok
+        items: 0
+        decisions: 0
+        relays: 0
+        events: 0
+        messages: 0
+        tokens: 1
+        delivery: none configured (0 queued)
+    outbox_cmd_test.go:100: output lacks "delivery_status: 401\n":
+        integrity: ok
+        items: 0
+        decisions: 0
+        relays: 0
+        events: 0
+        messages: 0
+        tokens: 1
+        delivery: none configured (0 queued)
+    outbox_cmd_test.go:100: output lacks "delivery_failed: 0\n":
+        integrity: ok
+        items: 0
+        decisions: 0
+        relays: 0
+        events: 0
+        messages: 0
+        tokens: 1
+        delivery: none configured (0 queued)
+    outbox_cmd_test.go:100: output lacks "delivery_pending: 0\n":
+        integrity: ok
+        items: 0
+        decisions: 0
+        relays: 0
+        events: 0
+        messages: 0
+        tokens: 1
+        delivery: none configured (0 queued)
+    outbox_cmd_test.go:104: code=0 err="", want exit 1 with a word on stderr
+--- FAIL: TestCheckExitsOneForARefusedMessageAndAnOverduePushOnly (0.01s)
+    outbox_cmd_test.go:123: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (1 queued)\n", want an overdue pending row called stuck
+--- FAIL: TestCheckExitsOneForARowThatKeepsFailing (0.01s)
+    outbox_cmd_test.go:142: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (1 queued)\n", want exit 1 for a row retried for an hour
+--- FAIL: TestCheckCallsARefusedMessageRefused (0.01s)
+    serve_worker_test.go:144: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (0 queued)\n"
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.645s
+FAIL
+exit=1

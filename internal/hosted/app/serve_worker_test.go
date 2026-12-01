@@ -128,6 +128,7 @@ func TestKickerIsSafeBeforeAndAfterTheWorkerExists(t *testing.T) {
 func TestCheckCallsARefusedMessageRefused(t *testing.T) {
 	a := newAdmin(t)
 	a.seedDB()
+	a.setChannel(db.ChannelBark)
 	d, err := db.Open(a.path)
 	if err != nil {
 		t.Fatal(err)
