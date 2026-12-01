@@ -62,6 +62,8 @@ Export each one in your shell before you start. A `op://` reference names a fiel
      --volume bus_data:/data --entrypoint chown --rm -- -R 65532:65532 /data
    ```
 
+   On start the entrypoint tightens `/data` to 0700 when the machine's user owns it, and `serve` refuses a data directory looser than 0700. If the volume is owned by another uid, chown it as above.
+
 2. **Object storage for Litestream.** Create a bucket and an access key limited to it, at any S3-compatible provider. Never edit the tracked `deploy/example/litestream.yml` with real names: copy it into your private directory with `cp deploy/example/litestream.yml "$FLY_CONFIG_DIR/litestream.yml"` and edit the copy, replacing `<bucket>` with `$BUCKET`, `<region>` with `$STORAGE_REGION` and `<endpoint>` with `$STORAGE_ENDPOINT`. The image copies the file at `deploy/example/litestream.yml` to `/etc/litestream.yml`, so step 5 deploys from a scratch copy of the tree with your copy placed at that path; the checked-in file stays placeholders. The access key id and secret are not in the file: they are the secrets `LITESTREAM_ACCESS_KEY_ID` and `LITESTREAM_SECRET_ACCESS_KEY`, set in step 4.
 
 3. **A GitHub OAuth App.** In GitHub's developer settings create an OAuth App whose callback URL is `https://$MCP_HOST/oauth/github/callback`. Put its client id in your `fly.toml` as `YH_GITHUB_CLIENT_ID`, and save its client secret in the password manager field that `$GITHUB_SECRET_REF` names. Put `$OWNER_GITHUB_ID` in `fly.toml` as `YH_OWNER_GITHUB_ID`, and `https://$MCP_HOST` as `YH_PUBLIC_URL`. `YH_WEBAUTHN_RP_ID` is `$APPROVE_HOST` and `YH_APPROVE_ORIGIN` is `https://$APPROVE_HOST`.

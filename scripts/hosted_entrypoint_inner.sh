@@ -383,6 +383,35 @@ for m in 127.0.0.1:9100,fork '127.0.0.1:9100!!TCP:x:1' 127.0.0.1 127.0.0.1:90x; 
   if [ -e /out/serve.pid ] || [ -e /out/cloudflared.pid ] || [ -e /out/fwd.pid ] || [ -e /out/litestream.pid ]; then fail "fwd-refused mcp $m: a child started"; fi
 done
 
+# --- the data directory, under busybox ash: tightened to 0700 when this user owns it ---
+# yhh-372. CI is the first run of these cases (the author had no docker). The container's user owns
+# what it creates, so the other-owner case is skipped: it cannot make a directory of another uid
+# without a second user, and the host test covers that case with a root-owned directory.
+dmode() { ls -ld "$1" | cut -c1-10; }
+mkdir /tmp/dm-loose && chmod 755 /tmp/dm-loose
+if running dm-loose TUNNEL_TOKEN=$TOKEN ENTRYPOINT_DATA_DIR=/tmp/dm-loose; then
+  [ "$(dmode /tmp/dm-loose)" = drwx------ ] && ok "ash: a 0755 data directory ends at 0700" || fail "dm-loose: the directory is $(dmode /tmp/dm-loose)"
+  grep -q 'data directory tightened to 0700' /out/ep.out && ok "ash: the line says it tightened" || fail "dm-loose: no 'tightened' line"
+  [ "$(sed -n 1p /out/litestream.args)" = 'restore -if-db-not-exists -if-replica-exists /tmp/dm-loose/bus.db' ] && ok "ash: restore uses the data directory's path" || fail "dm-loose: restore's argv is '$(sed -n 1p /out/litestream.args)'"
+  kill -TERM "$ep"
+  finish 10
+fi
+mkdir /tmp/dm-tight && chmod 700 /tmp/dm-tight
+if running dm-tight TUNNEL_TOKEN=$TOKEN ENTRYPOINT_DATA_DIR=/tmp/dm-tight; then
+  [ "$(dmode /tmp/dm-tight)" = drwx------ ] && ok "ash: a 0700 data directory stays 0700" || fail "dm-tight: the directory is $(dmode /tmp/dm-tight)"
+  if grep -q 'data directory' /out/ep.out; then fail "dm-tight: something was printed"; else ok "ash: a 0700 data directory prints nothing"; fi
+  kill -TERM "$ep"
+  finish 10
+fi
+mkdir /tmp/dm-real && chmod 755 /tmp/dm-real
+ln -s /tmp/dm-real /tmp/dm-link
+if running dm-symlink TUNNEL_TOKEN=$TOKEN ENTRYPOINT_DATA_DIR=/tmp/dm-link; then
+  [ "$(dmode /tmp/dm-real)" = drwxr-xr-x ] && ok "ash: a symlinked data directory is not followed" || fail "dm-symlink: the target is $(dmode /tmp/dm-real)"
+  grep -q 'data directory is a symlink, left as is' /out/ep.out && ok "ash: the symlink line says nothing was changed" || fail "dm-symlink: no 'left as is' line"
+  kill -TERM "$ep"
+  finish 10
+fi
+
 # --- the script never traces and never prints the environment ---
 if grep -v '^ *#' "$EP" | grep -E -q -e 'set +[-+][a-zA-Z]*x' -e 'xtrace' -e 'printenv' -e 'export +-p' -e 'declare +-x'; then
   fail "the entrypoint can trace or print the environment"

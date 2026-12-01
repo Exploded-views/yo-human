@@ -1,0 +1,14 @@
+# yhh-372 RED: the entrypoint tightens the data directory to 0700. YH_HOST_TEST_ONLY=datamode sh scripts/hosted_entrypoint_host_test.sh against the unchanged entrypoint (host sh, stubs; 6 failures, exit 1). The "ok" lines pass at once because the unchanged entrypoint touches nothing; the cases that need a change fail.
+FAIL loose: the directory is drwxr-xr-x, want drwx------
+FAIL loose: restore saw '', want drwx------
+FAIL loose: no 'tightened' line in the output
+ok   tight: a 0700 directory stays 0700
+FAIL tight: restore saw ''
+ok   tight: silent, no chmod
+ok   other-uid: chmod is not called
+ok   other-uid: the mode is unchanged
+FAIL other-uid: no 'left as is' line in the output
+ok   symlink: the target stays 0755
+ok   symlink: chmod is not called
+FAIL symlink: no 'left as is' line in the output
+hosted_entrypoint_host_test: 6 failure(s)
