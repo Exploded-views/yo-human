@@ -161,12 +161,23 @@ func TestUnknownLevelStoresNothing(t *testing.T) {
 }
 
 func TestDeadlineBoundsTheCall(t *testing.T) {
+	checkDeadlineBoundsTheCall(t, 0)
+}
+
+func TestDeadlineBoundsTheCallEvenWhenWorkAfterItIsSlow(t *testing.T) {
+	// 150ms stands in for slow store work after the deadline on a slow runner.
+	checkDeadlineBoundsTheCall(t, 150*time.Millisecond)
+}
+
+func checkDeadlineBoundsTheCall(t *testing.T, afterDeadline time.Duration) {
+	t.Helper()
 	e := newEnv(t, levelsCfg(200*time.Millisecond, page(retry5, "slow")), map[string]channel.Capabilities{"slow": human})
 	cancelled := make(chan bool, 1)
 	e.fakes["slow"].SendFunc = func(ctx context.Context, _ channel.Message, _ channel.SendSpec) (channel.Receipt, error) {
 		select {
 		case <-ctx.Done():
 			cancelled <- true
+			time.Sleep(afterDeadline)
 			return channel.Receipt{}, ctx.Err()
 		case <-time.After(5 * time.Second):
 			cancelled <- false
