@@ -1,0 +1,19 @@
+RED for hosted serve test ports (serveEnv called freeAddr twice, so both ports could match).
+
+The pre-commit hook (vet, lint) rejects a test that does not compile, so the RED commit carries a
+stub freeAddrs that makes n independent freeAddr calls, which is the old racy behavior.
+
+$ go test -count=1 -v -run 'TestFreeAddrsDistinct|TestServeEnvPortsDistinct' ./internal/hosted/app/
+=== RUN   TestFreeAddrsDistinct
+--- PASS: TestFreeAddrsDistinct (0.00s)
+=== RUN   TestServeEnvPortsDistinct
+--- PASS: TestServeEnvPortsDistinct (0.08s)
+PASS
+ok  	github.com/Exploded-views/yo-human/internal/hosted/app	0.322s
+exit=0
+
+The RED did NOT fail locally: on this host the OS hands out distinct ephemeral ports in 500 calls,
+so the race did not show. The race is real on CI: ubuntu failed at serve_run_test.go:135 with
+"serve exited 78 before it was up: YH_LISTEN_MCP and YH_LISTEN_APPROVE must listen on different
+ports". The stub only fails if the OS reuses a just-closed port; the fix makes distinctness hold by
+construction (all listeners open before any closes).

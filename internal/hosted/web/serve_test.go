@@ -28,6 +28,27 @@ func freeAddr(t *testing.T) string {
 	return addr
 }
 
+// freeAddrs returns two distinct loopback addresses: both listeners open before either closes, so
+// the ports differ by construction.
+func freeAddrs(t *testing.T) (string, string) {
+	t.Helper()
+	var lns [2]net.Listener
+	var addrs [2]string
+	for i := range lns {
+		ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		lns[i], addrs[i] = ln, ln.Addr().String()
+	}
+	for _, ln := range lns {
+		if err := ln.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return addrs[0], addrs[1]
+}
+
 // hold listens on a free loopback port for the whole test, so a bind to it fails.
 func hold(t *testing.T) string {
 	t.Helper()
@@ -174,7 +195,7 @@ func TestServeNamesTheMCPListenerWhenItFails(t *testing.T) {
 // With no request in flight, a cancelled context drains at once and Serve returns nil; each
 // listener serves its own handler until then.
 func TestServeRoutesEachListenerAndEndsCleanly(t *testing.T) {
-	mcp, approve := freeAddr(t), freeAddr(t)
+	mcp, approve := freeAddrs(t)
 	s := start(t, web.Handlers{MCP: say("mcp"), Approve: say("approve")}, web.ServeConfig{MCPAddr: mcp, ApproveAddr: approve, Grace: time.Second})
 	if got := fetch(t, "http://"+mcp+"/"); got != "mcp" {
 		t.Errorf("MCP listener served %q", got)
@@ -193,7 +214,7 @@ func TestServeRoutesEachListenerAndEndsCleanly(t *testing.T) {
 
 // A request that outlives Grace is cut: Serve returns ErrForcedClose and the connection closes.
 func TestServeGraceThenForcedClose(t *testing.T) {
-	mcp, approve := freeAddr(t), freeAddr(t)
+	mcp, approve := freeAddrs(t)
 	inFlight, released := make(chan struct{}), make(chan struct{})
 	block := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/block" {
@@ -258,7 +279,7 @@ func blockedGet(url string) <-chan error {
 
 // A request that finishes inside Grace is drained, not cut: Serve returns nil.
 func TestServeDrainsWithinGrace(t *testing.T) {
-	mcp, approve := freeAddr(t), freeAddr(t)
+	mcp, approve := freeAddrs(t)
 	inFlight := make(chan struct{})
 	slow := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		close(inFlight)

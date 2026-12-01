@@ -1,0 +1,339 @@
+# H1 Task 12, slice 12c (restore drill and route check): the RED record, regenerated on the rebuilt branch. Round 1: both tests against stub scripts that exit 0 having done nothing. Raw output, then exit=N.
+
+== round 1 RED: perl -e 'alarm 120; exec @ARGV' sh scripts/hosted_restore_drill_test.sh ==
+FAIL nolitestream: want exit 2, got 0
+FAIL usage: want exit 2, got 0
+ok   drill-pass (exit 0)
+FAIL restore-nothing: want exit 1, got 0
+FAIL posts-two: want exit 1, got 0
+FAIL restore-two-items: no 2-item database was kept
+FAIL check-without-integrity: want exit 1, got 0
+FAIL check-bad-integrity: want exit 1, got 0
+skip realdrill: YH_DRILL_REAL unset
+hosted_restore_drill_test: 7 failure(s)
+exit=1
+
+== round 1 RED: perl -e 'alarm 120; exec @ARGV' sh scripts/hosted_route_check_test.sh ==
+ok   good-one-ip (exit 0)
+ok   good-two-ips (exit 0)
+ok   good-ipv6 (exit 0)
+ok   direct-name-51-and-404 (exit 0)
+FAIL direct-name-valid-200: want exit 1, got 0
+FAIL direct-name-wellknown-200: want exit 1, got 0
+FAIL direct-name-exit-7: want exit 1, got 0
+FAIL direct-name-exit-28: want exit 1, got 0
+FAIL direct-name-exit-6: want exit 1, got 0
+FAIL direct-unverified-401: want exit 1, got 0
+FAIL direct-unverified-200: want exit 1, got 0
+FAIL host-swap-200: want exit 1, got 0
+FAIL host-swap-exit-7: want exit 1, got 0
+FAIL reverse-approve-200: want exit 1, got 0
+FAIL reverse-passkey-200: want exit 1, got 0
+FAIL reverse-exit-7: want exit 1, got 0
+FAIL positive-mcp-no-header: want exit 1, got 0
+FAIL positive-mcp-200: want exit 1, got 0
+FAIL positive-healthz-500: want exit 1, got 0
+FAIL second-ip-direct-name: want exit 1, got 0
+FAIL second-ip-direct-name: the FAIL line lacks the address
+FAIL second-ip-host-swap: want exit 1, got 0
+FAIL second-ip-unverified: want exit 1, got 0
+FAIL ipv6-direct-name: want exit 1, got 0
+FAIL no-ip: want exit 2, got 0
+FAIL no-args: want exit 2, got 0
+FAIL two-positionals: want exit 2, got 0
+FAIL four-positionals: want exit 2, got 0
+FAIL ip-without-value: want exit 2, got 0
+FAIL unknown-flag: want exit 2, got 0
+hosted_route_check_test: 26 failure(s)
+exit=1
+
+Passed at once (the stub scripts exit 0): the accepting cases of both tests (drill-pass; good-one-ip, good-two-ips, good-ipv6, direct-name-51-and-404).
+
+# Round 2 (review fixes, tests first) against the round-1 scripts: a failed -k probe must fail direct-unverified (exit 7, 28, 6), an empty single host and --ip with no value exit 2, and the drill must run litestream through a generated litestream.yml with the production restore flags, count readiness only on a /healthz body of ok, skip a held port pair, end a litestream that ignores TERM together with the server under it, and clean up on HUP. The first RED test had a bug (row() overwrote the r of table(), so that RED table was malformed); the round 1 block above is regenerated from the corrected tests. Passed at once: direct-unverified-tls-35 (characterization: a TLS refusal with -k still passes), ip-empty-value and slash-in-host (usage exits 2 already), and every drill case whose own assertion holds under the old form (each still marked FAIL for the URL form).
+
+== round 2 RED: perl -e 'alarm 120; exec @ARGV' sh scripts/hosted_restore_drill_test.sh ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+FAIL drill-pass: the drill called litestream without -config (the URL form), not as production does
+ok   drill-pass (exit 0)
+FAIL prod-form: the drill called litestream without -config (the URL form), not as production does
+ok   prod-form (exit 0)
+FAIL prod-form: the stub saw no config
+FAIL restore-nothing: the drill called litestream without -config (the URL form), not as production does
+ok   restore-nothing (exit 1)
+FAIL posts-two: the drill called litestream without -config (the URL form), not as production does
+ok   posts-two (exit 1)
+FAIL restore-two-items: the drill called litestream without -config (the URL form), not as production does
+ok   restore-two-items (exit 1)
+FAIL check-without-integrity: the drill called litestream without -config (the URL form), not as production does
+ok   check-without-integrity (exit 1)
+FAIL check-bad-integrity: the drill called litestream without -config (the URL form), not as production does
+ok   check-bad-integrity (exit 1)
+FAIL ready-not-ok: the drill called litestream without -config (the URL form), not as production does
+FAIL ready-not-ok: it failed, but not with 'did not answer'
+     hosted_restore_drill: FAIL post 1: HTTP 000
+FAIL busy-port-23882: the drill called litestream without -config (the URL form), not as production does
+ok   busy-port-23882 (exit 0)
+FAIL busy-port-23882: the drill used a port pair with a held port
+FAIL busy-port-23882: the drill did not move on to the next pair
+FAIL busy-port-23883: the drill called litestream without -config (the URL form), not as production does
+ok   busy-port-23883 (exit 0)
+FAIL busy-port-23883: the drill used a port pair with a held port
+FAIL busy-port-23883: the drill did not move on to the next pair
+FAIL killpath: the drill called litestream without -config (the URL form), not as production does
+ok   killpath (exit 1)
+FAIL killpath: port 23882 is still held after the drill ended
+FAIL killpath: port 23883 is still held after the drill ended
+FAIL hup: want exit 129, got 1
+skip realdrill: YH_DRILL_REAL unset
+hosted_restore_drill_test: 20 failure(s)
+exit=1
+
+== round 2 RED: perl -e 'alarm 120; exec @ARGV' sh scripts/hosted_route_check_test.sh ==
+ok   good-one-ip (exit 0)
+ok   good-two-ips (exit 0)
+ok   good-ipv6 (exit 0)
+ok   direct-name-51-and-404 (exit 0)
+ok   direct-name-valid-200 (exit 1)
+ok   direct-name-wellknown-200 (exit 1)
+ok   direct-name-exit-7 (exit 1)
+ok   direct-name-exit-28 (exit 1)
+ok   direct-name-exit-6 (exit 1)
+ok   direct-unverified-401 (exit 1)
+ok   direct-unverified-200 (exit 1)
+FAIL direct-unverified-exit-7: want exit 1, got 0
+FAIL direct-unverified-exit-28: want exit 1, got 0
+FAIL direct-unverified-wellknown-exit-6: want exit 1, got 0
+ok   direct-unverified-tls-35 (exit 0)
+ok   host-swap-200 (exit 1)
+ok   host-swap-exit-7 (exit 1)
+ok   reverse-approve-200 (exit 1)
+ok   reverse-passkey-200 (exit 1)
+ok   reverse-exit-7 (exit 1)
+ok   positive-mcp-no-header (exit 1)
+ok   positive-mcp-200 (exit 1)
+ok   positive-healthz-500 (exit 1)
+ok   second-ip-direct-name (exit 1)
+ok   second-ip-host-swap (exit 1)
+ok   second-ip-unverified (exit 1)
+FAIL second-ip-unverified-exit-28: want exit 1, got 0
+ok   ipv6-direct-name (exit 1)
+ok   no-ip (exit 2)
+ok   no-args (exit 2)
+ok   two-positionals (exit 2)
+ok   four-positionals (exit 2)
+ok   ip-without-value (exit 2)
+ok   ip-empty-value (exit 2)
+FAIL empty-mcp-host: want exit 2, got 1
+FAIL empty-approve-host: want exit 2, got 1
+ok   slash-in-host (exit 2)
+ok   unknown-flag (exit 2)
+hosted_route_check_test: 6 failure(s)
+exit=1
+
+# Round 3 (dash, CI's shell). Both shell tests now also run under dash (YH_TEST_SH=dash). The drill starts litestream in its own process group with setsid, else perl (the commit before this one), so the dash run on macOS reaches killpath. Expected: killpath hangs, because dash rejects `kill -KILL --` and the stub ignores TERM; the alarm ends the run (exit 142 = 128 + SIGALRM).
+
+== round 3 RED: YH_TEST_SH=dash perl -e 'alarm 120; exec @ARGV' dash scripts/hosted_restore_drill_test.sh ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+ok   drill-pass (exit 0)
+ok   prod-form (exit 0)
+ok   restore-nothing (exit 1)
+ok   posts-two (exit 1)
+ok   restore-two-items (exit 1)
+ok   check-without-integrity (exit 1)
+ok   check-bad-integrity (exit 1)
+ok   ready-not-ok (exit 1)
+ok   busy-port-23096 (exit 0)
+ok   busy-port-23097 (exit 0)
+exit=142
+
+== round 3: YH_TEST_SH=dash perl -e 'alarm 120; exec @ARGV' dash scripts/hosted_route_check_test.sh ==
+ok   good-one-ip (exit 0)
+ok   good-two-ips (exit 0)
+ok   good-ipv6 (exit 0)
+ok   direct-name-51-and-404 (exit 0)
+ok   direct-name-valid-200 (exit 1)
+ok   direct-name-wellknown-200 (exit 1)
+ok   direct-name-exit-7 (exit 1)
+ok   direct-name-exit-28 (exit 1)
+ok   direct-name-exit-6 (exit 1)
+ok   direct-unverified-401 (exit 1)
+ok   direct-unverified-200 (exit 1)
+ok   direct-unverified-exit-7 (exit 1)
+ok   direct-unverified-exit-28 (exit 1)
+ok   direct-unverified-wellknown-exit-6 (exit 1)
+ok   direct-unverified-tls-35 (exit 0)
+ok   host-swap-200 (exit 1)
+ok   host-swap-exit-7 (exit 1)
+ok   reverse-approve-200 (exit 1)
+ok   reverse-passkey-200 (exit 1)
+ok   reverse-exit-7 (exit 1)
+ok   positive-mcp-no-header (exit 1)
+ok   positive-mcp-200 (exit 1)
+ok   positive-healthz-500 (exit 1)
+ok   second-ip-direct-name (exit 1)
+ok   second-ip-host-swap (exit 1)
+ok   second-ip-unverified (exit 1)
+ok   second-ip-unverified-exit-28 (exit 1)
+ok   ipv6-direct-name (exit 1)
+ok   no-ip (exit 2)
+ok   no-args (exit 2)
+ok   two-positionals (exit 2)
+ok   four-positionals (exit 2)
+ok   ip-without-value (exit 2)
+ok   ip-empty-value (exit 2)
+ok   empty-mcp-host (exit 2)
+ok   empty-approve-host (exit 2)
+ok   slash-in-host (exit 2)
+ok   unknown-flag (exit 2)
+hosted_route_check_test: all cases pass
+exit=0
+
+# Round 3, review fix: stop() must return, not exit, when it runs from the EXIT trap. New case trapstop: the drill is sourced into a shell with a kill shim that refuses KILL, held in readiness (stubborn stub, fake /healthz body), then sent HUP. The EXIT trap's stop() cannot end the group, and the trap must still remove the temp directory (it holds the bearer token file and the database) and keep exit 129. Also in this commit: the plain sh runs in make hosted-deploy-check get the same 120 s alarm as the dash runs, and small test nits (watchdog output redirected, the hup case's stop budget set to 2 s, a stale comment).
+
+== round 3 RED: YH_TEST_SH=dash perl -e 'alarm 120; exec @ARGV' dash scripts/hosted_restore_drill_test.sh ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+ok   drill-pass (exit 0)
+ok   prod-form (exit 0)
+ok   restore-nothing (exit 1)
+ok   posts-two (exit 1)
+ok   restore-two-items (exit 1)
+ok   check-without-integrity (exit 1)
+ok   check-bad-integrity (exit 1)
+ok   ready-not-ok (exit 1)
+ok   busy-port-23725 (exit 0)
+ok   busy-port-23726 (exit 0)
+ok   killpath (exit 1)
+ok   hup (exit 129)
+FAIL trapstop: want exit 129, got 1
+FAIL trapstop: the temp directory (with the token file) was left behind
+skip realdrill: YH_DRILL_REAL unset
+hosted_restore_drill_test: 2 failure(s)
+exit=1
+
+# Round 4 (the real litestream, owner's go on this Mac: litestream 0.5.17 at ~/.local/bin/litestream, local temp files only). make hosted-drill with the real binary FAILED: "litestream restore left no database". Cause, from a kept temp directory: litestream started, the drill posted 3 items in about 0.6 s and sent TERM before the 1 s sync interval; litestream shut down without a final sync (replicate.log: "signal received" 0.58 s after "replicating to"), so the replica directory was empty and restore logged "no matching backups found". With a 2 s wait after each post the same drill passed (3 items restored, integrity ok). The stub copied the database at exit, which real litestream does not do, so the stubbed test could not see it. The stub now syncs only when the database has been quiet for STUB_QUIET seconds and never at exit; the drill must wait for the replica (YH_DRILL_SYNC_WINDOW, in seconds, of an unchanged non-empty replica) before it stops litestream.
+
+== round 4 RED, real litestream: YH_DRILL_REAL=1 perl -e 'alarm 120; exec @ARGV' sh scripts/hosted_restore_drill_test.sh ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+FAIL drill-pass: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL prod-form: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   restore-nothing (exit 1)
+ok   posts-two (exit 1)
+ok   restore-two-items (exit 1)
+FAIL check-without-integrity: it failed, but not with 'not integrity ok'
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL check-bad-integrity: it failed, but not with 'not integrity ok'
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   ready-not-ok (exit 1)
+FAIL busy-port-22432: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL busy-port-22433: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL killpath: want exit 1, got 0
+ok   hup (exit 129)
+ok   trapstop (exit 129)
+FAIL realdrill: want exit 0, got 1
+hosted_restore_drill_test: 8 failure(s)
+exit=1
+
+# Correction: in the block above, killpath wanted exit 1 only because the old stub never copied a killed litestream's database; with the stub syncing, a killed stubborn litestream still leaves a replica and the drill passes, so killpath now wants exit 0 (the port checks are unchanged). Same command again, after that test change:
+
+== round 4 RED, real litestream, rerun: YH_DRILL_REAL=1 perl -e 'alarm 120; exec @ARGV' sh scripts/hosted_restore_drill_test.sh ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+FAIL drill-pass: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL prod-form: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   restore-nothing (exit 1)
+FAIL posts-two: it failed, but not with 'does not hold 3 items'
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   restore-two-items (exit 1)
+FAIL check-without-integrity: it failed, but not with 'not integrity ok'
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL check-bad-integrity: it failed, but not with 'not integrity ok'
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   ready-not-ok (exit 1)
+FAIL busy-port-22315: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL busy-port-22316: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   killpath (exit 0)
+ok   hup (exit 129)
+ok   trapstop (exit 129)
+FAIL realdrill: want exit 0, got 1
+hosted_restore_drill_test: 8 failure(s)
+exit=1
+
+== round 4 RED, dash, stub only: YH_TEST_SH=dash perl -e 'alarm 120; exec @ARGV' dash scripts/hosted_restore_drill_test.sh ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+FAIL drill-pass: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL prod-form: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   restore-nothing (exit 1)
+FAIL posts-two: it failed, but not with 'does not hold 3 items'
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   restore-two-items (exit 1)
+FAIL check-without-integrity: it failed, but not with 'not integrity ok'
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL check-bad-integrity: it failed, but not with 'not integrity ok'
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   ready-not-ok (exit 1)
+FAIL busy-port-21478: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL busy-port-21479: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   killpath (exit 0)
+ok   hup (exit 129)
+ok   trapstop (exit 129)
+skip realdrill: YH_DRILL_REAL unset
+hosted_restore_drill_test: 7 failure(s)
+exit=1
+
+# Round 4, CORRECTION OF THE CAUSE (ruling: re-diagnosed against litestream's own debug log and its v0.5.17 source).
+# The round 4 block above says litestream 0.5.17 does "not sync at shutdown". That is wrong: it does. Its shutdown (signal, wait for the exec child, then Close, which does a final sync) works once the database is ready. What failed is that the database was NOT READY yet. litestream initialises a database at its first sync tick, about 1 s after it starts, and a database that is not initialised is skipped; a stop before that replicates nothing.
+# The drill sends exactly one TERM, to litestream's pid only (kill -TERM "$pid"), and a KILL of the group only after YH_DRILL_STOP_SECS (default 20 s); the failing run shut down in 6 ms, with no KILL and no second signal.
+# Evidence, excerpts of the kept replicate.log of a run with the drill's wait switched off (YH_DRILL_SYNC_WINDOW=0) and litestream's log level raised to debug (<drill-dir> stands for the kept temp directory):
+#   19:43:54.712 level=INFO msg=litestream version=0.5.17 level=debug
+#   19:43:54.717 level=INFO msg="replicating to" type=file sync-interval=1s path=<drill-dir>/replica
+#   19:43:54.717 level=DEBUG msg="db not ready, skipping" system=store db=bus.db level=2 path=<drill-dir>/data/bus.db error="db not ready: page size not initialized"
+#   19:43:55.157 level=INFO msg="signal received, litestream shutting down" signal=terminated
+#   19:43:55.157 level=INFO msg="sending signal to exec process"
+#   19:43:55.157 level=INFO msg="waiting for exec process to close"
+#   19:43:55.163 level=INFO msg="litestream shut down"
+# No "sync" or "replica sync" line at all: 0.44 s after start the database was still not ready, and Close had nothing to sync. The same drill with its wait on, for contrast (the first tick one second after start, then the shutdown sync):
+#   19:44:13.731 level=DEBUG msg=sync system=store db=bus.db txid=0000000000000001 offset=32 snap=true
+#   19:44:13.776 level=DEBUG msg="ltx file uploaded" system=store db=bus.db replica=file level=0 minTXID=0000000000000001 maxTXID=0000000000000001 size=11424
+#   19:44:18.378 level=INFO msg="signal received, litestream shutting down" signal=terminated
+#   19:44:18.383 level=DEBUG msg=sync system=store db=bus.db txid=0000000000000002 offset=115392
+#   19:44:18.384 level=DEBUG msg="replica sync" system=store db=bus.db replica=file txid.replica=0000000000000001 txid.db=0000000000000001
+#   19:44:18.392 level=INFO msg="litestream shut down"
+# So the stub is corrected to behave that way: it copies nothing until its first tick (STUB_INIT seconds, default 3), then on every tick, and once more at exit only if that first tick has happened. The stubbed drill passes against the drill as committed in round 4 (its replica wait covers the first tick); the stub's first tick is placed after the point where a drill without that wait would stop, so mutant D8 (the wait removed) is killed by it.
+# Same command as above, stubbed litestream, after the stub change:
+
+== round 4, corrected stub: perl -e 'alarm 240; exec @ARGV' sh scripts/hosted_restore_drill_test.sh ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+ok   drill-pass (exit 0)
+ok   prod-form (exit 0)
+ok   restore-nothing (exit 1)
+ok   posts-two (exit 1)
+ok   restore-two-items (exit 1)
+ok   check-without-integrity (exit 1)
+ok   check-bad-integrity (exit 1)
+ok   ready-not-ok (exit 1)
+ok   busy-port-23535 (exit 0)
+ok   busy-port-23536 (exit 0)
+ok   killpath (exit 0)
+ok   hup (exit 129)
+ok   trapstop (exit 129)
+skip realdrill: YH_DRILL_REAL unset
+hosted_restore_drill_test: all cases pass
+exit=0
