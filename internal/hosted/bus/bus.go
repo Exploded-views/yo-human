@@ -14,6 +14,7 @@ type Bus struct {
 	wakes  *wakes              // the long-poll broadcast, see committed
 	timer  timerFunc           // the long-poll's timeout; a test replaces it
 	onSave func()              // Limits.OnCommit
+	scan   int                 // how many of a crew's messages one inbox read looks at; a test lowers it
 }
 
 // New returns a Bus over s, reading time from now and checking drafts against l. The walled
@@ -24,7 +25,7 @@ func New(s Store, now func() time.Time, l Limits) *Bus {
 		walled[w] = struct{}{}
 	}
 	l.WalledSwarms = nil // the set above is the only copy
-	return &Bus{s: s, now: now, l: l, walled: walled, wakes: newWakes(), timer: realTimer, onSave: l.OnCommit}
+	return &Bus{s: s, now: now, l: l, walled: walled, wakes: newWakes(), timer: realTimer, onSave: l.OnCommit, scan: MaxInboxScan}
 }
 
 // The typed errors a Store returns when a write doesn't fit what is stored. internal/hosted/db

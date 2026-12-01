@@ -28,6 +28,8 @@ type Config struct {
 	// Approve serves /approve* and /passkey/* (Tasks 10c and 10d). Nil until they land: the Approve
 	// listener then answers 404 for those paths too.
 	Approve http.Handler
+	// CrewTools registers the crew message tools on the node server (YH_CREW_TOOLS). Off by default.
+	CrewTools bool
 }
 
 // Handlers is one handler per listener, never mounted on the same one.

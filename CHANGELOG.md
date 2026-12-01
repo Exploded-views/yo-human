@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Hosted mode: a node can send envelope messages to the registered sessions of its own crew with
+  three new MCP tools, `send`, `inbox` and `thread` (`docs/hosted/mcp-contract.md`, "Crew
+  messages"). Results stay `v: 1`: the tools are additive. New error codes `prefix_not_writer` and
+  `reserved_by`. `yo-human-hosted registry set|list` manages the crews' sessions, id prefixes and
+  roles (local only, never over MCP). Cross-crew addressing is not allowed yet. The tools are off
+  unless `YH_CREW_TOOLS=on`, to be set only on a bus whose MCP listener is reachable solely by
+  sessions on its own host, with no off-host replica or backup; a walled swarm is refused
+  (`forbidden`). `registry set` refuses reserved session names and the id prefixes `w`, `ob` and
+  `th`. An inbox call looks at no more than 1,000 messages and returns, with a new `resume` field to
+  pass as `since` to carry on (a filtered read's `next` is its starting cursor, the safe ack point);
+  `thread` returns the true `reply_count`, and by scope no replies.
+
 ## [v0.3.0] - 2026-11-04
 
 ### Added
