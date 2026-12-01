@@ -6,7 +6,7 @@ VERSION := $(shell git describe --tags --always --dirty | sed 's/^v//')
 COMMIT  := $(shell git rev-parse --short=12 HEAD)
 LDFLAGS := -s -w -X $(MODULE)/internal/version.Version=$(VERSION) -X $(MODULE)/internal/version.Commit=$(COMMIT)
 
-.PHONY: build smoke test e2e nohooks nodeps lint lint-rules-test release-net-check tools hooks hooks-check hooks-test workflows ci ci-base cover cover-profile floors floors-rise perf secrets secrets-test scripts-test vuln release-check hosted-image hosted-image-test hosted-entrypoint-host-test hosted-deploy-check
+.PHONY: build smoke test e2e nohooks nodeps lint lint-rules-test release-net-check tools hooks hooks-check hooks-test workflows ci ci-base cover cover-profile floors floors-rise perf secrets secrets-test scripts-test vuln release-check hosted-image hosted-image-test hosted-entrypoint-host-test hosted-deploy-check hosted-drill
 
 # The release's settings: CGO_ENABLED=0; no GOFLAGS, GOEXPERIMENT, GOAMD64, GOARM64 or go env
 # file from the developer's setup; no go.work.
@@ -166,12 +166,27 @@ hosted-entrypoint-host-test:
 	sh scripts/hosted_entrypoint_host_test.sh
 
 # deploy/example/ holds only placeholders and meets Task 12's image and fly.toml rules; then both
-# checks' own tests.
-hosted-deploy-check:
+# checks' own tests. CI's /bin/sh is dash, so the two shell tests also run under dash where it is
+# installed (YH_TEST_SH is the shell the test runs the script under); on CI dash is sh, and where
+# it is absent the dash runs are skipped. Every shell test run has a 240 s alarm (the drill test takes about 60 s), so a hang fails
+# instead of stalling; the alarm leaves no cleanup, so after a fired alarm end the stub's and the
+# server's PIDs (the test's temp directory, file pids) by exact PID.
+hosted-deploy-check: build
 	sh scripts/hosted_placeholders.sh
 	sh scripts/hosted_deploy_check.sh
 	sh scripts/hosted_placeholders_test.sh
 	sh scripts/hosted_deploy_check_test.sh
+	perl -e 'alarm 240; exec @ARGV' sh scripts/hosted_restore_drill_test.sh
+	perl -e 'alarm 240; exec @ARGV' sh scripts/hosted_route_check_test.sh
+	if command -v dash >/dev/null 2>&1; then \
+	  YH_TEST_SH=dash perl -e 'alarm 240; exec @ARGV' dash scripts/hosted_restore_drill_test.sh && \
+	  YH_TEST_SH=dash perl -e 'alarm 240; exec @ARGV' dash scripts/hosted_route_check_test.sh; \
+	fi
+
+# The restore drill, with the real litestream: it exits 2 when litestream is not installed, and
+# never passes without a real restore. Its own stubbed test is in hosted-deploy-check.
+hosted-drill: build
+	sh scripts/hosted_restore_drill.sh
 
 ci: hooks-check hooks-test workflows lint lint-rules-test release-net-check test e2e smoke nohooks nodeps floors perf secrets secrets-test scripts-test hosted-deploy-check
 
