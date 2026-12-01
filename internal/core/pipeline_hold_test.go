@@ -141,19 +141,9 @@ func checkNewMessageBeforeBacklog(t *testing.T, afterDeadline time.Duration) {
 	// to take (that includes the store work after the deadline, which a slow disk stretches): each
 	// send must be handed a deadline no more than the configured one away, and every send the same
 	// one: a deadline per send would bound each send but not the call.
-	var mu sync.Mutex
-	var shared time.Time
-	unbounded := 0
+	var dls deadlineLog
 	e.fakes["a"].SendFunc = func(ctx context.Context, _ channel.Message, _ channel.SendSpec) (channel.Receipt, error) {
-		dl, ok := ctx.Deadline()
-		mu.Lock()
-		if shared.IsZero() {
-			shared = dl
-		}
-		if !ok || time.Until(dl) > cfg.Deadline || !dl.Equal(shared) {
-			unbounded++
-		}
-		mu.Unlock()
+		dls.record(ctx, cfg.Deadline)
 		select {
 		case <-ctx.Done():
 		case <-time.After(5 * time.Second): // a send with no deadline would hang here
@@ -163,10 +153,8 @@ func checkNewMessageBeforeBacklog(t *testing.T, afterDeadline time.Duration) {
 	}
 	before := len(e.fakes["a"].Sent)
 	e.notify("page")
-	mu.Lock()
-	defer mu.Unlock()
-	if unbounded != 0 {
-		t.Errorf("%d sends were not handed the call's one deadline, within %v; want every send bounded by it", unbounded, cfg.Deadline)
+	if n := dls.unbounded(); n != 0 {
+		t.Errorf("%d sends were not handed the call's one deadline, within %v; want every send bounded by it", n, cfg.Deadline)
 	}
 	sent := e.fakes["a"].Sent[before:]
 	if len(sent) == 0 || sent[0].ID != "M051" {
@@ -176,6 +164,32 @@ func checkNewMessageBeforeBacklog(t *testing.T, afterDeadline time.Duration) {
 		}
 		t.Errorf("first send after the backlog built up was %s; want the new message M051", ids)
 	}
+}
+
+// deadlineLog counts the sends not handed the one deadline of the call: none, one further than bound
+// from now, or one that differs from the first send's.
+type deadlineLog struct {
+	mu     sync.Mutex
+	shared time.Time
+	bad    int
+}
+
+func (d *deadlineLog) record(ctx context.Context, bound time.Duration) {
+	dl, ok := ctx.Deadline()
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.shared.IsZero() {
+		d.shared = dl
+	}
+	if !ok || time.Until(dl) > bound || !dl.Equal(d.shared) {
+		d.bad++
+	}
+}
+
+func (d *deadlineLog) unbounded() int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.bad
 }
 
 func TestBacklogEntryTakenByAnotherProcessIsSkipped(t *testing.T) {
