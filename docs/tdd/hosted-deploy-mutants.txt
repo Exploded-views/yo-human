@@ -532,3 +532,46 @@ ok   hup (exit 129)
 skip realdrill: YH_DRILL_REAL unset
 hosted_restore_drill_test: 2 failure(s)
 exit=1
+
+# Round 3 review fix: D7, stop() exits instead of returning when the KILL cannot be sent (dash, same command as D6).
+
+== mutant D7: stop() `return 1` becomes `exit 1` ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+ok   drill-pass (exit 0)
+ok   prod-form (exit 0)
+ok   restore-nothing (exit 1)
+ok   posts-two (exit 1)
+ok   restore-two-items (exit 1)
+ok   check-without-integrity (exit 1)
+ok   check-bad-integrity (exit 1)
+ok   ready-not-ok (exit 1)
+ok   busy-port-23523 (exit 0)
+ok   busy-port-23524 (exit 0)
+ok   killpath (exit 1)
+ok   hup (exit 129)
+FAIL trapstop: want exit 129, got 1
+FAIL trapstop: the temp directory (with the token file) was left behind
+skip realdrill: YH_DRILL_REAL unset
+hosted_restore_drill_test: 2 failure(s)
+exit=1
+
+== baseline under dash, script restored ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+ok   drill-pass (exit 0)
+ok   prod-form (exit 0)
+ok   restore-nothing (exit 1)
+ok   posts-two (exit 1)
+ok   restore-two-items (exit 1)
+ok   check-without-integrity (exit 1)
+ok   check-bad-integrity (exit 1)
+ok   ready-not-ok (exit 1)
+ok   busy-port-21172 (exit 0)
+ok   busy-port-21173 (exit 0)
+ok   killpath (exit 1)
+ok   hup (exit 129)
+ok   trapstop (exit 129)
+skip realdrill: YH_DRILL_REAL unset
+hosted_restore_drill_test: all cases pass
+exit=0
