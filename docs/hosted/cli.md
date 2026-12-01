@@ -1,0 +1,63 @@
+# The CLI's hosted target
+
+`yo-human post`, `answers`, `item`, `reply` and `call` talk to the hosted bus. They are one Bash line each, so a script, a hook or any running agent session can post to the bus and read it back without an MCP client. Each needs `--hosted` (the only target these commands have; without it they exit 64 with "only the hosted target exists for <cmd>; pass --hosted"). They are machine commands: stdout is the tool's result as one line of JSON, always, and there is no text form.
+
+```sh
+export YH_BUS_URL=https://bus.example.com
+export YH_BUS_TOKEN=yhn_...            # a node token: yo-human-hosted token create
+
+yo-human post --hosted --handle deploy-42 --kind question --severity normal --urgency digest \
+  --title "Deploy 42 is ready; ship it?" --summary "All checks green."
+# {"v":1,"item":{"id":"...","handle":"deploy-42",...},"outcome":"created"}
+
+yo-human answers --hosted --since 0 --wait 20     # wait up to 20 seconds for news
+yo-human item --hosted <id>                       # the item, its thread, the decision
+yo-human reply --hosted --thread <id> --body "Shipped." --severity low --urgency digest
+yo-human call --hosted answers --args-json '{"since":7}'   # any node tool, by name
+```
+
+## Always set `--handle`
+
+`post` requires `--handle`. A post that times out may still have committed, and the bus treats a post with the same handle and the same content as `unchanged`, so retrying it is safe. A post with no handle is not idempotent, and a retry would post it twice. A changed repost under the same handle is a new revision of the same item.
+
+## Commands
+
+| Command | Tool | Flags |
+| - | - | - |
+| `post` | `post` | `--handle` (required), `--kind`, `--severity`, `--urgency`, `--title`, `--summary`, `--detail` or `--detail-file`, `--to`, `--required-action`, `--link`, `--repo`, `--ref`, `--action` |
+| `answers` | `answers` | `--since N` (0 or more), `--wait S` (0 to 25 seconds) |
+| `item <id>` | `item` | none |
+| `reply` | `reply` | `--thread <id>`, `--body` or `--body-file` (`-` reads stdin), `--severity`, `--urgency` |
+| `call <tool>` | any node tool | `--args-json <object>` or `--args-file <path>`, sent as written; an argument that is not a JSON object exits 64 |
+
+The flags are the bus's field names with `_` written as `-`. A flag you leave out is not sent. `--action` is the one exception: the bus refuses a post with no action, so `post` sends `none` when `--kind` is not `approval` and you gave no `--action`. `--detail`, `--detail-file`, `--args-json` and `--args-file` follow the notify command's body rules: `-` reads stdin, a file must be a regular file inside the working directory or the project, and the text is at most 16 KiB.
+
+`call` reaches tools the CLI has no flags for yet. Their names and arguments are the bus's (see [the MCP contract](mcp-contract.md)); the CLI does not check them.
+
+## Where the url and the token come from
+
+| | First | Then |
+| - | - | - |
+| Bus url | `YH_BUS_URL` | `hosted.url` in the system or user config, or a `--config` file in the user config directory |
+| Token | `YH_BUS_TOKEN` | the secrets-file entry `yh-bus-token` (`yo-human secret set yh-bus-token`, value piped on stdin), only with a url from the config |
+
+A project file cannot have a `hosted` block at all, trusted or not, and neither can a `--config` file outside the user config directory (an empty block would blank the user's url): the CLI sends the token to that host, and a repo must not choose where it goes. Such a file makes every command that reads the config exit 78. The url must be `https`; plain `http` works only for a loopback host such as `http://127.0.0.1:8443`. The token is never printed, logged or put in an error.
+
+## Exit codes
+
+| Exit | When | What to do |
+| - | - | - |
+| 0 | The bus answered; stdout is its result | Carry on |
+| 64 | Usage, or the bus's `invalid` | Fix the call |
+| 69 | The bus refused (`forbidden`, `excluded_action`, `standing`, `not_approvable`, `not_found`, `unknown_tool`, and any code this CLI does not know) | Do not retry the same call |
+| 69 | The bus cannot be reached (`unreachable`: a dial or TLS failure, or an HTTP error such as 404 or 502) | Retry later. For a post the answer may have been lost after it committed, so retry with the same `--handle` (stderr says so) |
+| 70 | The bus's `internal`, an answer that was not the MCP shape (`protocol`), or no answer in time (`timeout`) | A post may have committed: retry with the same `--handle`, then tell the owner |
+| 78 | No url or no token, a url the CLI refuses, or the bus refused the token (`unauthorized`: HTTP 401 or 403; nothing was posted) | Tell the human: a retry cannot succeed until they issue a fresh token |
+
+Problems go to stderr in the usual `error:`, `valid:`, `fix:` lines, or as the one JSON object on stdout with `--json`. A bus error code other than `invalid` and `internal` is printed by name (`bus stale_revision: ...`), so a code the bus adds later needs no CLI change.
+
+## Timeout
+
+Every hosted command takes `--timeout <duration>`, from `1s` to `60s` (anything else exits 64), default `8s`. `answers` (or a `call` that sets `wait_seconds`) adds its wait on top. For hooks, set `--timeout` below the hook's own timeout: a hook that is killed first never sees the `timeout` problem and its "retry with the same `--handle`" advice. The default of 8 seconds fits inside Claude Code's 10 second hook timeout for a plain call; an `answers --wait` does not, so do not wait in a hook.
+
+The url and the token are paired by where they come from. A url from `YH_BUS_URL` takes only a token from `YH_BUS_TOKEN`: with the url set and the token not, the command exits 78 and sends nothing, so a process that can run yo-human cannot aim the stored token at a host of its choosing. The stored token goes only to `hosted.url` from your system or user config. What the bus says back is scrubbed of the token before it is printed.

@@ -30,6 +30,7 @@ linters:
         # (web, oauth), but only internal/hosted/egress and the channel implementations build
         # a client or call one. The http.Client and http.Transport patterns also catch their
         # composite literals; DefaultTransport is the round tripper behind DefaultClient.
+        # internal/busclient is the one other exception, the CLI hosted target's client (v1.3.0).
         - pattern: ^http\.(Get|Post|Head|PostForm|DefaultClient|Client|Transport|DefaultTransport)$
           pkg: ^net/http$
           msg: only internal/hosted/egress makes outbound HTTP calls
@@ -88,6 +89,24 @@ linters:
             - github.com/Exploded-views/yo-human/internal/
             - gopkg.in/yaml.v3$ # reviewed for M1: config files, the secrets file, trust display
             - github.com/oklog/ulid/v2$ # reviewed for M1: message and incident ids
+        # internal/busclient is the CLI hosted target's one outbound HTTP client: the standard
+        # library only, so it can move out with a one-line change.
+        busclient-imports:
+          files:
+            - "**/internal/busclient/**"
+            - "!$test"
+          allow:
+            - $gostd
+        # Only internal/cli imports internal/busclient (tests are free).
+        busclient-only-via-cli:
+          files:
+            - $all
+            - "!**/internal/cli/**"
+            - "!**/internal/busclient/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/Exploded-views/yo-human/internal/busclient
+              desc: only internal/cli may import internal/busclient
         # Constitution IV: only cmd and internal/cli may import internal/cli.
         cli-is-the-top:
           files:
@@ -235,12 +254,15 @@ linters:
               desc: web and oauth only serve; outbound calls live in internal/hosted/egress
             - pkg: net/rpc
               desc: web and oauth only serve; outbound calls live in internal/hosted/egress
-        # The CLI side never imports hosted mode; the two share only internal/version.
+        # The CLI side never imports hosted mode; the two share only internal/version. The one
+        # exception is the test files of internal/cli: its contract test starts the real bus
+        # handler to pin the wire shape. Any other test file is still refused.
         cli-side-not-hosted:
           files:
             - $all
             - "!**/internal/hosted/**"
             - "!**/cmd/yo-human-hosted/**"
+            - "!**/internal/cli/**_test.go"
           deny:
             - pkg: github.com/Exploded-views/yo-human/internal/hosted/
               desc: the CLI side does not import hosted mode
@@ -310,6 +332,7 @@ linters:
             - "!**/internal/hosted/web/**"
             - "!**/internal/hosted/oauth/**"
             - "!**/internal/hosted/egress/**"
+            - "!**/internal/busclient/**"
             - "!**/*_e2e.go"
             - "!$test"
           allow:
@@ -478,6 +501,9 @@ linters:
       # The outbound-HTTP patterns don't apply in egress, or in tests (which may call a test
       # server). The socket patterns still do.
       - path: internal/hosted/egress/
+        linters: [forbidigo]
+        text: only internal/hosted/egress makes outbound HTTP calls
+      - path: internal/busclient/
         linters: [forbidigo]
         text: only internal/hosted/egress makes outbound HTTP calls
       - path: _test\.go

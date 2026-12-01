@@ -92,6 +92,13 @@
         "low": { "$ref": "#/$defs/shimMode" },
         "agent": { "type": "string" }
       }
+    },
+    "hosted": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": { "type": "string" }
+      }
     }
   },
   "$defs": {
