@@ -101,13 +101,6 @@ func (b *Bus) waitInbox(ctx context.Context, r InboxRead, wait time.Duration) (I
 	stop := func() {}
 	defer func() { stop() }()
 	start := r.After
-	filtered := len(r.Kinds) > 0 || r.Scope != ""
-	next := func(through int64) int64 {
-		if filtered {
-			return start // not an ack point: the filter hid messages the reader has not seen
-		}
-		return through
-	}
 	for {
 		wake := b.wakes.subscribe(r.Crew)
 		page, err := b.readInbox(ctx, r)
@@ -115,10 +108,8 @@ func (b *Bus) waitInbox(ctx context.Context, r InboxRead, wait time.Duration) (I
 			return InboxResult{}, err
 		}
 		r.After = page.Through
-		// The cap ends the call, as answers does: one call looks at no more than the cap, so a long
-		// history is never walked in one transaction chain; Resume says where to carry on.
-		if len(page.Messages) > 0 || wait == 0 || page.Capped {
-			return InboxResult{Messages: page.Messages, Next: next(page.Through), Resume: page.Through}, nil
+		if endsCall(page, wait) {
+			return inboxResultOf(page.Messages, page.Through, start, r), nil
 		}
 		if fired == nil {
 			fired, stop = b.timer(wait)
@@ -126,11 +117,31 @@ func (b *Bus) waitInbox(ctx context.Context, r InboxRead, wait time.Duration) (I
 		select {
 		case <-wake:
 		case <-fired:
-			return InboxResult{Messages: []CrewMessage{}, Next: next(r.After), Resume: r.After}, nil
+			return inboxResultOf([]CrewMessage{}, r.After, start, r), nil
 		case <-ctx.Done():
 			return InboxResult{}, ctx.Err()
 		}
 	}
+}
+
+// endsCall says whether a page ends the call: it has messages, or the caller does not wait, or the
+// scan cap ended the look. The cap ends the call as it does in answers: one call looks at no more
+// than the cap, so a long history is never walked in one chain of transactions, and Resume says
+// where to carry on.
+func endsCall(page InboxPage, wait time.Duration) bool {
+	return len(page.Messages) > 0 || wait == 0 || page.Capped
+}
+
+// inboxResultOf is the result of a call that looked through the seq through, having started after
+// start. Resume is through. Next, the safe point to ack, is through too, except for a filtered
+// read: the filter hid messages the reader has not seen, so it is not an ack point and Next stays
+// at start.
+func inboxResultOf(msgs []CrewMessage, through, start int64, r InboxRead) InboxResult {
+	next := through
+	if len(r.Kinds) > 0 || r.Scope != "" {
+		next = start
+	}
+	return InboxResult{Messages: msgs, Next: next, Resume: through}
 }
 
 func (b *Bus) readInbox(ctx context.Context, r InboxRead) (page InboxPage, err error) {
