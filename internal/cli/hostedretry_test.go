@@ -6,23 +6,25 @@ import (
 	"time"
 )
 
-// Any other tool keeps the note it always had on a timeout, and none on an unreachable bus.
-func TestHostedRetryNoteOfOtherTools(t *testing.T) {
+// A call of a tool the CLI has no verb for gets a neutral note on a timeout, and none on an
+// unreachable bus: it does not know what the tool writes, and it must not name flags `call` lacks.
+func TestHostedRetryNoteOfAnUnknownTool(t *testing.T) {
 	old := hostedTimeout
 	hostedTimeout = 50 * time.Millisecond
 	t.Cleanup(func() { hostedTimeout = old })
 	release := make(chan struct{})
 	b := newFakeBus(t, func(busCall, http.ResponseWriter) { <-release })
 	s := crewSandbox(t, b)
-	r := s.do("", "reply", "--hosted", "--thread", "t", "--body", "x")
+	r := s.do("", "call", "--hosted", "relay", "--args-json", "{}")
 	close(release)
-	r.fails(t, "reply timeout", ExitInternal, "same --handle")
+	r.fails(t, "call timeout", ExitInternal, "the call may have committed a write: check before retrying")
+	mustNotContain(t, "call timeout stderr", r.err, "--handle", "a post", "--id")
 	b = newFakeBus(t, structured(`{}`))
 	s = crewSandbox(t, b)
 	b.srv.Close()
-	r = s.do("", "reply", "--hosted", "--thread", "t", "--body", "x")
-	r.fails(t, "reply unreachable", ExitFailed, "unreachable")
-	mustNotContain(t, "reply unreachable stderr", r.err, "committed", "--handle")
+	r = s.do("", "call", "--hosted", "relay", "--args-json", "{}")
+	r.fails(t, "call unreachable", ExitFailed, "unreachable")
+	mustNotContain(t, "call unreachable stderr", r.err, "committed", "--handle")
 }
 
 // The retry note names the tool's own safe retry: a post by its handle, a send by its id and rev
@@ -37,9 +39,13 @@ func TestHostedRetryNoteMatchesTheTool(t *testing.T) {
 		{"post", []string{"post", "--hosted", "--handle", "h1", "--severity", "low", "--urgency", "digest", "--title", "T"},
 			[]string{"a post may have committed", "same --handle"}, []string{"a send"}},
 		{"send long kind", []string{"send", "--hosted", "--as", "me", "--kind", "info", "--id", "me-1", "--rev", "1"},
-			[]string{"a send may have been stored", "same --id and --rev and the same content is safe (unchanged)"}, []string{"--handle", "a post"}},
+			[]string{"a send may have been stored", "same id and rev and the same content is safe (unchanged)"}, []string{"--handle", "a post"}},
 		{"send short kind", []string{"send", "--hosted", "--as", "me", "--kind", "ack", "--re", "a-1@1"},
-			[]string{"a send may have been stored", "same --kind and --re and the same content is safe (unchanged)"}, []string{"--handle", "--id and --rev"}},
+			[]string{"a send may have been stored", "same kind and re and the same content is safe (unchanged)"}, []string{"--handle", "id and rev"}},
+		{"call of send", []string{"call", "--hosted", "send", "--args-json", `{"writer":"me","kind":"info","id":"me-1","rev":1}`},
+			[]string{"a send may have been stored", "same id and rev"}, []string{"--handle", "--id", "--rev"}},
+		{"reply", []string{"reply", "--hosted", "--thread", "t", "--body", "x"},
+			[]string{"a reply may have been stored", "a retry may store it twice", "read the thread (yo-human item --hosted <id>) before retrying"}, []string{"--handle", "a post"}},
 		{"inbox", []string{"inbox", "--hosted", "--as", "me"}, nil, []string{"committed", "stored", "--handle"}},
 		{"thread", []string{"thread", "--hosted", "--id", "a"}, nil, []string{"committed", "stored", "--handle"}},
 		{"item", []string{"item", "--hosted", "a"}, nil, []string{"committed", "stored", "--handle"}},
