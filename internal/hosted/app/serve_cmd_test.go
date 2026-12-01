@@ -16,25 +16,35 @@ import (
 	"github.com/Exploded-views/yo-human/internal/hosted/web"
 )
 
-func freeAddr(t *testing.T) string {
+// freeAddrs returns n distinct loopback addresses. It opens all n listeners before closing any, so
+// the ports differ by construction.
+func freeAddrs(t *testing.T, n int) []string {
 	t.Helper()
-	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+	lns := make([]net.Listener, 0, n)
+	out := make([]string, 0, n)
+	for i := 0; i < n; i++ {
+		ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		lns = append(lns, ln)
+		out = append(out, ln.Addr().String())
 	}
-	addr := ln.Addr().String()
-	if err := ln.Close(); err != nil {
-		t.Fatal(err)
+	for _, ln := range lns {
+		if err := ln.Close(); err != nil {
+			t.Fatal(err)
+		}
 	}
-	return addr
+	return out
 }
 
 // serveEnv is the smallest environment serve starts with: a database in a temp dir and two free
 // loopback ports.
 func serveEnv(t *testing.T, kv ...string) map[string]string {
 	t.Helper()
+	addrs := freeAddrs(t, 2)
 	base := []string{"YH_DB_PATH", filepath.Join(t.TempDir(), "data", "bus.db"),
-		"YH_LISTEN_MCP", freeAddr(t), "YH_LISTEN_APPROVE", freeAddr(t)}
+		"YH_LISTEN_MCP", addrs[0], "YH_LISTEN_APPROVE", addrs[1]}
 	return with(append(base, kv...)...)
 }
 
