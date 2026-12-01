@@ -99,13 +99,11 @@ run_cloudflared() {
   exec cloudflared tunnel --no-autoupdate --metrics "$1" run
 }
 
-# The forwarder's environment: PATH and HOME, nothing else. The binary and argv are read before the
-# filter, so an inherited FORWARD_BIN cannot be unset out from under it.
+# The forwarder's environment: exactly PATH and HOME. `env -i` builds it, not keep_env: a shell adds
+# PWD and SHLVL to what it execs even after they are unset, and the forwarder must get nothing else.
 run_forward() {
   forward_argv
-  set -- "$FORWARD_BIN" "$fwd_a1" "$fwd_a2" "$fwd_a3" "$fwd_a4"
-  keep_env PATH HOME
-  exec "$@"
+  exec env -i PATH="$PATH" HOME="${HOME-}" "$FORWARD_BIN" "$fwd_a1" "$fwd_a2" "$fwd_a3" "$fwd_a4"
 }
 
 # The server's environment: everything but the tunnel token.

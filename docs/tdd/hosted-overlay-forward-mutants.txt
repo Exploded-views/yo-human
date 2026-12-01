@@ -93,3 +93,9 @@ ok   socat-not-static (exit 1)
 ok   socat-openssl (exit 1)
 ok   socat-readline (exit 1)
 ok   socat-libwrap (exit 1)
+
+## m10 the forwarder run with `env` instead of `env -i` (its environment inherited); baseline passes, exit=0
+FAIL secrets: the forwarder's environment holds a secret or an app variable
+FAIL secrets: the forwarder has unexpected variables: FORWARD_BIN LITESTREAM_SECRET_ACCESS_KEY TUNNEL_TOKEN YH_GITHUB_CLIENT_SECRET YH_LISTEN_APPROVE YH_LISTEN_MCP YH_OVERLAY_FORWARD
+hosted_entrypoint_host_test: 2 failure(s)
+exit=1

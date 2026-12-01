@@ -326,8 +326,12 @@ noleak restore-fails
 
 # --- the overlay forwarder, under busybox ash (a fake forwarder: the real binary is probed by
 # hosted_forward_probe.sh) ---
+# The stub is a shell script, and ash adds PWD and SHLVL to what it execs (as the cloudflared check
+# above allows too). `fwd --control FILE` records the environment the stub sees when started with
+# exactly PATH and HOME, and the forwarder may have those names and no others.
 cat >/fakebin/fwd <<'EOF'
 #!/bin/sh
+[ "$1" != --control ] || { env >"$2"; exit 0; }
 echo "$*" >/out/fwd.args
 env >/out/fwd.env
 echo $$ >/out/fwd.pid
@@ -345,8 +349,12 @@ if running fwd-set TUNNEL_TOKEN=$TOKEN YH_GITHUB_CLIENT_SECRET=$GHSEC YH_OVERLAY
   want='-t 60 TCP-LISTEN:8080,bind=0.0.0.0,fork,reuseaddr TCP:127.0.0.1:9100'
   [ "$(cat /out/fwd.args)" = "$want" ] && ok "ash: the forwarder's argv" || fail "fwd-set: argv is '$(cat /out/fwd.args)'"
   environ "$(cat /out/fwd.pid)" >/out/fwd.env
-  extra=$(sed 's/=.*//' /out/fwd.env | grep -v -x -e PATH -e HOME -e '')
-  [ -z "$extra" ] && ok "ash: the forwarder's environment is PATH and HOME" || fail "fwd-set: unexpected variables: $(echo $extra)"
+  env -i PATH=/fakebin:/bin HOME=/data /fakebin/fwd --control /tmp/control.env
+  sed 's/=.*//' /tmp/control.env | sort >/tmp/control.names
+  sed 's/=.*//' /out/fwd.env | sort >/tmp/fwd.names
+  extra=$(grep -v -x -F -f /tmp/control.names /tmp/fwd.names)
+  [ -z "$extra" ] && ok "ash: the forwarder has no variable beyond PATH, HOME and the shell's own ($(echo $(cat /tmp/control.names)))" || fail "fwd-set: unexpected variables: $(echo $extra)"
+  grep -q -x PATH /tmp/fwd.names && grep -q -x HOME /tmp/fwd.names || fail "fwd-set: the forwarder lacks PATH or HOME"
   fw=$(cat /out/fwd.pid)
   sv=$(cat /out/serve.pid)
   kill -9 "$fw"

@@ -57,13 +57,13 @@ replicate)
 esac
 exit 64
 EOF
-# The forwarder stub runs under dash where the host has it: unlike the host's bash (as sh) and like
-# the image's ash, dash adds no variables of its own, so the stub sees exactly what the entrypoint
-# passed on. Without dash the environment check below has to allow what bash adds.
-FWD_SH=/bin/dash
-[ -x "$FWD_SH" ] || FWD_SH=/bin/sh
+# The forwarder stub is a shell script, and a shell adds variables of its own (PWD, SHLVL, _) to what
+# it execs, whatever it was given. `fwd --control FILE` records the environment such a stub sees when
+# started with exactly PATH and HOME, so the secrets case can compare the forwarder's with it: the
+# forwarder may have the names of that control and no others.
 cat >"$T/bin/fwd" <<EOF
-#!$FWD_SH
+#!/bin/sh
+[ "\$1" != --control ] || { env >"\$2"; exit 0; }
 echo "\$*" >$O/fwd.args
 env >$O/fwd.env
 echo \$\$ >$O/fwd.pid
@@ -181,13 +181,14 @@ if running secrets TUNNEL_TOKEN=$TOKEN YH_GITHUB_CLIENT_SECRET=$GHSEC LITESTREAM
   else
     ok "secrets: the forwarder's environment lacks the secrets"
   fi
-  # exactly PATH and HOME (the image's case); under bash as the stub's sh, PWD, SHLVL and _ are its own
-  if [ "$FWD_SH" = /bin/dash ]; then
-    extra=$(sed 's/=.*//' "$O/fwd.env" | grep -v -x -e PATH -e HOME -e '')
-  else
-    extra=$(sed 's/=.*//' "$O/fwd.env" | grep -v -x -e PATH -e HOME -e PWD -e SHLVL -e _ -e '')
-  fi
-  [ -z "$extra" ] || fail "secrets: the forwarder has unexpected variables: $(echo $extra)"
+  # the control: the stub started with exactly PATH and HOME; its names are the most the forwarder may have
+  env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" "$T/bin/fwd" --control "$T/control.env"
+  sed 's/=.*//' "$T/control.env" | sort >"$T/control.names"
+  sed 's/=.*//' "$O/fwd.env" | sort >"$T/fwd.names"
+  grep -q -x PATH "$T/control.names" && grep -q -x HOME "$T/control.names" || fail "secrets: the control lost PATH or HOME"
+  extra=$(grep -v -x -F -f "$T/control.names" "$T/fwd.names")
+  [ -z "$extra" ] && ok "secrets: the forwarder has no variable beyond PATH, HOME and the shell's own" || fail "secrets: the forwarder has unexpected variables: $(echo $extra)"
+  grep -q -x PATH "$T/fwd.names" && grep -q -x HOME "$T/fwd.names" || fail "secrets: the forwarder lacks PATH or HOME"
   grep -q "^YH_GITHUB_CLIENT_SECRET=$GHSEC\$" "$O/serve.env" && ok "secrets: serve keeps the app's secrets" || fail "secrets: serve lost YH_GITHUB_CLIENT_SECRET"
   if grep -q -e "$TOKEN" -e "$GHSEC" "$O/fwd.args" "$O/ep.out"; then fail "secrets: a secret is on the forwarder's command line or in the output"; fi
   kill -TERM "$ep"
