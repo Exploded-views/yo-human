@@ -24,6 +24,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `yo-human post`, `answers`, `item`, `reply` and `call` with `--hosted` talk to the hosted bus's MCP
+  endpoint through the new `internal/busclient`, printing the tool's result as one line of JSON.
+  The url is `YH_BUS_URL` or `hosted.url` (accepted only from the system and user config layers,
+  never a project file) and the token is `YH_BUS_TOKEN` or the `yh-bus-token` secret. See
+  `docs/hosted/cli.md`.
 - Hosted mode: a node can send envelope messages to the registered sessions of its own crew with
   three new MCP tools, `send`, `inbox` and `thread` (`docs/hosted/mcp-contract.md`, "Crew
   messages"). Results stay `v: 1`: the tools are additive. New error codes `prefix_not_writer` and

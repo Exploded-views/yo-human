@@ -1,5 +1,10 @@
 ## Amendment Log
 
+### v1.3.0 — 2026-11-30
+- **Amended Principle IV (single network path, and the hosted/CLI import rule)**: `internal/busclient` is the CLI's `--hosted` commands' one allowed outbound HTTP client, besides the channels; and only the test files of `internal/cli` may import hosted mode (to pin the wire shape against the real bus handler)
+- **Rationale**: scripts, hooks and agent sessions post to the hosted bus and read it back with one `yo-human ... --hosted` command, which needs an HTTP client in the CLI side. The owner chose "bus client A" (a stdlib-only package of its own, over a channel type or a second binary) in ev-2260. The owner approved this text and version on 2026-12-01, relayed by the orchestrator
+- **Impact**: `.golangci.yml` (a `busclient-imports` and a `busclient-only-via-cli` depguard rule, the HTTP-client exception in forbidigo and `internal-no-network`, and `cli-side-not-hosted` narrowed to `internal/cli` test files), `scripts/release_net_check.sh`, `CLAUDE.md`, `docs/hosted/cli.md` and `README.md`
+
 ### v1.2.0 — 2026-10-31
 - **Amended Principles V and VII**: the unconfirmed-send exception (#18)
 - **Rationale**: a Bark push that was cut off by the deadline after APNs had it was retried, and the owner got it twice. The owner chose this rule on 2026-10-31 and approved this text and version the same day (relayed by the orchestrator)
@@ -190,7 +195,11 @@ cmd/yo-human → internal/cli → internal/core → internal/store
   state, later questions and rules) is written only through `internal/store`,
   atomically (temp file plus rename, or a transaction) under a lock
 - **Single network path**: all outbound network traffic goes through a channel.
-  `core` makes no network calls
+  `core` makes no network calls. The one exception is the CLI's `--hosted`
+  commands: their requests go through `internal/busclient`, the one outbound
+  HTTP client besides the channels. It imports only the standard library, only
+  `internal/cli` imports it, and it never puts the bearer token in an error or
+  an output
 - `depguard` rules in `.golangci.yml` enforce the import rules in CI
 
 **Hosted mode** has its own chain, and shares no code with the CLI's:
@@ -209,7 +218,9 @@ cmd/yo-human-hosted → internal/hosted/app → internal/hosted/{web, oauth, nud
 - **Single network path**: outbound traffic goes only through
   `internal/hosted/egress/<name>`, which import only the standard library and
   `internal/hosted/notify` (the channel adapter interface)
-- Hosted packages and CLI packages never import each other
+- Hosted packages and CLI packages never import each other. The one exception
+  is the test files of `internal/cli`, which may import hosted mode to pin the
+  CLI's wire shape against the real bus handler
 - Third-party modules (the MCP SDK, the SQLite driver) are allowed only once
   reviewed and named in the depguard allow list, and only in the package that
   needs them
@@ -550,4 +561,4 @@ Changes to principles MUST propagate to:
 
 ---
 
-**Version**: 1.2.0 | **Ratified**: 2026-10-25 | **Last Amended**: 2026-10-31
+**Version**: 1.3.0 | **Ratified**: 2026-10-25 | **Last Amended**: 2026-11-30

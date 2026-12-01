@@ -37,6 +37,17 @@ commands:
   config trust [<file>]            the human trusts a project file, typing yes at their own terminal
   secret set <name>                the human stores a secret piped in on stdin, typing yes at their own terminal
   secret list                      list secret names and sizes
+
+the hosted bus (machine commands: one line of JSON on stdout; needs YH_BUS_URL and YH_BUS_TOKEN, or hosted.url and the yh-bus-token secret):
+  post --hosted --handle <h> --severity <s> --urgency <u> --title <t> [flags]
+                                   post an item; always set --handle, so a retry after a timeout is safe
+  answers --hosted [--since <n>] [--wait <0..25>]
+                                   read the answers to this node's items, waiting up to --wait seconds
+  item --hosted <id>               read one item, its thread and its decision
+  reply --hosted --thread <id> --body <text> [--severity <s>] [--urgency <u>]
+                                   reply in an item's thread
+  call --hosted <tool> [--args-json <json object> | --args-file <path>]
+                                   call any node tool by name
 `
 
 // env is one invocation: its streams and the global flags.
@@ -55,6 +66,7 @@ type env struct {
 // verbUsages are the commands whose help leads with their own valid line, flags and all.
 var verbUsages = map[string]string{
 	"notify": notifyUsage, "resolve": resolveUsage, "page": pageUsage, "status": statusUsage, "levels": levelsUsage,
+	"post": postUsage, "answers": answersUsage, "item": itemUsage, "reply": replyUsage, "call": callUsage,
 }
 
 type handler func(e *env, args []string) int
@@ -75,6 +87,11 @@ var commands = map[string]handler{
 	"resolve": cmdResolve,
 	"flush":   cmdFlush,
 	"status":  cmdStatus,
+	"post":    cmdPost,
+	"answers": cmdAnswers,
+	"item":    cmdItem,
+	"reply":   cmdReply,
+	"call":    cmdCall,
 	"channel": func(e *env, args []string) int { return e.dispatch("channel", channelCommands, args) },
 	"config":  func(e *env, args []string) int { return e.dispatch("config", configCommands, args) },
 	"secret":  func(e *env, args []string) int { return e.dispatch("secret", secretCommands, args) },

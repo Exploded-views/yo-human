@@ -1,0 +1,98 @@
+# check judges delivery from the channel serve records (owner decision S1, review of 82d2159): RED, against stubs
+# SetChannel and PendingCount do nothing, Channel reports no row, and migration 0006 (delivery_channel) is absent;
+# check and serve are the code of 82d2159 (check reads YH_BARK_*, serve records nothing)
+$ go test ./internal/hosted/db ./internal/hosted/app
+--- FAIL: TestSetChannelRecordsAndReplacesTheOneRow (0.01s)
+    channel_test.go:29: Channel = "", false, <nil>, want "bark"
+    channel_test.go:29: Channel = "", false, <nil>, want "none"
+    channel_test.go:29: Channel = "", false, <nil>, want "bark"
+--- FAIL: TestSetChannelKeepsOneRowWithTheLatestTime (0.01s)
+    channel_test.go:52: SQL logic error: no such table: delivery_channel (1)
+--- FAIL: TestSetChannelRefusesAnUnknownChannel (0.01s)
+    channel_test.go:63: SetChannel accepted a channel that is neither bark nor none
+--- FAIL: TestPendingCountCountsOnlyPendingRows (0.01s)
+    channel_test.go:83: PendingCount = 0, <nil>, want 2
+--- FAIL: TestChannelMethodsReportQueryFailures (0.01s)
+    channel_test.go:89: DROP TABLE delivery_channel: SQL logic error: no such table: delivery_channel (1)
+--- FAIL: TestOpenMigratesAndReopens (0.01s)
+    db_test.go:40: user_version = 5, want 6
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	1.172s
+--- FAIL: TestCheckReportsIntegrityAndCounts (0.01s)
+    check_cmd_test.go:16: code=0 err="" out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (0 queued)\n"
+--- FAIL: TestCheckWithBarkRecordedStillCallsAnOverdueRowStuck (0.01s)
+    check_none_test.go:115: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (1 queued)\n", want delivery: stuck and exit 1
+--- FAIL: TestCheckWithBarkRecordedAndHealthyDeliveryPrintsNoDeliveryLine (0.01s)
+    check_none_test.go:126: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (0 queued)\n", want exit 0 and no delivery line
+--- FAIL: TestCheckWithNoRecordedChannelSaysUnknownAndExitsZero (0.01s)
+    check_none_test.go:137: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (1 queued)\n" err="", want exit 0 and the unknown line
+--- FAIL: TestCheckIgnoresTheShellsBarkVariables (0.04s)
+    check_none_test.go:150: code=1 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: stuck\ndelivery_status: 0\ndelivery_failed: 0\ndelivery_pending: 1\n" err="yo-human-hosted: delivery is not healthy: see the delivery lines on stdout\n", want none configured and exit 0 whatever the shell sets
+    check_none_test.go:150: code=78 out="" err="yo-human-hosted: check: YH_BARK_URL, YH_BARK_USER, YH_BARK_PASSWORD and YH_BARK_DEVICE_KEY must all be set, or none of them\n", want none configured and exit 0 whatever the shell sets
+    check_none_test.go:158: bark recorded, empty shell: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (1 queued)\n", want stuck
+--- FAIL: TestCheckReportsUnreadableDeliveryTablesAsStoreFailures (0.02s)
+    check_none_test.go:172: SQL logic error: no such table: delivery_channel (1)
+--- FAIL: TestCheckExitsOneAndPrintsTheCountsWhileDeliveryIsNotHealthy (0.01s)
+    outbox_cmd_test.go:101: output lacks "delivery: broken\n":
+        integrity: ok
+        items: 0
+        decisions: 0
+        relays: 0
+        events: 0
+        messages: 0
+        tokens: 1
+        delivery: none configured (0 queued)
+    outbox_cmd_test.go:101: output lacks "delivery_since: 2026-11-02T09:00:00Z\n":
+        integrity: ok
+        items: 0
+        decisions: 0
+        relays: 0
+        events: 0
+        messages: 0
+        tokens: 1
+        delivery: none configured (0 queued)
+    outbox_cmd_test.go:101: output lacks "delivery_status: 401\n":
+        integrity: ok
+        items: 0
+        decisions: 0
+        relays: 0
+        events: 0
+        messages: 0
+        tokens: 1
+        delivery: none configured (0 queued)
+    outbox_cmd_test.go:101: output lacks "delivery_failed: 0\n":
+        integrity: ok
+        items: 0
+        decisions: 0
+        relays: 0
+        events: 0
+        messages: 0
+        tokens: 1
+        delivery: none configured (0 queued)
+    outbox_cmd_test.go:101: output lacks "delivery_pending: 0\n":
+        integrity: ok
+        items: 0
+        decisions: 0
+        relays: 0
+        events: 0
+        messages: 0
+        tokens: 1
+        delivery: none configured (0 queued)
+    outbox_cmd_test.go:105: code=0 err="", want exit 1 with a word on stderr
+--- FAIL: TestCheckExitsOneForARefusedMessageAndAnOverduePushOnly (0.02s)
+    outbox_cmd_test.go:125: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (1 queued)\n", want an overdue pending row called stuck
+--- FAIL: TestCheckExitsOneForARowThatKeepsFailing (0.01s)
+    outbox_cmd_test.go:145: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (1 queued)\n", want exit 1 for a row retried for an hour
+--- FAIL: TestServeRecordsItsDeliveryChannelForCheck (0.02s)
+    serve_channel_test.go:40: no bark: recorded "" (false), want "none"
+    serve_channel_test.go:40: all four: recorded "" (false), want "bark"
+--- FAIL: TestServeReplacesTheRecordedChannelOnRestart (0.01s)
+    serve_channel_test.go:56: recorded "" (false), want none after a restart without Bark
+--- FAIL: TestServeFailsWhenItCannotRecordItsChannel (0.01s)
+    serve_channel_test.go:78: SQL logic error: no such table: delivery_channel (1)
+--- FAIL: TestCheckCallsARefusedMessageRefused (0.01s)
+    serve_worker_test.go:145: code=0 out="integrity: ok\nitems: 0\ndecisions: 0\nrelays: 0\nevents: 0\nmessages: 0\ntokens: 1\ndelivery: none configured (0 queued)\n"
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	1.202s
+FAIL
+exit=1

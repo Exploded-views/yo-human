@@ -21,6 +21,10 @@ type (
 		Levels      []rawLevel                `yaml:"levels"`
 		QuietHours  *rawQuiet                 `yaml:"quiet_hours"`
 		Shim        *rawShim                  `yaml:"shim"`
+		Hosted      rawHosted                 `yaml:"hosted"`
+	}
+	rawHosted struct {
+		URL string `yaml:"url"`
 	}
 	rawLevel struct {
 		Name       string    `yaml:"name"`
@@ -98,7 +102,7 @@ func decode(merged map[string]any, origin map[string]string) (*Config, error) {
 		return nil, problem.Internalf("the merged config cannot be decoded", "a config that passed the schema", "report this as a bug")
 	}
 	d := decoder{origin: origin}
-	c := &Config{Version: raw.Version, Human: raw.Human, Origin: origin, Channels: map[string]ChannelInstance{}}
+	c := &Config{Version: raw.Version, Human: raw.Human, Origin: origin, Channels: map[string]ChannelInstance{}, Hosted: Hosted{URL: raw.Hosted.URL}}
 	if c.Version == 0 {
 		c.Version = 1
 	}

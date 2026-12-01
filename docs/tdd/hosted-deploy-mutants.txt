@@ -1,0 +1,654 @@
+# H1 Task 12, slice 12c (restore drill and route check): mutation checks, regenerated on the rebuilt branch against the round-2 scripts. One mutant per rule, each applied to the committed script with one line changed, its test run under sh with a 120 s alarm (scripts/hosted_restore_drill_test.sh for D*, scripts/hosted_route_check_test.sh for R*), then restored (git checkout of the file). Never committed. Raw output, then exit=N.
+
+== make hosted-drill at the round 2 scripts: the real litestream 0.5.17 (~/.local/bin/litestream) WAS installed on this Mac, so this is the real drill, and it FAILED with "restore left no database". This is the bug found in round 4 (the drill stopped litestream before its first sync tick, and litestream skips a database it has not initialised; see the corrected RED record), not a fail-closed run. The fail-closed run is at the end of this file. ==
+CGO_ENABLED=0 GOFLAGS= GOENV=off GOEXPERIMENT= GOWORK=off GOAMD64= GOARM64= go build -trimpath -ldflags "-s -w -X github.com/Exploded-views/yo-human/internal/version.Version=0.3.0-19-g1177e83 -X github.com/Exploded-views/yo-human/internal/version.Commit=1177e83a19f9" -o dist/yo-human ./cmd/yo-human
+CGO_ENABLED=0 GOFLAGS= GOENV=off GOEXPERIMENT= GOWORK=off GOAMD64= GOARM64= go build -trimpath -ldflags "-s -w -X github.com/Exploded-views/yo-human/internal/version.Version=0.3.0-19-g1177e83 -X github.com/Exploded-views/yo-human/internal/version.Commit=1177e83a19f9" -o dist/yo-human-hosted ./cmd/yo-human-hosted
+sh scripts/hosted_restore_drill.sh
+hosted_restore_drill: FAIL litestream restore left no database
+make: *** [hosted-drill] Error 1
+exit=2
+
+== baseline: hosted_restore_drill_test.sh ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+ok   drill-pass (exit 0)
+ok   prod-form (exit 0)
+ok   restore-nothing (exit 1)
+ok   posts-two (exit 1)
+ok   restore-two-items (exit 1)
+ok   check-without-integrity (exit 1)
+ok   check-bad-integrity (exit 1)
+ok   ready-not-ok (exit 1)
+ok   busy-port-22566 (exit 0)
+ok   busy-port-22567 (exit 0)
+ok   killpath (exit 1)
+ok   hup (exit 129)
+skip realdrill: YH_DRILL_REAL unset
+hosted_restore_drill_test: all cases pass
+exit=0
+
+== baseline: hosted_route_check_test.sh ==
+ok   good-one-ip (exit 0)
+ok   good-two-ips (exit 0)
+ok   good-ipv6 (exit 0)
+ok   direct-name-51-and-404 (exit 0)
+ok   direct-name-valid-200 (exit 1)
+ok   direct-name-wellknown-200 (exit 1)
+ok   direct-name-exit-7 (exit 1)
+ok   direct-name-exit-28 (exit 1)
+ok   direct-name-exit-6 (exit 1)
+ok   direct-unverified-401 (exit 1)
+ok   direct-unverified-200 (exit 1)
+ok   direct-unverified-exit-7 (exit 1)
+ok   direct-unverified-exit-28 (exit 1)
+ok   direct-unverified-wellknown-exit-6 (exit 1)
+ok   direct-unverified-tls-35 (exit 0)
+ok   host-swap-200 (exit 1)
+ok   host-swap-exit-7 (exit 1)
+ok   reverse-approve-200 (exit 1)
+ok   reverse-passkey-200 (exit 1)
+ok   reverse-exit-7 (exit 1)
+ok   positive-mcp-no-header (exit 1)
+ok   positive-mcp-200 (exit 1)
+ok   positive-healthz-500 (exit 1)
+ok   second-ip-direct-name (exit 1)
+ok   second-ip-host-swap (exit 1)
+ok   second-ip-unverified (exit 1)
+ok   second-ip-unverified-exit-28 (exit 1)
+ok   ipv6-direct-name (exit 1)
+ok   no-ip (exit 2)
+ok   no-args (exit 2)
+ok   two-positionals (exit 2)
+ok   four-positionals (exit 2)
+ok   ip-without-value (exit 2)
+ok   ip-empty-value (exit 2)
+ok   empty-mcp-host (exit 2)
+ok   empty-approve-host (exit 2)
+ok   slash-in-host (exit 2)
+ok   unknown-flag (exit 2)
+hosted_route_check_test: all cases pass
+exit=0
+
+== mutant D1: the drill exits 0 when litestream is missing ==
+FAIL nolitestream: want exit 2, got 0
+ok   usage (exit 2)
+ok   drill-pass (exit 0)
+ok   prod-form (exit 0)
+ok   restore-nothing (exit 1)
+ok   posts-two (exit 1)
+ok   restore-two-items (exit 1)
+ok   check-without-integrity (exit 1)
+ok   check-bad-integrity (exit 1)
+ok   ready-not-ok (exit 1)
+ok   busy-port-23709 (exit 0)
+ok   busy-port-23710 (exit 0)
+ok   killpath (exit 1)
+ok   hup (exit 129)
+skip realdrill: YH_DRILL_REAL unset
+hosted_restore_drill_test: 1 failure(s)
+exit=1
+
+== mutant D2: the drill skips deleting the database before restore (the line made a no-op) ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+FAIL drill-pass: want exit 0, got 1
+     hosted_restore_drill: FAIL the database could not be deleted
+FAIL prod-form: want exit 0, got 1
+     hosted_restore_drill: FAIL the database could not be deleted
+FAIL restore-nothing: it failed, but not with 'restore left no database'
+     hosted_restore_drill: FAIL the database could not be deleted
+FAIL posts-two: it failed, but not with 'does not hold 3 items'
+     hosted_restore_drill: FAIL the database could not be deleted
+FAIL restore-two-items: it failed, but not with 'does not hold 3 items'
+     hosted_restore_drill: FAIL the database could not be deleted
+FAIL check-without-integrity: it failed, but not with 'not integrity ok'
+     hosted_restore_drill: FAIL the database could not be deleted
+FAIL check-bad-integrity: it failed, but not with 'not integrity ok'
+     hosted_restore_drill: FAIL the database could not be deleted
+ok   ready-not-ok (exit 1)
+FAIL busy-port-21666: want exit 0, got 1
+     hosted_restore_drill: FAIL the database could not be deleted
+FAIL busy-port-21667: want exit 0, got 1
+     hosted_restore_drill: FAIL the database could not be deleted
+ok   killpath (exit 1)
+ok   hup (exit 129)
+skip realdrill: YH_DRILL_REAL unset
+hosted_restore_drill_test: 9 failure(s)
+exit=1
+
+== mutant D3: the drill accepts any item count (grep "items: ") ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+ok   drill-pass (exit 0)
+ok   prod-form (exit 0)
+ok   restore-nothing (exit 1)
+FAIL posts-two: want exit 1, got 0
+FAIL restore-two-items: want exit 1, got 0
+ok   check-without-integrity (exit 1)
+ok   check-bad-integrity (exit 1)
+ok   ready-not-ok (exit 1)
+ok   busy-port-22139 (exit 0)
+ok   busy-port-22140 (exit 0)
+ok   killpath (exit 1)
+ok   hup (exit 129)
+skip realdrill: YH_DRILL_REAL unset
+hosted_restore_drill_test: 2 failure(s)
+exit=1
+
+== mutant D4: the drill accepts a check without integrity ok (the integrity grep matches any output) ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+ok   drill-pass (exit 0)
+ok   prod-form (exit 0)
+ok   restore-nothing (exit 1)
+ok   posts-two (exit 1)
+ok   restore-two-items (exit 1)
+FAIL check-without-integrity: want exit 1, got 0
+FAIL check-bad-integrity: want exit 1, got 0
+ok   ready-not-ok (exit 1)
+ok   busy-port-21357 (exit 0)
+ok   busy-port-21358 (exit 0)
+ok   killpath (exit 1)
+ok   hup (exit 129)
+skip realdrill: YH_DRILL_REAL unset
+hosted_restore_drill_test: 2 failure(s)
+exit=1
+
+== mutant D5: readiness accepts any /healthz body ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+ok   drill-pass (exit 0)
+ok   prod-form (exit 0)
+ok   restore-nothing (exit 1)
+ok   posts-two (exit 1)
+ok   restore-two-items (exit 1)
+ok   check-without-integrity (exit 1)
+ok   check-bad-integrity (exit 1)
+FAIL ready-not-ok: want exit 1, got 0
+ok   busy-port-21532 (exit 0)
+ok   busy-port-21533 (exit 0)
+ok   killpath (exit 1)
+FAIL hup: want exit 129, got 0
+skip realdrill: YH_DRILL_REAL unset
+hosted_restore_drill_test: 2 failure(s)
+exit=1
+
+== mutant R1: a failed direct probe (curl exit 7) passes ==
+ok   good-one-ip (exit 0)
+ok   good-two-ips (exit 0)
+ok   good-ipv6 (exit 0)
+ok   direct-name-51-and-404 (exit 0)
+ok   direct-name-valid-200 (exit 1)
+ok   direct-name-wellknown-200 (exit 1)
+FAIL direct-name-exit-7: want exit 1, got 0
+FAIL direct-name-exit-28: want exit 1, got 0
+FAIL direct-name-exit-6: want exit 1, got 0
+ok   direct-unverified-401 (exit 1)
+ok   direct-unverified-200 (exit 1)
+ok   direct-unverified-exit-7 (exit 1)
+ok   direct-unverified-exit-28 (exit 1)
+ok   direct-unverified-wellknown-exit-6 (exit 1)
+ok   direct-unverified-tls-35 (exit 0)
+ok   host-swap-200 (exit 1)
+ok   host-swap-exit-7 (exit 1)
+ok   reverse-approve-200 (exit 1)
+ok   reverse-passkey-200 (exit 1)
+ok   reverse-exit-7 (exit 1)
+ok   positive-mcp-no-header (exit 1)
+ok   positive-mcp-200 (exit 1)
+ok   positive-healthz-500 (exit 1)
+ok   second-ip-direct-name (exit 1)
+ok   second-ip-host-swap (exit 1)
+ok   second-ip-unverified (exit 1)
+ok   second-ip-unverified-exit-28 (exit 1)
+FAIL ipv6-direct-name: want exit 1, got 0
+ok   no-ip (exit 2)
+ok   no-args (exit 2)
+ok   two-positionals (exit 2)
+ok   four-positionals (exit 2)
+ok   ip-without-value (exit 2)
+ok   ip-empty-value (exit 2)
+ok   empty-mcp-host (exit 2)
+ok   empty-approve-host (exit 2)
+ok   slash-in-host (exit 2)
+ok   unknown-flag (exit 2)
+hosted_route_check_test: 4 failure(s)
+exit=1
+
+== mutant R2: direct-unverified accepts a 401 ==
+ok   good-one-ip (exit 0)
+ok   good-two-ips (exit 0)
+ok   good-ipv6 (exit 0)
+ok   direct-name-51-and-404 (exit 0)
+ok   direct-name-valid-200 (exit 1)
+ok   direct-name-wellknown-200 (exit 1)
+ok   direct-name-exit-7 (exit 1)
+ok   direct-name-exit-28 (exit 1)
+ok   direct-name-exit-6 (exit 1)
+FAIL direct-unverified-401: want exit 1, got 0
+ok   direct-unverified-200 (exit 1)
+ok   direct-unverified-exit-7 (exit 1)
+ok   direct-unverified-exit-28 (exit 1)
+ok   direct-unverified-wellknown-exit-6 (exit 1)
+ok   direct-unverified-tls-35 (exit 0)
+ok   host-swap-200 (exit 1)
+ok   host-swap-exit-7 (exit 1)
+ok   reverse-approve-200 (exit 1)
+ok   reverse-passkey-200 (exit 1)
+ok   reverse-exit-7 (exit 1)
+ok   positive-mcp-no-header (exit 1)
+ok   positive-mcp-200 (exit 1)
+ok   positive-healthz-500 (exit 1)
+ok   second-ip-direct-name (exit 1)
+ok   second-ip-host-swap (exit 1)
+FAIL second-ip-unverified: want exit 1, got 0
+ok   second-ip-unverified-exit-28 (exit 1)
+ok   ipv6-direct-name (exit 1)
+ok   no-ip (exit 2)
+ok   no-args (exit 2)
+ok   two-positionals (exit 2)
+ok   four-positionals (exit 2)
+ok   ip-without-value (exit 2)
+ok   ip-empty-value (exit 2)
+ok   empty-mcp-host (exit 2)
+ok   empty-approve-host (exit 2)
+ok   slash-in-host (exit 2)
+ok   unknown-flag (exit 2)
+hosted_route_check_test: 2 failure(s)
+exit=1
+
+== mutant R3: the Host-swap check never fails ==
+ok   good-one-ip (exit 0)
+ok   good-two-ips (exit 0)
+ok   good-ipv6 (exit 0)
+ok   direct-name-51-and-404 (exit 0)
+ok   direct-name-valid-200 (exit 1)
+ok   direct-name-wellknown-200 (exit 1)
+ok   direct-name-exit-7 (exit 1)
+ok   direct-name-exit-28 (exit 1)
+ok   direct-name-exit-6 (exit 1)
+ok   direct-unverified-401 (exit 1)
+ok   direct-unverified-200 (exit 1)
+ok   direct-unverified-exit-7 (exit 1)
+ok   direct-unverified-exit-28 (exit 1)
+ok   direct-unverified-wellknown-exit-6 (exit 1)
+ok   direct-unverified-tls-35 (exit 0)
+FAIL host-swap-200: want exit 1, got 0
+FAIL host-swap-exit-7: want exit 1, got 0
+ok   reverse-approve-200 (exit 1)
+ok   reverse-passkey-200 (exit 1)
+ok   reverse-exit-7 (exit 1)
+ok   positive-mcp-no-header (exit 1)
+ok   positive-mcp-200 (exit 1)
+ok   positive-healthz-500 (exit 1)
+ok   second-ip-direct-name (exit 1)
+FAIL second-ip-host-swap: want exit 1, got 0
+ok   second-ip-unverified (exit 1)
+ok   second-ip-unverified-exit-28 (exit 1)
+ok   ipv6-direct-name (exit 1)
+ok   no-ip (exit 2)
+ok   no-args (exit 2)
+ok   two-positionals (exit 2)
+ok   four-positionals (exit 2)
+ok   ip-without-value (exit 2)
+ok   ip-empty-value (exit 2)
+ok   empty-mcp-host (exit 2)
+ok   empty-approve-host (exit 2)
+ok   slash-in-host (exit 2)
+ok   unknown-flag (exit 2)
+hosted_route_check_test: 3 failure(s)
+exit=1
+
+== mutant R4: the reverse check accepts a 200 ==
+ok   good-one-ip (exit 0)
+ok   good-two-ips (exit 0)
+ok   good-ipv6 (exit 0)
+ok   direct-name-51-and-404 (exit 0)
+ok   direct-name-valid-200 (exit 1)
+ok   direct-name-wellknown-200 (exit 1)
+ok   direct-name-exit-7 (exit 1)
+ok   direct-name-exit-28 (exit 1)
+ok   direct-name-exit-6 (exit 1)
+ok   direct-unverified-401 (exit 1)
+ok   direct-unverified-200 (exit 1)
+ok   direct-unverified-exit-7 (exit 1)
+ok   direct-unverified-exit-28 (exit 1)
+ok   direct-unverified-wellknown-exit-6 (exit 1)
+ok   direct-unverified-tls-35 (exit 0)
+ok   host-swap-200 (exit 1)
+ok   host-swap-exit-7 (exit 1)
+FAIL reverse-approve-200: want exit 1, got 0
+FAIL reverse-passkey-200: want exit 1, got 0
+ok   reverse-exit-7 (exit 1)
+ok   positive-mcp-no-header (exit 1)
+ok   positive-mcp-200 (exit 1)
+ok   positive-healthz-500 (exit 1)
+ok   second-ip-direct-name (exit 1)
+ok   second-ip-host-swap (exit 1)
+ok   second-ip-unverified (exit 1)
+ok   second-ip-unverified-exit-28 (exit 1)
+ok   ipv6-direct-name (exit 1)
+ok   no-ip (exit 2)
+ok   no-args (exit 2)
+ok   two-positionals (exit 2)
+ok   four-positionals (exit 2)
+ok   ip-without-value (exit 2)
+ok   ip-empty-value (exit 2)
+ok   empty-mcp-host (exit 2)
+ok   empty-approve-host (exit 2)
+ok   slash-in-host (exit 2)
+ok   unknown-flag (exit 2)
+hosted_route_check_test: 2 failure(s)
+exit=1
+
+== mutant R5: the resource metadata header is not required on the 401 ==
+ok   good-one-ip (exit 0)
+ok   good-two-ips (exit 0)
+ok   good-ipv6 (exit 0)
+ok   direct-name-51-and-404 (exit 0)
+ok   direct-name-valid-200 (exit 1)
+ok   direct-name-wellknown-200 (exit 1)
+ok   direct-name-exit-7 (exit 1)
+ok   direct-name-exit-28 (exit 1)
+ok   direct-name-exit-6 (exit 1)
+ok   direct-unverified-401 (exit 1)
+ok   direct-unverified-200 (exit 1)
+ok   direct-unverified-exit-7 (exit 1)
+ok   direct-unverified-exit-28 (exit 1)
+ok   direct-unverified-wellknown-exit-6 (exit 1)
+ok   direct-unverified-tls-35 (exit 0)
+ok   host-swap-200 (exit 1)
+ok   host-swap-exit-7 (exit 1)
+ok   reverse-approve-200 (exit 1)
+ok   reverse-passkey-200 (exit 1)
+ok   reverse-exit-7 (exit 1)
+FAIL positive-mcp-no-header: want exit 1, got 0
+ok   positive-mcp-200 (exit 1)
+ok   positive-healthz-500 (exit 1)
+ok   second-ip-direct-name (exit 1)
+ok   second-ip-host-swap (exit 1)
+ok   second-ip-unverified (exit 1)
+ok   second-ip-unverified-exit-28 (exit 1)
+ok   ipv6-direct-name (exit 1)
+ok   no-ip (exit 2)
+ok   no-args (exit 2)
+ok   two-positionals (exit 2)
+ok   four-positionals (exit 2)
+ok   ip-without-value (exit 2)
+ok   ip-empty-value (exit 2)
+ok   empty-mcp-host (exit 2)
+ok   empty-approve-host (exit 2)
+ok   slash-in-host (exit 2)
+ok   unknown-flag (exit 2)
+hosted_route_check_test: 1 failure(s)
+exit=1
+
+== mutant R6: only the first --ip is checked ==
+ok   good-one-ip (exit 0)
+ok   good-two-ips (exit 0)
+ok   good-ipv6 (exit 0)
+ok   direct-name-51-and-404 (exit 0)
+ok   direct-name-valid-200 (exit 1)
+ok   direct-name-wellknown-200 (exit 1)
+ok   direct-name-exit-7 (exit 1)
+ok   direct-name-exit-28 (exit 1)
+ok   direct-name-exit-6 (exit 1)
+ok   direct-unverified-401 (exit 1)
+ok   direct-unverified-200 (exit 1)
+ok   direct-unverified-exit-7 (exit 1)
+ok   direct-unverified-exit-28 (exit 1)
+ok   direct-unverified-wellknown-exit-6 (exit 1)
+ok   direct-unverified-tls-35 (exit 0)
+ok   host-swap-200 (exit 1)
+ok   host-swap-exit-7 (exit 1)
+ok   reverse-approve-200 (exit 1)
+ok   reverse-passkey-200 (exit 1)
+ok   reverse-exit-7 (exit 1)
+ok   positive-mcp-no-header (exit 1)
+ok   positive-mcp-200 (exit 1)
+ok   positive-healthz-500 (exit 1)
+FAIL second-ip-direct-name: want exit 1, got 0
+FAIL second-ip-direct-name: the FAIL line lacks the address
+FAIL second-ip-host-swap: want exit 1, got 0
+FAIL second-ip-unverified: want exit 1, got 0
+FAIL second-ip-unverified-exit-28: want exit 1, got 0
+FAIL ipv6-direct-name: want exit 1, got 0
+ok   no-ip (exit 2)
+ok   no-args (exit 2)
+ok   two-positionals (exit 2)
+ok   four-positionals (exit 2)
+ok   ip-without-value (exit 2)
+ok   ip-empty-value (exit 2)
+ok   empty-mcp-host (exit 2)
+ok   empty-approve-host (exit 2)
+ok   slash-in-host (exit 2)
+ok   unknown-flag (exit 2)
+hosted_route_check_test: 6 failure(s)
+exit=1
+
+== mutant R7: the direct-unverified rule ignores a failed -k probe ==
+ok   good-one-ip (exit 0)
+ok   good-two-ips (exit 0)
+ok   good-ipv6 (exit 0)
+ok   direct-name-51-and-404 (exit 0)
+ok   direct-name-valid-200 (exit 1)
+ok   direct-name-wellknown-200 (exit 1)
+ok   direct-name-exit-7 (exit 1)
+ok   direct-name-exit-28 (exit 1)
+ok   direct-name-exit-6 (exit 1)
+ok   direct-unverified-401 (exit 1)
+ok   direct-unverified-200 (exit 1)
+FAIL direct-unverified-exit-7: want exit 1, got 0
+FAIL direct-unverified-exit-28: want exit 1, got 0
+FAIL direct-unverified-wellknown-exit-6: want exit 1, got 0
+ok   direct-unverified-tls-35 (exit 0)
+ok   host-swap-200 (exit 1)
+ok   host-swap-exit-7 (exit 1)
+ok   reverse-approve-200 (exit 1)
+ok   reverse-passkey-200 (exit 1)
+ok   reverse-exit-7 (exit 1)
+ok   positive-mcp-no-header (exit 1)
+ok   positive-mcp-200 (exit 1)
+ok   positive-healthz-500 (exit 1)
+ok   second-ip-direct-name (exit 1)
+ok   second-ip-host-swap (exit 1)
+ok   second-ip-unverified (exit 1)
+FAIL second-ip-unverified-exit-28: want exit 1, got 0
+ok   ipv6-direct-name (exit 1)
+ok   no-ip (exit 2)
+ok   no-args (exit 2)
+ok   two-positionals (exit 2)
+ok   four-positionals (exit 2)
+ok   ip-without-value (exit 2)
+ok   ip-empty-value (exit 2)
+ok   empty-mcp-host (exit 2)
+ok   empty-approve-host (exit 2)
+ok   slash-in-host (exit 2)
+ok   unknown-flag (exit 2)
+hosted_route_check_test: 4 failure(s)
+exit=1
+
+# Summary: D1-D5 and R1-R7, 12 of 12 killed; both baselines pass.
+
+# Round 3: D6, the group KILL, run under dash (YH_TEST_SH=dash perl -e 'alarm 120; exec @ARGV' dash scripts/hosted_restore_drill_test.sh).
+
+== baseline under dash ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+ok   drill-pass (exit 0)
+ok   prod-form (exit 0)
+ok   restore-nothing (exit 1)
+ok   posts-two (exit 1)
+ok   restore-two-items (exit 1)
+ok   check-without-integrity (exit 1)
+ok   check-bad-integrity (exit 1)
+ok   ready-not-ok (exit 1)
+ok   busy-port-23775 (exit 0)
+ok   busy-port-23776 (exit 0)
+ok   killpath (exit 1)
+ok   hup (exit 129)
+skip realdrill: YH_DRILL_REAL unset
+hosted_restore_drill_test: all cases pass
+exit=0
+
+== mutant D6a: stop() uses `kill -KILL -- "-$pgid"` (the form dash rejects) ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+ok   drill-pass (exit 0)
+ok   prod-form (exit 0)
+ok   restore-nothing (exit 1)
+ok   posts-two (exit 1)
+ok   restore-two-items (exit 1)
+ok   check-without-integrity (exit 1)
+ok   check-bad-integrity (exit 1)
+ok   ready-not-ok (exit 1)
+ok   busy-port-22506 (exit 0)
+ok   busy-port-22507 (exit 0)
+ok   killpath (exit 1)
+FAIL killpath: port 22506 is still held after the drill ended
+FAIL killpath: port 22507 is still held after the drill ended
+ok   hup (exit 129)
+skip realdrill: YH_DRILL_REAL unset
+hosted_restore_drill_test: 2 failure(s)
+exit=1
+
+== mutant D6b: the group KILL replaced by a KILL of the pid alone ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+ok   drill-pass (exit 0)
+ok   prod-form (exit 0)
+ok   restore-nothing (exit 1)
+ok   posts-two (exit 1)
+ok   restore-two-items (exit 1)
+ok   check-without-integrity (exit 1)
+ok   check-bad-integrity (exit 1)
+ok   ready-not-ok (exit 1)
+ok   busy-port-23052 (exit 0)
+ok   busy-port-23053 (exit 0)
+ok   killpath (exit 1)
+FAIL killpath: port 23052 is still held after the drill ended
+FAIL killpath: port 23053 is still held after the drill ended
+ok   hup (exit 129)
+skip realdrill: YH_DRILL_REAL unset
+hosted_restore_drill_test: 2 failure(s)
+exit=1
+
+# Round 3 review fix: D7, stop() exits instead of returning when the KILL cannot be sent (dash, same command as D6).
+
+== mutant D7: stop() `return 1` becomes `exit 1` ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+ok   drill-pass (exit 0)
+ok   prod-form (exit 0)
+ok   restore-nothing (exit 1)
+ok   posts-two (exit 1)
+ok   restore-two-items (exit 1)
+ok   check-without-integrity (exit 1)
+ok   check-bad-integrity (exit 1)
+ok   ready-not-ok (exit 1)
+ok   busy-port-23523 (exit 0)
+ok   busy-port-23524 (exit 0)
+ok   killpath (exit 1)
+ok   hup (exit 129)
+FAIL trapstop: want exit 129, got 1
+FAIL trapstop: the temp directory (with the token file) was left behind
+skip realdrill: YH_DRILL_REAL unset
+hosted_restore_drill_test: 2 failure(s)
+exit=1
+
+== baseline under dash, script restored ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+ok   drill-pass (exit 0)
+ok   prod-form (exit 0)
+ok   restore-nothing (exit 1)
+ok   posts-two (exit 1)
+ok   restore-two-items (exit 1)
+ok   check-without-integrity (exit 1)
+ok   check-bad-integrity (exit 1)
+ok   ready-not-ok (exit 1)
+ok   busy-port-21172 (exit 0)
+ok   busy-port-21173 (exit 0)
+ok   killpath (exit 1)
+ok   hup (exit 129)
+ok   trapstop (exit 129)
+skip realdrill: YH_DRILL_REAL unset
+hosted_restore_drill_test: all cases pass
+exit=0
+
+# Round 4: the drill with the real litestream (litestream, version 0.5.17), and the fail-closed run without it.
+
+== make hosted-drill, real litestream, fixed drill ==
+CGO_ENABLED=0 GOFLAGS= GOENV=off GOEXPERIMENT= GOWORK=off GOAMD64= GOARM64= go build -trimpath -ldflags "-s -w -X github.com/Exploded-views/yo-human/internal/version.Version=0.3.0-30-gd6d551b-dirty -X github.com/Exploded-views/yo-human/internal/version.Commit=d6d551bcb36f" -o dist/yo-human ./cmd/yo-human
+CGO_ENABLED=0 GOFLAGS= GOENV=off GOEXPERIMENT= GOWORK=off GOAMD64= GOARM64= go build -trimpath -ldflags "-s -w -X github.com/Exploded-views/yo-human/internal/version.Version=0.3.0-30-gd6d551b-dirty -X github.com/Exploded-views/yo-human/internal/version.Commit=d6d551bcb36f" -o dist/yo-human-hosted ./cmd/yo-human-hosted
+sh scripts/hosted_restore_drill.sh
+hosted_restore_drill: ok (3 items restored, integrity ok)
+exit=0
+
+== fail closed: PATH without litestream ==
+hosted_restore_drill: litestream not found
+exit=2
+
+== mutant D8: the drill does not wait for the replica (the wait_synced call removed); sh, stub, then the real litestream 0.5.17 ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+FAIL drill-pass: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL prod-form: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   restore-nothing (exit 1)
+FAIL posts-two: it failed, but not with 'does not hold 3 items'
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   restore-two-items (exit 1)
+FAIL check-without-integrity: it failed, but not with 'not integrity ok'
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL check-bad-integrity: it failed, but not with 'not integrity ok'
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   ready-not-ok (exit 1)
+FAIL busy-port-23157: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL busy-port-23158: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   killpath (exit 0)
+ok   hup (exit 129)
+ok   trapstop (exit 129)
+FAIL realdrill: want exit 0, got 1
+hosted_restore_drill_test: 8 failure(s)
+exit=1
+
+# Round 4, corrected fix (the replica must hold a file before litestream is stopped; see the correction in hosted-deploy-red.txt): D8 again, against 5f10864.
+
+== mutant D8: the wait_synced call removed; sh, stub litestream with the real one's first-tick behaviour, then the real litestream 0.5.17 ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+FAIL drill-pass: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL prod-form: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   restore-nothing (exit 1)
+FAIL posts-two: it failed, but not with 'does not hold 3 items'
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   restore-two-items (exit 1)
+FAIL check-without-integrity: it failed, but not with 'not integrity ok'
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL check-bad-integrity: it failed, but not with 'not integrity ok'
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   ready-not-ok (exit 1)
+FAIL busy-port-22334: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL busy-port-22335: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+FAIL killpath: want exit 0, got 1
+     hosted_restore_drill: FAIL litestream restore left no database
+ok   hup (exit 129)
+ok   trapstop (exit 129)
+FAIL realdrill: want exit 0, got 1
+hosted_restore_drill_test: 9 failure(s)
+exit=1
+
+== make hosted-drill, real litestream 0.5.17, corrected fix 5f10864 ==
+CGO_ENABLED=0 GOFLAGS= GOENV=off GOEXPERIMENT= GOWORK=off GOAMD64= GOARM64= go build -trimpath -ldflags "-s -w -X github.com/Exploded-views/yo-human/internal/version.Version=0.3.0-36-g5f10864-dirty -X github.com/Exploded-views/yo-human/internal/version.Commit=5f10864c0b46" -o dist/yo-human ./cmd/yo-human
+CGO_ENABLED=0 GOFLAGS= GOENV=off GOEXPERIMENT= GOWORK=off GOAMD64= GOARM64= go build -trimpath -ldflags "-s -w -X github.com/Exploded-views/yo-human/internal/version.Version=0.3.0-36-g5f10864-dirty -X github.com/Exploded-views/yo-human/internal/version.Commit=5f10864c0b46" -o dist/yo-human-hosted ./cmd/yo-human-hosted
+sh scripts/hosted_restore_drill.sh
+hosted_restore_drill: ok (3 items restored, integrity ok)
+exit=0

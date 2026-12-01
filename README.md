@@ -47,7 +47,7 @@ $ yo-human resolve --dedup-key checkout-errors --note "Rolled back"
 RESULT resolved 01JBQ3X7M1T5G9B3J8Q2N6W4ZC
 ```
 
-The first stdout line is always `RESULT <status> <id>`, and `--json` (after the command) prints one versioned object instead. Agents act on the exit code:
+Every command except the `--hosted` ones prints `RESULT <status> <id>` as its first stdout line, and `--json` (after the command) prints one versioned object instead. (The `--hosted` commands that post to and read a hosted bus print one line of JSON and no RESULT line; see [docs/hosted/cli.md](docs/hosted/cli.md).) Agents act on the exit code:
 
 | Exit | Meaning | What the agent does |
 |---|---|---|
@@ -98,7 +98,7 @@ make test             # go test -race ./...
 
 Then set it up: `yo-human config init` writes a starter config, the pages in [docs/setup/](docs/setup/README.md) set up each channel (secrets go in with `yo-human secret set <name>`, piped on stdin), `yo-human config check` validates the result, `yo-human channel test <instance>` sends one test message, and a [cron flush](docs/setup/cron-flush.md) sends what quiet hours held and retries what failed. Agents learn the contract from the skill in [skills/yo-human/SKILL.md](skills/yo-human/SKILL.md).
 
-The optional hosted service is a second binary, `yo-human-hosted` (`make build` writes `dist/yo-human-hosted` too). Its commands: `version`; `token create|create-desk-starter|list|revoke` for node tokens and desk starters; `check` for the database's integrity and row counts; `serve` for the MCP and approval listeners (MCP on loopback only, SIGTERM or SIGINT drains and exits 0); and `selfcheck`, an offline post, record and read in a temporary database. [docs/hosted/local.md](docs/hosted/local.md) runs one instance on a single Mac for local crews. Its exit codes follow the table above (0 done, 64 usage, 69 refused, 70 internal, 74 database, 78 bad configuration). Duet cannot connect until the OAuth task, and there are no Bark nudges until the nudge task.
+The optional hosted service is a second binary, `yo-human-hosted` (`make build` writes `dist/yo-human-hosted` too). Its commands: `version`; `token create|create-desk-starter|list|revoke` for node tokens and desk starters; `check` for the database's integrity and row counts; `serve` for the MCP and approval listeners (MCP on loopback only, SIGTERM or SIGINT drains and exits 0); and `selfcheck`, an offline post, record and read in a temporary database. [docs/hosted/local.md](docs/hosted/local.md) runs one instance on a single Mac for local crews, and [docs/hosted/setup.md](docs/hosted/setup.md) deploys one on Fly. Its exit codes follow the table above (0 done, 64 usage, 69 refused, 70 internal, 74 database, 78 bad configuration). Duet cannot connect until the OAuth task, and there are no Bark nudges until the nudge task.
 
 `make tools` installs the pinned linters and scanners, and `make ci` runs every gate in CI's order. [CONTRIBUTING.md](CONTRIBUTING.md) covers the rest, including `make ci-base` before a push.
 

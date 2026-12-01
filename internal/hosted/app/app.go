@@ -22,7 +22,8 @@ const (
 	// input: a listener that would not bind, a bus that did not answer as it should.
 	ExitInternal = 70
 	// ExitDegraded is `check` finding the database sound but delivery not healthy: the channel is
-	// refused, a message was refused in the last 24 hours, or a pending message is overdue.
+	// refused, a message was refused in the last 24 hours, or a pending message is overdue. It
+	// applies only when serve recorded a Bark channel: with none, check exits 0 and counts the queue.
 	ExitDegraded = 1
 	// ExitConfig is a configuration the server refuses to start with.
 	ExitConfig = 78
