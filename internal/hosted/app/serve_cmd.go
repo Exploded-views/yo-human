@@ -53,6 +53,15 @@ func runServe(args []string, env func(string) string, stdout, stderr io.Writer) 
 		return ExitStore
 	}
 	defer func() { _ = d.Close() }()
+	// check reads this to tell "no channel configured" from "delivery stuck".
+	channel := db.ChannelNone
+	if ch != nil {
+		channel = db.ChannelBark
+	}
+	if err := d.SetChannel(context.Background(), channel, now()); err != nil {
+		a.say("serve: record delivery channel: %v", err)
+		return ExitStore
+	}
 	// OAuth (Task 10) and the approval page and policy file (Tasks 10c, 10d, 10f) join here as they
 	// land. Until then Duet cannot connect and no approval is on the policy.
 	var k kicker

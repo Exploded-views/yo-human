@@ -10,19 +10,12 @@ import (
 )
 
 // check is `check [--db PATH]`: SQLite's integrity verdict and the row counts, then the delivery
-// state, or, with no Bark channel configured, how many rows are queued.
+// state. It reads only YH_DB_PATH: which channel delivery runs through is what serve recorded in
+// the database at its last start, never the environment of the shell that runs check.
 func (a admin) check(args []string) int {
 	fs, path := a.flags()
 	if code, stop := a.parse(fs, args); stop {
 		return code
-	}
-	// check reads only the four Bark variables beyond YH_DB_PATH, never the server's full
-	// configuration, and refuses a partial set the way serve does.
-	ch, err := barkChannel(Config{BarkURL: a.env("YH_BARK_URL"), BarkUser: a.env("YH_BARK_USER"),
-		BarkPassword: Secret(a.env("YH_BARK_PASSWORD")), BarkDeviceKey: Secret(a.env("YH_BARK_DEVICE_KEY"))})
-	if err != nil {
-		a.say("check: %v", err)
-		return ExitConfig
 	}
 	return a.withDB(dbPath(a.env, *path), true, func(d *db.DB) error {
 		c, err := d.Check(context.Background())
@@ -34,7 +27,14 @@ func (a admin) check(args []string) int {
 		if c.Integrity != "ok" {
 			return errDamaged
 		}
-		if ch == nil {
+		channel, recorded, err := d.Channel(context.Background())
+		switch {
+		case err != nil:
+			return err
+		case !recorded:
+			_, _ = fmt.Fprintln(a.stdout, "delivery: unknown (serve has not recorded its channel)")
+			return nil
+		case channel == db.ChannelNone:
 			return a.printNoChannel(d)
 		}
 		ds, err := d.Delivery(context.Background(), now())
@@ -46,18 +46,14 @@ func (a admin) check(args []string) int {
 	})
 }
 
-// printNoChannel is the delivery line when no Bark channel is configured: serve runs no worker, so
-// a queued page is never drained, and that is not a fault. The line says how many rows are queued.
+// printNoChannel is the delivery line when serve started with no Bark channel: it runs no worker,
+// so a queued page is never drained, and that is not a fault. The line says how many are queued.
+// A broken flag or a refused message left from an earlier run with Bark is not reported while no
+// channel is configured.
 func (a admin) printNoChannel(d *db.DB) error {
-	var rows []bus.OutboxRow
-	if err := d.Tx(context.Background(), func(x bus.Tx) (err error) { rows, err = x.AllOutbox(); return }); err != nil {
+	queued, err := d.PendingCount(context.Background())
+	if err != nil {
 		return err
-	}
-	queued := 0
-	for _, r := range rows {
-		if r.State == bus.OutboxPending {
-			queued++
-		}
 	}
 	_, _ = fmt.Fprintf(a.stdout, "delivery: none configured (%d queued)\n", queued)
 	return nil
