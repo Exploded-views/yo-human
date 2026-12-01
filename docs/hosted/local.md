@@ -129,6 +129,15 @@ set, and the Fly example does not set it.
   runs as a third child next to cloudflared and Litestream: if any of the three children exits, all of
   them are stopped and the container exits non-zero. It accepts at most 64
   concurrent connections. Its environment is `PATH` and `HOME`: no `YH_*` value and no tunnel token.
+- The tunnel is optional. By default (`YH_TUNNEL` unset) the entrypoint still requires `TUNNEL_TOKEN`
+  and starts cloudflared, and the public guides are unchanged. Set `YH_TUNNEL=off` to start no
+  tunnel: it is allowed only with `YH_OVERLAY_FORWARD` set (the forwarder is then the only way in),
+  and `TUNNEL_TOKEN` must be unset. Restore, the data directory step, serve under Litestream, the
+  forwarder and the supervision stay as they are: serve and the forwarder are the two children, and
+  if either exits the other is stopped and the container exits non-zero. Refused at start with exit
+  78: `off` without `YH_OVERLAY_FORWARD`, `off` with `TUNNEL_TOKEN` set (the message names the
+  variables, never the value), and any other value (`off` is the only one; an empty value counts as
+  unset).
 - A value that is not `host:port` (a port from 1 to 65535, with no leading zero), or whose port is
   the MCP listener's (8081 by default), is refused at start with exit 78. So is a `YH_LISTEN_MCP` that
   is not `host:port` (host characters `A-Za-z0-9.-` only) while the forwarder is on.
