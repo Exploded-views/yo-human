@@ -81,11 +81,22 @@ func TestAWaitingMessageTheResolveCouldNotListIsDroppedByTime(t *testing.T) {
 // The list survives a reopen: a message the resolve withdrew, checked only after the key opened
 // again, is dropped rather than sent as a louder repeat of the new incident.
 func TestAWithdrawnMessageIsDroppedAfterTheKeyReopens(t *testing.T) {
+	withdrawnMessageAfterTheKeyReopens(t, 0)
+}
+
+// The same when the reopening message's own admission is slow, as a loaded runner makes it.
+func TestAWithdrawnMessageIsDroppedAfterTheKeyReopensOnASlowDisk(t *testing.T) {
+	withdrawnMessageAfterTheKeyReopens(t, 300*time.Millisecond)
+}
+
+func withdrawnMessageAfterTheKeyReopens(t *testing.T, slow time.Duration) {
+	t.Helper()
 	e := newEnv(t, incCfg(0, "a"), one)
 	_, release := deferred(t, e) // a page, waiting
 	release()
 	core.BeforeAdmit(e.p, func() {
 		e.resolve("k", "")
+		slowOnce(e, slow)
 		e.say("low", "k", "new") // reopens the key, quieter
 	})
 	fr := e.flush()
