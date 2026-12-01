@@ -125,10 +125,12 @@ set, and the Fly example does not set it.
 - The forwarder is socat 1.8.1.3, built from the tarball on Alpine's distfiles mirror (checked against
   the sha512 in Alpine's aports) in a
   digest-pinned alpine builder stage, linked statically, with OpenSSL, readline and libwrap off. It
-  runs as a third child next to cloudflared and Litestream: if it or serve exits, the other stops and the
-  container exits non-zero. Its environment is `PATH` and `HOME`: no `YH_*` value and no tunnel token.
-- A value that is not `host:port`, or whose port is the MCP listener's (8081 by default), is refused
-  at start with exit 78.
+  runs as a third child next to cloudflared and Litestream: if any of the three children exits, all of
+  them are stopped and the container exits non-zero. It accepts at most 64
+  concurrent connections. Its environment is `PATH` and `HOME`: no `YH_*` value and no tunnel token.
+- A value that is not `host:port` (a port from 1 to 65535, with no leading zero), or whose port is
+  the MCP listener's (8081 by default), is refused at start with exit 78. So is a `YH_LISTEN_MCP` that
+  is not `host:port` (host characters `A-Za-z0-9.-` only) while the forwarder is on.
 - Set `YH_LISTEN_APPROVE` to a port other than the forwarder's (for example `:8082`): its default,
   `:8080`, collides with `0.0.0.0:8080`. A `YH_OVERLAY_FORWARD` whose port equals that of
   `YH_LISTEN_APPROVE` (or its default) is refused at start with exit 78, and the message names both

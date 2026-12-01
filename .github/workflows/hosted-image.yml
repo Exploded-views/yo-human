@@ -9,6 +9,11 @@ on:
       - "deploy/example/**"
       - "scripts/hosted_*"
       - "cmd/yo-human-hosted/**"
+      - "internal/hosted/**"
+      - "go.mod"
+      - "go.sum"
+      - "Makefile"
+      - ".github/workflows/hosted-image.yml"
 
 concurrency:
   group: hosted-image-${{ github.ref }}
@@ -29,7 +34,7 @@ jobs:
       # builder tag resolves to now, for a reviewer to compare. Nothing here can fail the job.
       - name: Print the socat pins
         run: |
-          grep -E '^(FROM alpine:|ARG SOCAT_)' deploy/example/Dockerfile
+          grep -E '^(FROM alpine:|ARG SOCAT_)' deploy/example/Dockerfile || true
           tag=$(sed -n 's/^FROM \(alpine:[^@ ]*\)@.* AS socat.*$/\1/p' deploy/example/Dockerfile)
           docker buildx imagetools inspect "$tag" | sed -n 's/^\(Name\|Digest\):/\1:/p' || true
       # The forwarder must be a static ELF, since the final stage is distroless static: build the

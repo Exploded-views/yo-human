@@ -37,6 +37,8 @@ FROM alpine:3.22.2@sha256:4b7ce07002c69e8f3d704a9c5d6fd3053be500b7f1c69fc0d80990
 ARG SOCAT_VERSION=1.8.1.3
 # sha512 of socat-1.8.1.3.tar.gz, from main/socat/APKBUILD on the 3.22-stable branch of Alpine's aports.
 ARG SOCAT_SHA512=cd5f88a347fc7ea9431e235d7151d2007cd37143132eea625f7520b68e703e4c95f99fe6959869b3f0300633f039f666850cf3b0e26d43affd540967a119a3f3
+# The build tools below (build-base, linux-headers) are unpinned Alpine-signed packages, installed in a
+# digest-pinned builder: an accepted reproducibility gap. Only the source tarball is checksummed.
 RUN apk add --no-cache build-base linux-headers \
     && wget -q -O /tmp/socat.tar.gz "https://distfiles.alpinelinux.org/distfiles/v3.22/socat-${SOCAT_VERSION}.tar.gz" \
     && echo "${SOCAT_SHA512}  /tmp/socat.tar.gz" | sha512sum -c - \

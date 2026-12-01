@@ -17,16 +17,16 @@ fail() { echo "FAIL $1"; fails=$((fails + 1)); }
 ok() { echo "ok   $1"; }
 
 d=/tmp/probe
-mkdir -p "$d" || exit 1
+$B mkdir -p "$d" || exit 1
 # The backend: read the delay, wait that long, answer.
-cat >"$d/backend.sh" <<'EOF'
+$B cat >"$d/backend.sh" <<'EOF'
 read -r delay
 sleep "$delay"
 echo "reply-$delay"
 EOF
 "$FB" TCP-LISTEN:18081,bind=127.0.0.1,fork,reuseaddr EXEC:"/bin/sh $d/backend.sh" &
 back=$!
-"$FB" -t 60 TCP-LISTEN:18080,bind=0.0.0.0,fork,reuseaddr TCP:127.0.0.1:18081 &
+"$FB" -t 60 TCP-LISTEN:18080,bind=0.0.0.0,fork,reuseaddr,max-children=64 TCP:127.0.0.1:18081 &
 fwd=$!
 trap 'kill $back $fwd 2>/dev/null' EXIT
 sleep 1

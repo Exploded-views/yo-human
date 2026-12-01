@@ -31,27 +31,39 @@ FORWARD_BIN=${FORWARD_BIN:-/usr/local/bin/socat}
 fwd=${YH_OVERLAY_FORWARD:-}
 fwd_target=${YH_LISTEN_MCP:-127.0.0.1:8081}
 
-# forward_argv: set fwd_a1 to fwd_a4, the forwarder's arguments.
+# forward_argv: set fwd_a1 to fwd_a4, the forwarder's arguments. max-children bounds the forks, so a
+# flood of connections cannot exhaust the container.
 forward_argv() {
   fwd_a1=-t
   fwd_a2=60
-  fwd_a3="TCP-LISTEN:${fwd##*:},bind=${fwd%:*},fork,reuseaddr"
+  fwd_a3="TCP-LISTEN:${fwd##*:},bind=${fwd%:*},fork,reuseaddr,max-children=64"
   fwd_a4="TCP:$fwd_target"
 }
 
+# host_port_ok VALUE: succeeds if VALUE is host:port, with host characters A-Za-z0-9.- only (so no
+# comma or "!", which socat reads as address options and chain separators) and a plain number from 1
+# to 65535 without a leading zero (so it compares equal, as a string, to the port it is the same as).
+host_port_ok() {
+  case $1 in *:*) ;; *) return 1 ;; esac
+  hp_host=${1%:*}
+  hp_port=${1##*:}
+  case $hp_host in "" | *[!A-Za-z0-9.-]*) return 1 ;; esac
+  case $hp_port in "" | 0* | *[!0-9]*) return 1 ;; esac
+  [ "${#hp_port}" -le 5 ] || return 1
+  [ "$hp_port" -le 65535 ] || return 1
+  return 0
+}
+
 if [ -n "$fwd" ]; then
-  fwd_host=${fwd%:*}
-  fwd_port=${fwd##*:}
-  bad=0
-  case $fwd in *:*) ;; *) bad=1 ;; esac
-  case $fwd_host in "" | *[!A-Za-z0-9.-]*) bad=1 ;; esac
-  case $fwd_port in "" | *[!0-9]*) bad=1 ;; esac
-  [ "${#fwd_port}" -le 5 ] || bad=1
-  if [ "$bad" = 0 ] && { [ "$fwd_port" -lt 1 ] || [ "$fwd_port" -gt 65535 ]; }; then bad=1; fi
-  if [ "$bad" = 1 ]; then
-    echo "YH_OVERLAY_FORWARD must be host:port, with a port from 1 to 65535" >&2
+  if ! host_port_ok "$fwd"; then
+    echo "YH_OVERLAY_FORWARD must be host:port, with a port from 1 to 65535 and no leading zero" >&2
     exit 78
   fi
+  if ! host_port_ok "$fwd_target"; then
+    echo "YH_LISTEN_MCP must be host:port, with a port from 1 to 65535 and no leading zero, when YH_OVERLAY_FORWARD is set" >&2
+    exit 78
+  fi
+  fwd_port=${fwd##*:}
   if [ "$fwd_port" = "${fwd_target##*:}" ]; then
     echo "YH_OVERLAY_FORWARD must not use the MCP listener's port" >&2
     exit 78
