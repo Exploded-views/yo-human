@@ -119,6 +119,17 @@ func TestFlushRetriesWithBackoffThenDeadLetters(t *testing.T) {
 }
 
 func TestNewMessageBeforeBacklog(t *testing.T) {
+	checkNewMessageBeforeBacklog(t, 0)
+}
+
+// A send slow to give up after the deadline (300ms here, standing in for slow store work on a slow
+// runner) must not change what the call does.
+func TestNewMessageBeforeBacklogWhenWorkAfterTheDeadlineIsSlow(t *testing.T) {
+	checkNewMessageBeforeBacklog(t, 300*time.Millisecond)
+}
+
+func checkNewMessageBeforeBacklog(t *testing.T, afterDeadline time.Duration) {
+	t.Helper()
 	cfg := levelsCfg(200*time.Millisecond, page(retry5, "a"))
 	e := newEnv(t, cfg, map[string]channel.Capabilities{"a": human})
 	e.fakes["a"].SendFunc = failWith(channel.Transient, "down")
@@ -126,15 +137,24 @@ func TestNewMessageBeforeBacklog(t *testing.T) {
 		e.notify("page")
 	}
 	e.clk.Advance(time.Minute) // all 50 are due
+	// The deadline bounds the call by the context every send gets, not by how long the call is seen
+	// to take (that includes the store work after the deadline, which a slow disk stretches): each
+	// send must be handed a deadline no more than the configured one away, and every send the same
+	// one: a deadline per send would bound each send but not the call.
+	var dls deadlineLog
 	e.fakes["a"].SendFunc = func(ctx context.Context, _ channel.Message, _ channel.SendSpec) (channel.Receipt, error) {
-		<-ctx.Done()
+		dls.record(ctx, cfg.Deadline)
+		select {
+		case <-ctx.Done():
+		case <-time.After(5 * time.Second): // a send with no deadline would hang here
+		}
+		time.Sleep(afterDeadline)
 		return channel.Receipt{}, ctx.Err()
 	}
 	before := len(e.fakes["a"].Sent)
-	start := time.Now()
 	e.notify("page")
-	if el := time.Since(start); el > 400*time.Millisecond {
-		t.Errorf("Notify with a backlog took %v; want it bounded by the deadline", el)
+	if n := dls.unbounded(); n != 0 {
+		t.Errorf("%d sends were not handed the call's one deadline, within %v; want every send bounded by it", n, cfg.Deadline)
 	}
 	sent := e.fakes["a"].Sent[before:]
 	if len(sent) == 0 || sent[0].ID != "M051" {
@@ -146,8 +166,47 @@ func TestNewMessageBeforeBacklog(t *testing.T) {
 	}
 }
 
+// deadlineLog counts the sends not handed the one deadline of the call: none, one further than bound
+// from now, or one that differs from the first send's.
+type deadlineLog struct {
+	mu     sync.Mutex
+	shared time.Time
+	bad    int
+}
+
+func (d *deadlineLog) record(ctx context.Context, bound time.Duration) {
+	dl, ok := ctx.Deadline()
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.shared.IsZero() {
+		d.shared = dl
+	}
+	if !ok || time.Until(dl) > bound || !dl.Equal(d.shared) {
+		d.bad++
+	}
+}
+
+func (d *deadlineLog) unbounded() int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.bad
+}
+
 func TestBacklogEntryTakenByAnotherProcessIsSkipped(t *testing.T) {
-	cfg := levelsCfg(time.Second, page(retry5, "a"))
+	checkBacklogEntryTakenByAnotherProcess(t, 0)
+}
+
+// The first send takes 800ms (slow disk and network on a slow runner): the entry another process took
+// is still skipped, however long the flush has been running.
+func TestBacklogEntryTakenByAnotherProcessIsSkippedWhenTheFirstSendIsSlow(t *testing.T) {
+	checkBacklogEntryTakenByAnotherProcess(t, 800*time.Millisecond)
+}
+
+func checkBacklogEntryTakenByAnotherProcess(t *testing.T, slow time.Duration) {
+	t.Helper()
+	// A flush starts no backlog send with under a quarter of its deadline left, and the deadline runs
+	// in real time. The deadline is not what is checked here, so it is one a slow runner cannot spend.
+	cfg := levelsCfg(time.Minute, page(retry5, "a"))
 	cfg.IncidentTTL, cfg.Levels[0].Reminder = time.Hour, time.Second     // the second notify is a reminder: the same incident
 	e := newEnvW(t, cfg, map[string]channel.Capabilities{"a": human}, 1) // one at a time, so the second entry is still queued when the first is sent
 	e.fakes["a"].SendFunc = failWith(channel.Transient, "down")
@@ -161,6 +220,7 @@ func TestBacklogEntryTakenByAnotherProcessIsSkipped(t *testing.T) {
 	e.fakes["a"].SendFunc = func(context.Context, channel.Message, channel.SendSpec) (channel.Receipt, error) {
 		// Another process resolves the incident while this one is mid-flush: the entries
 		// not yet claimed are gone from the queue.
+		time.Sleep(slow)
 		if _, err := e.st.CancelIncident("k"); err != nil {
 			t.Error(err)
 		}

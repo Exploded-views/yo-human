@@ -197,7 +197,7 @@ func (b *batch) settleSent(ctx context.Context, o sendOutcome, unconfirmed bool)
 
 func (b *batch) settleTransient(ctx context.Context, o sendOutcome) (ChannelResult, error) {
 	res := ChannelResult{Channel: o.pl.Instance, Error: o.err.Error(), attempts: o.c.Attempts + 1}
-	// Our own deadline cut the send short before the channel had a fair run of the time it was
+	// The deadline cut the send short before the channel had a fair run of the time it was
 	// given: not its failure, so no attempt is spent. One that ran half or more of the time it had
 	// counts, or a provider that always hangs would never reach the dead letter. A send not given a
 	// fair window at all (under an eighth of the deadline, below the backlog's quarter start rule) is
