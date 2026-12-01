@@ -239,23 +239,71 @@ func TestCrewInboxListsAReadersMessages(t *testing.T) {
 		{"the other crew's b", bus.InboxRead{Crew: "other", Reader: "b"}, []string{"xx-1xtask"}},
 		{"limit zero", bus.InboxRead{Crew: "crew", Reader: "c"}, nil},
 	} {
-		c.r.Limit = 10
+		c.r.Limit, c.r.Scan = 10, 1000
 		if c.name == "limit zero" {
 			c.r.Limit = 0
 		}
 		tx(t, d, func(x bus.Tx) error {
-			got, err := x.CrewInbox(c.r)
+			page, err := x.CrewInbox(c.r)
 			if err != nil {
 				t.Fatal(err)
 			}
 			var ids []string
-			for _, m := range got {
+			for _, m := range page.Messages {
 				ids = append(ids, m.ID+m.Writer+string(m.Kind))
 			}
 			eqs(t, c.name, ids, c.want)
 			return nil
 		})
 	}
+}
+
+// TestCrewInboxScanIsBounded: a read looks at no more than Scan of the crew's messages, and says
+// how far it got, so a reader with nothing in a long history is not scanned from the start each time.
+func TestCrewInboxScanIsBounded(t *testing.T) {
+	d, _ := openTemp(t)
+	for i := range 5 { // seqs 1 to 5, to c
+		m := cmsg("crew", "a", "aa-"+string(rune('1'+i)), 1, bus.MsgInfo)
+		m.To = "c"
+		put(t, d, m)
+	}
+	put(t, d, cmsg("crew", "a", "aa-6", 1, bus.MsgInfo)) // seq 6, to b
+	for _, c := range []struct {
+		name, to    string
+		scan, limit int
+		hit         bool
+		through     int64
+		capped      bool
+	}{
+		{"cap before the match", "b", 3, 10, false, 3, true},
+		{"cap exactly at the end", "z", 6, 10, false, 6, true},
+		{"a short history", "z", 10, 10, false, 6, false},
+		{"the match inside the cap", "b", 10, 10, true, 6, false},
+		{"a full page ends at its last match", "c", 10, 1, true, 1, false},
+	} {
+		tx(t, d, func(x bus.Tx) error {
+			page, err := x.CrewInbox(bus.InboxRead{Crew: "crew", Reader: c.to, Limit: c.limit, Scan: c.scan})
+			eqs(t, c.name, []any{len(page.Messages) > 0, page.Through, page.Capped, err}, []any{c.hit, c.through, c.capped, nil})
+			return nil
+		})
+	}
+	tx(t, d, func(x bus.Tx) error {
+		page, err := x.CrewInbox(bus.InboxRead{Crew: "crew", Reader: "z", After: 6, Limit: 10, Scan: 10})
+		eqs(t, "nothing after the newest", []any{len(page.Messages), page.Through, page.Capped, err}, []any{0, int64(6), false, nil})
+		return nil
+	})
+}
+
+func TestCrewReplyCount(t *testing.T) {
+	d, _ := openTemp(t)
+	seedThread(t, d)
+	tx(t, d, func(x bus.Tx) error {
+		n, err := x.CrewReplyCount("crew", "aa-1")
+		eqs(t, "CrewReplyCount", []any{n, err}, []any{1, nil})
+		n, _ = x.CrewReplyCount("other", "aa-1")
+		eqs(t, "CrewReplyCount of another crew", n, 0)
+		return nil
+	})
 }
 
 func TestCrewRepliesAndByScopeStayInTheCrew(t *testing.T) {

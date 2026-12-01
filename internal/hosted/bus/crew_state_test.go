@@ -85,12 +85,22 @@ func TestStateIsTerminalOnceDoneOrRevoked(t *testing.T) {
 	}
 }
 
-func TestStateAckedStaysAckedOnAnotherAckAndBlockedChangesNothing(t *testing.T) {
+// A blocked counts like an ack, only from the root's to (design 8, PROTOCOL 5.1a).
+func TestStateBlockedFromTheToCountsAsAckedAndFromAnyoneElseDoesNot(t *testing.T) {
 	e := rootAtoB(t)
-	e.send(t, crewTok, short(bus.MsgBlocked, "b", "aa-1@1", "waiting on a ruling"))
+	e.send(t, crewTok, short(bus.MsgBlocked, "c", "aa-1@1", "not mine"))
+	e.send(t, crewTok, short(bus.MsgBlocked, "a", "aa-1@1", "the sender"))
 	if got := e.state(t, "aa-1"); got != bus.StateRootOpen {
-		t.Errorf("blocked: %s, want open", got)
+		t.Errorf("blocked from a session that is not the to: %s, want open", got)
 	}
+	e.send(t, crewTok, short(bus.MsgBlocked, "b", "aa-1@1", "waiting on a ruling"))
+	if got := e.state(t, "aa-1"); got != bus.StateRootAcked {
+		t.Errorf("blocked from the to: %s, want acked", got)
+	}
+}
+
+func TestStateAckedStaysAckedOnAnotherAckAndBlocked(t *testing.T) {
+	e := rootAtoB(t)
 	e.send(t, crewTok, short(bus.MsgAck, "b", "aa-1@1", "one"))
 	e.send(t, crewTok, short(bus.MsgBlocked, "b", "aa-1@1", "still waiting"))
 	e.send(t, crewTok, short(bus.MsgAck, "b", "aa-1@1", "two"))

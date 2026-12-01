@@ -32,6 +32,12 @@ const maxDeps = 16
 // prefix, a hyphen and a counter, so a prefix never ends in a hyphen.
 func ValidPrefix(s string) bool { return prefixRE.MatchString(s) }
 
+// ReservedSession reports whether no session may be registered under the name s. (A stub until its RED.)
+func ReservedSession(string) bool { return false }
+
+// ReservedPrefix reports whether no session may be registered with the id prefix s. (A stub until its RED.)
+func ReservedPrefix(string) bool { return false }
+
 // checkMessage is every check on m that needs nothing from the store. The first failure wins.
 func checkMessage(m CrewMessage) *Error {
 	long := slices.Contains(longKinds, m.Kind)

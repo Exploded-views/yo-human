@@ -50,6 +50,9 @@ func TestRegistrySetRefusals(t *testing.T) {
 		{"a bad crew", "b", "human", "bb", "member", ExitUsage, "--crew"},
 		{"a bad prefix", "b", "crew", "B-", "member", ExitUsage, "--prefix"},
 		{"a bad role", "b", "crew", "bb", "boss", ExitUsage, "--role"},
+		{"a reserved session name", "watcher", "crew", "bb", "member", ExitUsage, "--session"},
+		{"another reserved session name", "human", "crew", "bb", "member", ExitUsage, "--session"},
+		{"a reserved prefix", "b", "crew", "w", "member", ExitUsage, "--prefix"},
 	} {
 		code, out, errs := a.set(c.session, c.crew, c.prefix, c.role)
 		if code != c.code || out != "" || !strings.Contains(errs, c.say) {

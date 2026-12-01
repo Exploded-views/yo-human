@@ -92,8 +92,9 @@ type Tx interface {
 	// carries. CrewLatest is the highest rev of a root and CrewAt one rev of it. CrewLatestShort
 	// is the newest short message with the key (writer, kind, re). CrewSetState rewrites only a
 	// root's derived state. CrewInbox lists a reader's messages (addressed to it, or naming a root
-	// it wrote in re) after a seq, oldest first, never ones it wrote itself. CrewReplies lists the
-	// messages naming root id in re, oldest first. CrewByScope lists the latest rev of the roots
+	// it wrote in re) after a seq, oldest first, never ones it wrote itself, looking at no more than
+	// Scan of the crew's messages (InboxPage says how far it got). CrewReplies lists the messages
+	// naming root id in re, oldest first; CrewReplyCount counts them. CrewByScope lists the latest rev of the roots
 	// with a scope, newest first. CrewLastSeq is the crew's newest seq, 0 for none. CrewCursor is a
 	// reader's stored cursor on a lane, 0 for none; CrewSetCursor only ever raises it.
 	Registered(session string) (Registered, bool, error)
@@ -102,7 +103,8 @@ type Tx interface {
 	CrewAt(crew, id string, rev int) (CrewMessage, bool, error)
 	CrewLatestShort(crew, writer string, kind MsgKind, re string) (CrewMessage, bool, error)
 	CrewSetState(crew, id string, rev int, s RootState) error
-	CrewInbox(InboxRead) ([]CrewMessage, error)
+	CrewInbox(InboxRead) (InboxPage, error)
+	CrewReplyCount(crew, id string) (int, error)
 	CrewReplies(crew, id string, limit int) ([]CrewMessage, error)
 	CrewByScope(crew, scope string, limit int) ([]CrewMessage, error)
 	CrewLastSeq(crew string) (int64, error)

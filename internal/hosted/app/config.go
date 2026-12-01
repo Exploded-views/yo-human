@@ -51,6 +51,8 @@ type Config struct {
 	ListenMCP, ListenApprove                         string
 	// DuetReplyPush: Duet's reply in a thread on an owner item pushes to his phone (YH_DUET_REPLY_PUSH).
 	DuetReplyPush bool
+	// CrewTools: the node server carries the crew message tools (YH_CREW_TOOLS). Off by default.
+	CrewTools bool
 }
 
 // The ceilings the plan puts on three durations.

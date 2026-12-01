@@ -43,12 +43,25 @@ func TestThreadByScopeListsTheRootsNewestFirst(t *testing.T) {
 	}
 	e.send(t, crewTok, short(bus.MsgAck, "b", "aa-1@1", "x"))
 	th := e.threads(t, crewTok, "", "s1")
-	if len(th) != 2 || th[0].Root.ID != "aa-3" || th[1].Root.ID != "aa-1" || len(th[1].Replies) != 1 || th[1].State != bus.StateRootAcked {
+	if len(th) != 2 || th[0].Root.ID != "aa-3" || th[1].Root.ID != "aa-1" || th[1].ReplyCount != 1 || th[1].State != bus.StateRootAcked {
 		t.Errorf("threads = %+v", th)
 	}
 	if got := e.threads(t, crewTok, "", "nothing"); len(got) != 0 {
 		t.Errorf("an unused scope has %d threads", len(got))
 	}
+}
+
+// Listed by scope, a thread carries its reply count and no replies, so one call cannot build a
+// response of every thread's every reply; by id it carries both.
+func TestThreadByScopeBoundsTheResponse(t *testing.T) {
+	e := newCrews(t)
+	e.send(t, crewTok, info("a", "aa-1", "b"))
+	e.send(t, crewTok, short(bus.MsgAck, "b", "aa-1@1", "x"))
+	e.send(t, crewTok, short(bus.MsgBlocked, "c", "aa-1@1", "y"))
+	byScope := e.threads(t, crewTok, "", "repo#1")[0]
+	same(t, "by scope: replies and count", []int{len(byScope.Replies), byScope.ReplyCount}, []int{0, 2})
+	byID := e.threads(t, crewTok, "aa-1", "")[0]
+	same(t, "by id: replies and count", []int{len(byID.Replies), byID.ReplyCount}, []int{2, 2})
 }
 
 func TestThreadByScopeUsesTheLatestRevsScope(t *testing.T) {

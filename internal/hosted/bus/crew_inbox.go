@@ -119,7 +119,9 @@ func (b *Bus) waitInbox(ctx context.Context, r InboxRead, wait time.Duration) (I
 
 func (b *Bus) readInbox(ctx context.Context, r InboxRead) (msgs []CrewMessage, err error) {
 	err = b.s.Tx(ctx, func(x Tx) (err error) {
-		msgs, err = x.CrewInbox(r)
+		var page InboxPage
+		page, err = x.CrewInbox(r)
+		msgs = page.Messages
 		return err
 	})
 	return msgs, err

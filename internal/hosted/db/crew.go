@@ -108,14 +108,18 @@ const inboxQuery = selCrew + `WHERE crew = ? AND seq > ? AND writer <> ?
 
 // CrewInbox lists the messages addressed to the reader, or naming a root the reader wrote in re,
 // after a seq, oldest first, never the reader's own.
-func (x *txn) CrewInbox(q bus.InboxRead) ([]bus.CrewMessage, error) {
+func (x *txn) CrewInbox(q bus.InboxRead) (bus.InboxPage, error) {
 	kinds := "[]"
 	if len(q.Kinds) > 0 {
 		raw, _ := json.Marshal(q.Kinds) // cannot fail: a list of strings
 		kinds = string(raw)
 	}
-	return x.manyCrew(inboxQuery, q.Crew, q.After, q.Reader, q.Reader, q.Reader, kinds, kinds, q.Scope, q.Scope, q.Limit)
+	msgs, err := x.manyCrew(inboxQuery, q.Crew, q.After, q.Reader, q.Reader, q.Reader, kinds, kinds, q.Scope, q.Scope, q.Limit)
+	return bus.InboxPage{Messages: msgs}, err
 }
+
+// CrewReplyCount counts the messages naming the root id in re. (A stub until its RED.)
+func (x *txn) CrewReplyCount(string, string) (int, error) { return 0, nil }
 
 // CrewReplies lists the messages naming the root id in re, at any rev, oldest first.
 func (x *txn) CrewReplies(crew, id string, limit int) ([]bus.CrewMessage, error) {

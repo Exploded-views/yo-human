@@ -251,8 +251,8 @@ func TestInboxLongPollKeepsWaitingThroughOthersMessagesThenTimesOut(t *testing.T
 	}
 	ft.fire <- time.Now()
 	r := inboxWithin(t, res, "waiter after its timeout")
-	if r.err != nil || len(r.r.Messages) != 0 || r.r.Next != 0 {
-		t.Errorf("timed-out result = %+v, want empty with next == the cursor", r)
+	if r.err != nil || len(r.r.Messages) != 0 || r.r.Next != 1 {
+		t.Errorf("timed-out result = %+v, want empty with next == the last message it looked at (1)", r)
 	}
 }
 

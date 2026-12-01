@@ -195,12 +195,11 @@ func TestSendRequiredFields(t *testing.T) {
 		{"short with rev zero in re", short(bus.MsgAck, "b", "aa-1@0", "x"), "re"},
 		{"short with an id", func() bus.CrewMessage { m := short(bus.MsgAck, "b", "aa-1@1", "x"); m.ID = "bb-1"; return m }(), "id"},
 		{"short with a rev", func() bus.CrewMessage { m := short(bus.MsgAck, "b", "aa-1@1", "x"); m.Rev = 1; return m }(), "rev"},
-		{"short with needs", func() bus.CrewMessage { m := short(bus.MsgAck, "b", "aa-1@1", "x"); m.Needs = "none"; return m }(), "needs"},
-		{"short with due", func() bus.CrewMessage { m := short(bus.MsgAck, "b", "aa-1@1", "x"); m.Due = later(); return m }(), "due"},
-		{"short with eta", func() bus.CrewMessage { m := short(bus.MsgAck, "b", "aa-1@1", "x"); m.Eta = later(); return m }(), "eta"},
-		{"short with class", func() bus.CrewMessage { m := short(bus.MsgAck, "b", "aa-1@1", "x"); m.Class = "D"; return m }(), "class"},
+		{"short with needs outside the set", func() bus.CrewMessage { m := short(bus.MsgAck, "b", "aa-1@1", "x"); m.Needs = "maybe"; return m }(), "needs"},
+		{"short with a bad class", func() bus.CrewMessage { m := short(bus.MsgAck, "b", "aa-1@1", "x"); m.Class = "X"; return m }(), "class"},
 		{"short with sup", func() bus.CrewMessage { m := short(bus.MsgAck, "b", "aa-1@1", "x"); m.Sup = "aa-1@1"; return m }(), "sup"},
-		{"short with dep", func() bus.CrewMessage { m := short(bus.MsgAck, "b", "aa-1@1", "x"); m.Dep = "r-1@1"; return m }(), "dep"},
+		{"short with a bad dep", func() bus.CrewMessage { m := short(bus.MsgAck, "b", "aa-1@1", "x"); m.Dep = "bad dep"; return m }(), "dep"},
+		{"a rev past nine digits", func() bus.CrewMessage { m := task("a", "aa-1", "b"); m.Rev = bus.MaxRev + 1; return m }(), "rev"},
 	}
 	e.send(t, crewTok, task("a", "aa-1", "b"))
 	for _, c := range cases {

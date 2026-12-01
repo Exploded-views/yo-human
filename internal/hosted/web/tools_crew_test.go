@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/Exploded-views/yo-human/internal/hosted/bus"
+	"github.com/Exploded-views/yo-human/internal/hosted/web"
 )
 
 // registerCrews registers a (aa, lead) and b (bb) in crew, and x (xx) and y (yy) in other, which
@@ -198,11 +199,26 @@ func TestThreadTool(t *testing.T) {
 	eq(t, "reply kind", at(got, "threads", 0, "replies", 0, "kind"), "ack")
 	byScope := mustOK(t, cs, "thread", obj{"scope": "repo#1"})
 	eq(t, "by scope", len(byScope["threads"].([]any)), 1)
+	eq(t, "by scope: replies and reply_count", []any{at(byScope, "threads", 0, "replies"), at(byScope, "threads", 0, "reply_count")}, []any{[]any{}, float64(1)})
+	eq(t, "by id: reply_count", at(got, "threads", 0, "reply_count"), float64(1))
 	eq(t, "an unused scope is an empty list", mustOK(t, cs, "thread", obj{"scope": "none"})["threads"], []any{})
 	mustFail(t, cs, "thread", obj{"id": "aa-9"}, "not_found")
 	mustFail(t, h.session(h.other), "thread", obj{"id": "aa-1"}, "not_found") // another crew's id
 	mustFail(t, cs, "thread", obj{}, "invalid")
 	mustFail(t, cs, "thread", obj{"id": "aa-1", "scope": "repo#1"}, "invalid")
+}
+
+// The crew tools are for a bus whose MCP listener only sessions on its own host reach (slice s1:
+// their free text is stored with no containment gate). They are off unless the operator turns them on.
+func TestCrewToolsAreOffUnlessEnabled(t *testing.T) {
+	h := newHarness(t, func(c *web.Config) { c.CrewTools = false }).registerCrews()
+	cs := h.session(h.node)
+	eq(t, "node tools with the crew tools off", toolNames(t, cs), []string{"answers", "item", "post", "relay", "reply", "status_push"})
+	for _, name := range []string{"send", "inbox", "thread"} {
+		unknownTool(t, cs, name)
+	}
+	on := newHarness(t)
+	eq(t, "node tools with them on", toolNames(t, on.session(on.node)), nodeTools)
 }
 
 func TestCrewToolsAreTheNodesOnly(t *testing.T) {

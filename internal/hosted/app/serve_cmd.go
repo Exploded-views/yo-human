@@ -58,8 +58,7 @@ func runServe(args []string, env func(string) string, stdout, stderr io.Writer) 
 	var k kicker
 	b := bus.New(d, now, busLimits(cfg, &k))
 	h := web.New(b, auth.NewVerifier(d, now, cfg.DeskTTL),
-		web.Config{PublicURL: cfg.PublicURL, ApproveOrigin: cfg.ApproveOrigin, OriginAllow: cfg.OriginAllow,
-			ToolDeadline: cfg.ToolDeadline, Log: slog.New(slog.NewTextHandler(stderr, nil))}, nil)
+		webConfig(cfg, slog.New(slog.NewTextHandler(stderr, nil))), nil)
 	ctx, stop := notifyContext()
 	defer stop()
 	// The first signal ends ctx; restore the default handling then, so a second one kills the drain.
@@ -84,6 +83,12 @@ func (a admin) served(err error) int {
 	}
 	a.say("serve: %v", err)
 	return ExitInternal
+}
+
+// webConfig is the listeners' settings from the configuration. (CrewTools is not passed yet: a stub until its RED.)
+func webConfig(cfg Config, log *slog.Logger) web.Config {
+	return web.Config{PublicURL: cfg.PublicURL, ApproveOrigin: cfg.ApproveOrigin, OriginAllow: cfg.OriginAllow,
+		ToolDeadline: cfg.ToolDeadline, Log: log}
 }
 
 // busLimits is the bus's settings from the configuration. The bus kicks the worker after every

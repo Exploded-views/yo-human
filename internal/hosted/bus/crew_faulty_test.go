@@ -50,11 +50,18 @@ func (t *faultyTx) CrewSetState(c, id string, rev int, s bus.RootState) error {
 	return t.Tx.CrewSetState(c, id, rev, s)
 }
 
-func (t *faultyTx) CrewInbox(q bus.InboxRead) ([]bus.CrewMessage, error) {
+func (t *faultyTx) CrewInbox(q bus.InboxRead) (bus.InboxPage, error) {
 	if err := t.hit("CrewInbox"); err != nil {
-		return nil, err
+		return bus.InboxPage{}, err
 	}
 	return t.Tx.CrewInbox(q)
+}
+
+func (t *faultyTx) CrewReplyCount(c, id string) (int, error) {
+	if err := t.hit("CrewReplyCount"); err != nil {
+		return 0, err
+	}
+	return t.Tx.CrewReplyCount(c, id)
 }
 
 func (t *faultyTx) CrewReplies(c, id string, limit int) ([]bus.CrewMessage, error) {
@@ -163,7 +170,7 @@ func TestCrewStoreFailureIsInternalAndRollsBack(t *testing.T) {
 		{"thread: root", "CrewLatest", 1, thread("aa-1", ""), false},
 		{"thread: replies", "CrewReplies", 1, thread("aa-1", ""), false},
 		{"thread: scope", "CrewByScope", 1, thread("", "repo#1"), false},
-		{"thread: scope replies", "CrewReplies", 1, thread("", "repo#1"), false},
+		{"thread: scope reply count", "CrewReplyCount", 1, thread("", "repo#1"), false},
 	} {
 		e := newCrews(t)
 		e.send(t, crewTok, task("a", "aa-1", "b"))
