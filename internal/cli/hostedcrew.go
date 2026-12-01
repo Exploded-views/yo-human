@@ -37,8 +37,12 @@ func cmdThread(e *env, args []string) int { return e.hostedRun(args, (*env).pars
 
 // sessionOf is the session a crew call speaks as: --as, else YH_BUS_SESSION. It is a name, not a
 // secret, so it is printed freely.
-func sessionOf(valid, as string) (string, error) {
+func sessionOf(valid, as string, asSet bool) (string, error) {
 	from := "--as"
+	if asSet && as == "" {
+		return "", problem.Usagef("--as is empty", "a registered session name",
+			"name the session, or leave --as out to use "+sessionEnv)
+	}
 	if as == "" {
 		as, from = os.Getenv(sessionEnv), sessionEnv
 	}
@@ -50,11 +54,12 @@ func sessionOf(valid, as string) (string, error) {
 }
 
 // textArg adds the body or detail to args when one of its flags was given and says something.
-func (e *env) textArg(args map[string]any, set map[string]bool, key string, text, file *string) error {
+func (e *env) textArg(args map[string]any, set map[string]bool, key string, f textFlag,
+	text, file *string) error {
 	if !set[key] && !set[key+"-file"] {
 		return nil
 	}
-	v, err := e.bodyOf(*text, *file, set[key], set[key+"-file"])
+	v, err := e.bodyFrom(*text, *file, f, set[key], set[key+"-file"])
 	if err != nil {
 		return err
 	}
@@ -77,7 +82,8 @@ func (e *env) parseSend(args []string) (hostedCall, error) {
 	if err != nil {
 		return hostedCall{}, err
 	}
-	session, err := sessionOf(sendUsage, *as)
+	set := setFlags(hp.fs)
+	session, err := sessionOf(sendUsage, *as, set["as"])
 	if err != nil {
 		return hostedCall{}, err
 	}
@@ -85,14 +91,13 @@ func (e *env) parseSend(args []string) (hostedCall, error) {
 	if err := optional(call.args, vals, crewSendKeys); err != nil {
 		return hostedCall{}, err
 	}
-	set := setFlags(hp.fs)
 	if set["rev"] {
 		call.args["rev"] = *rev
 	}
-	if err := e.textArg(call.args, set, "body", body, bodyFile); err != nil {
+	if err := e.textArg(call.args, set, "body", bodyFlag, body, bodyFile); err != nil {
 		return hostedCall{}, err
 	}
-	return call, e.textArg(call.args, set, "detail", detail, detailFile)
+	return call, e.textArg(call.args, set, "detail", detailFlag, detail, detailFile)
 }
 
 func (e *env) parseInbox(args []string) (hostedCall, error) {
@@ -106,7 +111,8 @@ func (e *env) parseInbox(args []string) (hostedCall, error) {
 	if err != nil {
 		return hostedCall{}, err
 	}
-	session, err := sessionOf(inboxUsage, *as)
+	set := setFlags(hp.fs)
+	session, err := sessionOf(inboxUsage, *as, set["as"])
 	if err != nil {
 		return hostedCall{}, err
 	}
@@ -114,19 +120,35 @@ func (e *env) parseInbox(args []string) (hostedCall, error) {
 	if err := optional(call.args, map[string]*string{"scope": scope}, map[string]string{"scope": "scope"}); err != nil {
 		return hostedCall{}, err
 	}
-	if err := utf8Check("--kinds", *kinds); err != nil {
+	if err := kindsArg(call.args, *kinds); err != nil {
 		return hostedCall{}, err
 	}
-	if *kinds != "" {
-		call.args["kinds"] = strings.Split(*kinds, ",")
-	}
-	set := setFlags(hp.fs)
 	for name, n := range map[string]*int64{"since": since, "ack": ack} {
 		if set[name] {
 			call.args[name] = *n
 		}
 	}
 	return call, waitArg(call.args, set["wait"], *wait)
+}
+
+// kindsArg adds a --kinds list to args, each kind trimmed. An empty kind is refused.
+func kindsArg(args map[string]any, kinds string) error {
+	if err := utf8Check("--kinds", kinds); err != nil {
+		return err
+	}
+	if kinds == "" {
+		return nil
+	}
+	list := strings.Split(kinds, ",")
+	for i, k := range list {
+		list[i] = strings.TrimSpace(k)
+		if list[i] == "" {
+			return problem.Usagef("--kinds has an empty kind",
+				"a comma-separated list of kinds, such as task,ask", "remove the extra comma or space")
+		}
+	}
+	args["kinds"] = list
+	return nil
 }
 
 // waitArg adds a --wait that was given (answers and inbox have one) to args as wait_seconds, if it

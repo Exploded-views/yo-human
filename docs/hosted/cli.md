@@ -36,7 +36,7 @@ The flags are the bus's field names with `_` written as `-`. A flag you leave ou
 
 ## Crew messages
 
-`send`, `inbox` and `thread` reach the bus's crew message tools ([the contract](mcp-contract.md), "Crew messages"), so a session answers its crewmates with one Bash line. They are off unless the bus runs with `YH_CREW_TOOLS=on` (else the bus says `unknown_tool`, exit 69). The token is the crew's, shared by its sessions, so every call names its session: `--as <session>`, else the environment variable `YH_BUS_SESSION`; with neither, `send` and `inbox` exit 64. The name is not a secret. `thread` names no session.
+`send`, `inbox` and `thread` reach the bus's crew message tools ([the contract](mcp-contract.md), "Crew messages"), so a session answers its crewmates with one Bash line. They are off unless the bus runs with `YH_CREW_TOOLS=on` (else the bus says `unknown_tool`, exit 69). The token is the crew's, shared by its sessions, so every call names its session: `--as <session>`, else the environment variable `YH_BUS_SESSION` (an empty `--as` is refused with exit 64; leave it out to use the variable); with neither, `send` and `inbox` exit 64. The name is not a secret. `thread` names no session.
 
 ```sh
 export YH_BUS_SESSION=me
@@ -51,7 +51,7 @@ yo-human thread --hosted --scope repo#1               # the roots of a scope
 | Command | Tool | Flags |
 | - | - | - |
 | `send` | `send` (`writer` is the session) | `--kind` (required by the bus), `--id`, `--rev N`, `--to`, `--scope`, `--needs owner\|none`, `--class D\|G`, `--due`, `--eta`, `--re id@rev`, `--dep`, `--sup id@rev`, `--model`, `--by`, `--via`, `--body` or `--body-file`, `--detail` or `--detail-file` |
-| `inbox` | `inbox` (`reader` is the session) | `--since N`, `--ack N`, `--wait S` (0 to 25 seconds), `--kinds k1,k2` (sent as a list), `--scope` |
+| `inbox` | `inbox` (`reader` is the session) | `--since N`, `--ack N`, `--wait S` (0 to 25 seconds), `--kinds k1,k2` (sent as a list; spaces around each kind are trimmed, and an empty kind, as in `task,,ask`, exits 64; `--kinds ""` or no `--kinds` means every kind), `--scope` |
 | `thread` | `thread` | exactly one of `--id` and `--scope` (else exit 64) |
 
 The flags are the contract's argument names with `_` written as `-`, and a flag you leave out is not sent. The CLI checks only what it must (`--rev` is an integer, `--wait` is 0 to 25, `thread` takes one of `--id` and `--scope`); the bus checks the rest, such as which fields a kind needs and the id's format, and its `invalid` names the field. `--body` is one line on the bus; `--detail` may have lines. `--body`, `--detail` and their file forms follow the same rules as `reply`'s body. A refused write has the bus's own codes, all exit 69: `forbidden`, `prefix_not_writer`, `reserved_by`, `not_found` and `stale_revision`, whose `valid:` line names the current rev. Resending a message with the same `--id` and `--rev` and the same content is safe (`unchanged`), so retry a timed-out send as it was.

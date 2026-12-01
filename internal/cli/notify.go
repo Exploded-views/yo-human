@@ -44,7 +44,10 @@ func (e *env) parseNotify(args []string) (notifyCall, error) {
 		func() error { return checkKey(*key) },
 		func() (err error) { return linkOf(*link, set["link"]) },
 		func() (err error) { m.Actions, err = parseActions(actions); return },
-		func() (err error) { m.Body, err = e.bodyOf(*body, *bodyFile, set["body"], set["body-file"]); return },
+		func() (err error) {
+			m.Body, err = e.bodyFrom(*body, *bodyFile, bodyFlag, set["body"], set["body-file"])
+			return
+		},
 	}
 	for _, step := range steps {
 		if err := step(); err != nil {
