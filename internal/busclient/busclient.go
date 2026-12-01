@@ -150,12 +150,15 @@ func transportError(ctx context.Context, err error) *Error {
 		Fix: "check the bus url and the network, then retry"}
 }
 
+// statusError is a non-2xx answer. A 401 or 403 comes from the bus's own bearer check, before any
+// tool runs, so nothing committed and a retry cannot succeed: it is the human's to fix.
 func statusError(status int) *Error {
-	fix := "check the bus url and that the bus is up, then retry"
 	if status == http.StatusUnauthorized || status == http.StatusForbidden {
-		fix = "the bus refused the token: ask the owner for a fresh node token"
+		return &Error{Code: CodeUnauthorized, What: fmt.Sprintf("the bus refused the token (HTTP %d)", status), Valid: "a live node token",
+			Fix: "tell the human: the node token is revoked, expired or not a node token; they issue a fresh one and store it with `yo-human secret set yh-bus-token`"}
 	}
-	return &Error{Code: CodeUnreachable, What: fmt.Sprintf("the bus answered HTTP %d", status), Valid: "HTTP 200 with a JSON-RPC body", Fix: fix}
+	return &Error{Code: CodeUnreachable, What: fmt.Sprintf("the bus answered HTTP %d", status), Valid: "HTTP 200 with a JSON-RPC body",
+		Fix: "check the bus url and that the bus is up, then retry"}
 }
 
 func protocol(what string) *Error {

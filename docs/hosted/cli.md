@@ -50,9 +50,9 @@ A project file cannot have a `hosted` block at all, trusted or not, and neither 
 | 0 | The bus answered; stdout is its result | Carry on |
 | 64 | Usage, or the bus's `invalid` | Fix the call |
 | 69 | The bus refused (`forbidden`, `excluded_action`, `standing`, `not_approvable`, `not_found`, `unknown_tool`, and any code this CLI does not know) | Do not retry the same call |
-| 69 | The bus cannot be reached (`unreachable`: a dial or TLS failure, or an HTTP error such as 401 or 502) | Retry later. For a post the answer may have been lost after it committed, so retry with the same `--handle` (stderr says so) |
+| 69 | The bus cannot be reached (`unreachable`: a dial or TLS failure, or an HTTP error such as 404 or 502) | Retry later. For a post the answer may have been lost after it committed, so retry with the same `--handle` (stderr says so) |
 | 70 | The bus's `internal`, an answer that was not the MCP shape (`protocol`), or no answer in time (`timeout`) | A post may have committed: retry with the same `--handle`, then tell the owner |
-| 78 | No url or no token, or a url the CLI refuses | Tell the human |
+| 78 | No url or no token, a url the CLI refuses, or the bus refused the token (`unauthorized`: HTTP 401 or 403; nothing was posted) | Tell the human: a retry cannot succeed until they issue a fresh token |
 
 Problems go to stderr in the usual `error:`, `valid:`, `fix:` lines, or as the one JSON object on stdout with `--json`. A bus error code other than `invalid` and `internal` is printed by name (`bus stale_revision: ...`), so a code the bus adds later needs no CLI change.
 
@@ -60,4 +60,4 @@ Problems go to stderr in the usual `error:`, `valid:`, `fix:` lines, or as the o
 
 Every hosted command takes `--timeout <duration>`, from `1s` to `60s` (anything else exits 64), default `8s`. `answers` (or a `call` that sets `wait_seconds`) adds its wait on top. For hooks, set `--timeout` below the hook's own timeout: a hook that is killed first never sees the `timeout` problem and its "retry with the same `--handle`" advice. The default of 8 seconds fits inside Claude Code's 10 second hook timeout for a plain call; an `answers --wait` does not, so do not wait in a hook.
 
-The url and the token are paired by where they come from. A url from `YH_BUS_URL` takes only a token from `YH_BUS_TOKEN`: with the url set and the token not, the command exits 78 and sends nothing, so a process that can run yo-human cannot aim the stored token at a host of its choosing. The stored token goes only to `hosted.url` from the user config. What the bus says back is scrubbed of the token before it is printed.
+The url and the token are paired by where they come from. A url from `YH_BUS_URL` takes only a token from `YH_BUS_TOKEN`: with the url set and the token not, the command exits 78 and sends nothing, so a process that can run yo-human cannot aim the stored token at a host of its choosing. The stored token goes only to `hosted.url` from your system or user config. What the bus says back is scrubbed of the token before it is printed.

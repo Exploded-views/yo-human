@@ -111,7 +111,7 @@ type hostedFlags struct {
 func (e *env) hostedParse(verb, valid string, args []string, want int, posWhat string, define func(*flag.FlagSet)) (*hostedFlags, error) {
 	fs := newFlags(verb)
 	hosted := fs.Bool("hosted", false, "")
-	timeout := fs.Duration("timeout", hostedTimeout, "")
+	timeoutText := fs.String("timeout", "", "")
 	define(fs)
 	var pos []string
 	for rest := args; ; {
@@ -131,10 +131,28 @@ func (e *env) hostedParse(verb, valid string, args []string, want int, posWhat s
 		return nil, problem.Usagef("only the hosted target exists for %s; pass --hosted", valid, "add --hosted: yo-human "+verb+" --hosted ...", verb)
 	case len(pos) != want:
 		return nil, problem.Usagef("%s", valid, "run it as the valid line shows", posWhat)
-	case setFlags(fs)["timeout"] && (*timeout < minTimeout || *timeout > maxTimeout):
-		return nil, problem.Usagef("--timeout is outside 1s to 60s", valid, "pass --timeout between 1s and 60s; in a hook, set it below the hook's own timeout")
 	}
-	return &hostedFlags{fs: fs, pos: pos, timeout: *timeout}, nil
+	timeout, err := timeoutOf(valid, *timeoutText, setFlags(fs)["timeout"])
+	if err != nil {
+		return nil, err
+	}
+	return &hostedFlags{fs: fs, pos: pos, timeout: timeout}, nil
+}
+
+// timeoutOf is the request timeout: hostedTimeout unless --timeout was given, which needs a unit
+// (a bare number is refused) and must lie within 1s to 60s.
+func timeoutOf(valid, text string, given bool) (time.Duration, error) {
+	if !given {
+		return hostedTimeout, nil
+	}
+	d, err := time.ParseDuration(text)
+	switch {
+	case err != nil:
+		return 0, problem.Usagef("--timeout needs a duration with a unit, from 1s to 60s, such as 8s or 1m", valid, "write the unit: --timeout 8s")
+	case d < minTimeout || d > maxTimeout:
+		return 0, problem.Usagef("--timeout is outside 1s to 60s", valid, "pass --timeout between 1s and 60s; in a hook, set it below the hook's own timeout")
+	}
+	return d, nil
 }
 
 // optional adds each non-empty value to args under its key, refusing text that is not UTF-8.

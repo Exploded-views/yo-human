@@ -28,7 +28,7 @@ const (
 func (e *env) busClient(timeout time.Duration) (*busclient.Client, string, error) {
 	url, token := os.Getenv("YH_BUS_URL"), os.Getenv("YH_BUS_TOKEN")
 	if url != "" && token == "" {
-		return nil, "", problem.Configf("YH_BUS_URL needs YH_BUS_TOKEN: the stored token goes only to hosted.url from your user config",
+		return nil, "", problem.Configf("YH_BUS_URL needs YH_BUS_TOKEN: the stored token goes only to hosted.url from your system or user config",
 			"YH_BUS_URL and YH_BUS_TOKEN both in the environment, or neither, with hosted.url in your user config and the "+nodeEntry+" secret",
 			"export YH_BUS_TOKEN as well, or unset YH_BUS_URL")
 	}
@@ -66,7 +66,7 @@ func (e *env) busClient(timeout time.Duration) (*busclient.Client, string, error
 // from the CLI's existing rules. The bus's `invalid` is a usage error (64) and `internal`, a
 // protocol failure or a timeout are 70, which may have left a write committed. Every other code,
 // one this CLI has never heard of included, is a refusal or an unreachable bus (69), printed by
-// name; an unreachable bus on a post may also have committed, so it gets the note too. The bus's own
+// name. A refused token is `unauthorized`, a config problem (78). An unreachable bus on a post may also have committed, so it gets the note too. The bus's own
 // text is scrubbed of the token, in case a bus echoes the header it was sent.
 func busProblem(err error, tool, token string) error {
 	be := &busclient.Error{Code: busclient.CodeProtocol, What: "an error that is not the bus client's", Valid: "a *busclient.Error", Fix: "report this as a bug"}
@@ -77,6 +77,8 @@ func busProblem(err error, tool, token string) error {
 		p.Kind = problem.Usage
 	case be.Code == "internal", be.Code == busclient.CodeProtocol, be.Code == busclient.CodeTimeout:
 		p.Kind, p.Fix = problem.Internal, be.Fix+retryNote
+	case be.Code == busclient.CodeUnauthorized:
+		p.Kind = problem.Config // the human's to fix, and nothing committed: no retry note
 	case be.Code == busclient.CodeUnreachable && tool == "post":
 		p.Fix += retryNote
 	}
