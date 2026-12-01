@@ -2,6 +2,7 @@ package cli
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"time"
@@ -13,8 +14,15 @@ import (
 const (
 	// nodeEntry is the secrets-file entry that holds the node's bus credential (names are lower-case).
 	nodeEntry = "yh-bus-token"
-	// retryNote is added to every failure that may leave a write committed.
+	// retryNote is added to a post's failure that may have left it committed (see retryNoteFor).
 	retryNote = "; a post may have committed, and a retry with the same --handle is safe"
+	// sendNote is a send's, with the fields that name the message filled in.
+	sendNote = "; a send may have been stored; a retry with the same %s and the same content is safe (unchanged)"
+	// replyNote is a reply's: it is not idempotent, so a blind retry may store it twice.
+	replyNote = "; a reply may have been stored, and a retry may store it twice: " +
+		"read the thread (yo-human item --hosted <id>) before retrying"
+	// callNote is for any other tool reached through call, whose writes the CLI does not know.
+	callNote = "; the call may have committed a write: check before retrying"
 	// scrubbed stands where a bus's own text echoed the credential.
 	scrubbed = "[redacted]"
 )
@@ -29,7 +37,7 @@ func (e *env) busClient(timeout time.Duration) (*busclient.Client, string, error
 	url, token := os.Getenv("YH_BUS_URL"), os.Getenv("YH_BUS_TOKEN")
 	if url != "" && token == "" {
 		return nil, "", problem.Configf("YH_BUS_URL needs YH_BUS_TOKEN: the stored token goes only to hosted.url from your system or user config",
-			"YH_BUS_URL and YH_BUS_TOKEN both in the environment, or neither, with hosted.url in your user config and the "+nodeEntry+" secret",
+			"YH_BUS_URL and YH_BUS_TOKEN both in the environment, or neither, with hosted.url in your system or user config and the "+nodeEntry+" secret",
 			"export YH_BUS_TOKEN as well, or unset YH_BUS_URL")
 	}
 	if url == "" {
@@ -40,8 +48,8 @@ func (e *env) busClient(timeout time.Duration) (*busclient.Client, string, error
 		url = cfg.Hosted.URL
 	}
 	if url == "" {
-		return nil, "", problem.Configf("no bus url is set", "YH_BUS_URL in the environment, or hosted.url in your user config",
-			"export YH_BUS_URL=https://<the bus's host> with YH_BUS_TOKEN, or tell the human to set hosted.url in their user config")
+		return nil, "", problem.Configf("no bus url is set", "YH_BUS_URL in the environment, or hosted.url in your system or user config",
+			"export YH_BUS_URL=https://<the bus's host> with YH_BUS_TOKEN, or tell the human to set hosted.url in their system or user config")
 	}
 	if token == "" {
 		vals, err := e.secretValues()
@@ -57,7 +65,7 @@ func (e *env) busClient(timeout time.Duration) (*busclient.Client, string, error
 	c, err := busclient.New(url, token, timeout)
 	if err != nil {
 		return nil, "", problem.Configf("the bus url is not usable: %s", "an https URL with a host and no user name (plain http only for a loopback bus)",
-			"set YH_BUS_URL, or hosted.url in your user config, to the bus's https URL", strings.TrimPrefix(err.Error(), "busclient: "))
+			"set YH_BUS_URL, or hosted.url in your system or user config, to the bus's https URL", strings.TrimPrefix(err.Error(), "busclient: "))
 	}
 	return c, token, nil
 }
@@ -66,9 +74,11 @@ func (e *env) busClient(timeout time.Duration) (*busclient.Client, string, error
 // from the CLI's existing rules. The bus's `invalid` is a usage error (64) and `internal`, a
 // protocol failure or a timeout are 70, which may have left a write committed. Every other code,
 // one this CLI has never heard of included, is a refusal or an unreachable bus (69), printed by
-// name. A refused token is `unauthorized`, a config problem (78). An unreachable bus on a post may also have committed, so it gets the note too. The bus's own
+// name. A refused token is `unauthorized`, a config problem (78). An unreachable bus on a post, a
+// send or a reply may also have committed, so it gets the note too (retryNoteFor). The bus's own
 // text is scrubbed of the token, in case a bus echoes the header it was sent.
-func busProblem(err error, tool, token string) error {
+func busProblem(err error, call hostedCall, token string) error {
+	note, onUnreachable := retryNoteFor(call)
 	be := &busclient.Error{Code: busclient.CodeProtocol, What: "an error that is not the bus client's", Valid: "a *busclient.Error", Fix: "report this as a bug"}
 	errors.As(err, &be)
 	p := &problem.Problem{Kind: problem.Unavailable, What: "bus " + be.Code + ": " + be.What, Valid: be.Valid, Fix: be.Fix}
@@ -76,14 +86,37 @@ func busProblem(err error, tool, token string) error {
 	case be.Code == "invalid":
 		p.Kind = problem.Usage
 	case be.Code == "internal", be.Code == busclient.CodeProtocol, be.Code == busclient.CodeTimeout:
-		p.Kind, p.Fix = problem.Internal, be.Fix+retryNote
+		p.Kind, p.Fix = problem.Internal, be.Fix+note
 	case be.Code == busclient.CodeUnauthorized:
 		p.Kind = problem.Config // the human's to fix, and nothing committed: no retry note
-	case be.Code == busclient.CodeUnreachable && tool == "post":
-		p.Fix += retryNote
+	case be.Code == busclient.CodeUnreachable && onUnreachable:
+		p.Fix += note
 	}
 	p.What, p.Valid, p.Fix = scrub(p.What, token), scrub(p.Valid, token), scrub(p.Fix, token)
 	return p
+}
+
+// retryNoteFor is the note a failure that may have left a write committed carries, and whether an
+// unreachable bus gets it too. It names the retry that is safe for the tool: a post by its handle,
+// a send by its id and rev (a short kind has no id, so by its kind and re). A reply is not
+// idempotent, so its note says to read the thread first. A read has nothing that may have
+// committed, so it gets no note. Any other tool may be reached through `call`, which has no flags
+// of its own to name, so the note is neutral (and the send note names arguments, not flags).
+func retryNoteFor(call hostedCall) (note string, onUnreachable bool) {
+	switch call.tool {
+	case "post":
+		return retryNote, true
+	case "send":
+		if _, long := call.args["id"]; long {
+			return fmt.Sprintf(sendNote, "id and rev"), true
+		}
+		return fmt.Sprintf(sendNote, "kind and re"), true
+	case "reply":
+		return replyNote, true
+	case "inbox", "thread", "item", "answers":
+		return "", false
+	}
+	return callNote, false
 }
 
 // scrub replaces the token wherever s repeats it.

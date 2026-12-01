@@ -13,9 +13,10 @@ import (
 	"github.com/Exploded-views/yo-human/internal/problem"
 )
 
-// The hosted target: yo-human post, answers, item, reply and call talk to the hosted bus's MCP
-// endpoint through internal/busclient. Each is one request, and prints the tool's result as one
-// line of JSON on stdout. They are machine commands: there is no text form of the result.
+// The hosted target: yo-human post, answers, item, reply, call and the crew verbs send, inbox and
+// thread (hostedcrew.go) talk to the hosted bus's MCP endpoint through internal/busclient. Each is
+// one request, and prints the tool's result as one line of JSON on stdout. They are machine
+// commands: there is no text form of the result.
 
 const (
 	timeoutUsage = ` [--timeout <1s..60s>]`
@@ -25,15 +26,15 @@ const (
 	replyUsage   = `yo-human reply --hosted --thread <id> (--body <text> | --body-file <path>) [--severity <s>] [--urgency <u>]` + timeoutUsage
 	callUsage    = `yo-human call --hosted <tool> [--args-json <json object> | --args-file <path>]` + timeoutUsage
 
-	// maxWait is the longest wait the bus accepts for answers, in seconds.
+	// maxWait is the longest wait the bus accepts for answers and inbox, in seconds.
 	maxWait = 25
-	// minTimeout and maxTimeout bound --timeout (before the answers wait is added).
+	// minTimeout and maxTimeout bound --timeout (before the answers or inbox wait is added).
 	minTimeout = time.Second
 	maxTimeout = time.Minute
 )
 
-// hostedTimeout is how long post, item, reply and call wait for the bus when --timeout is not
-// given; answers adds its wait. It stays inside the 10 second timeout of a Claude Code hook.
+// hostedTimeout is how long post, item, reply, call, send and thread wait for the bus when
+// --timeout is not given; answers and inbox add their wait. It stays inside the 10 second timeout of a Claude Code hook.
 var hostedTimeout = 8 * time.Second
 
 // timeoutFor is the request timeout for a call with these arguments: the base, plus the wait the
@@ -90,7 +91,7 @@ func (e *env) hostedRun(args []string, parse hostedParser) int {
 	}
 	res, err := client.Call(context.Background(), call.tool, call.args)
 	if err != nil {
-		return e.fail(busProblem(err, call.tool, token))
+		return e.fail(busProblem(err, call, token))
 	}
 	var line bytes.Buffer
 	_ = json.Compact(&line, res) // the client returns only valid JSON
@@ -237,13 +238,7 @@ func (e *env) parseAnswers(args []string) (hostedCall, error) {
 		}
 		call.args["since"] = *since
 	}
-	if set["wait"] {
-		if *wait < 0 || *wait > maxWait {
-			return hostedCall{}, problem.Usagef("--wait is %d seconds", "0 to 25 seconds", "pass a wait from 0 to 25", *wait)
-		}
-		call.args["wait_seconds"] = *wait
-	}
-	return call, nil
+	return call, waitArg(call.args, set["wait"], *wait)
 }
 
 func (e *env) parseItem(args []string) (hostedCall, error) {

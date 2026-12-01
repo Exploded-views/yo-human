@@ -48,6 +48,13 @@ the hosted bus (machine commands: one line of JSON on stdout; needs YH_BUS_URL a
                                    reply in an item's thread
   call --hosted <tool> [--args-json <json object> | --args-file <path>]
                                    call any node tool by name
+  send --hosted --kind <k> [--as <session>] [--id <id>] [--rev <n>] [--to <s>] [--body <text>] [flags]
+                                   send a crew message (the bus runs with YH_CREW_TOOLS=on); the session is
+                                   --as, else YH_BUS_SESSION; --body-file, --detail and the rest are in -h
+  inbox --hosted [--as <session>] [--since <n>] [--ack <n>] [--wait <0..25>] [--kinds <k1,k2>] [--scope <s>]
+                                   read this session's crew messages, waiting up to --wait seconds
+  thread --hosted (--id <id> | --scope <s>)
+                                   read a crew message thread, or the threads of a scope
 `
 
 // env is one invocation: its streams and the global flags.
@@ -67,6 +74,7 @@ type env struct {
 var verbUsages = map[string]string{
 	"notify": notifyUsage, "resolve": resolveUsage, "page": pageUsage, "status": statusUsage, "levels": levelsUsage,
 	"post": postUsage, "answers": answersUsage, "item": itemUsage, "reply": replyUsage, "call": callUsage,
+	"send": sendUsage, "inbox": inboxUsage, "thread": threadUsage,
 }
 
 type handler func(e *env, args []string) int
@@ -92,6 +100,9 @@ var commands = map[string]handler{
 	"item":    cmdItem,
 	"reply":   cmdReply,
 	"call":    cmdCall,
+	"send":    cmdSend,
+	"inbox":   cmdInbox,
+	"thread":  cmdThread,
 	"channel": func(e *env, args []string) int { return e.dispatch("channel", channelCommands, args) },
 	"config":  func(e *env, args []string) int { return e.dispatch("config", configCommands, args) },
 	"secret":  func(e *env, args []string) int { return e.dispatch("secret", secretCommands, args) },
