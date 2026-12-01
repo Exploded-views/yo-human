@@ -52,3 +52,19 @@ FAIL
 # base-budgets: the p95 to median switch of this scenario is refused by CheckBase (statistic switched p95 → median), by design; this change is the deliberate, reviewed one.
 # command: go test ./tools/perf/... -count=1
 # exit code: 0
+
+# owner approval round (ev-2464, "perf median ok", 2026-12-01): CheckBaseApproved and ReadApprovals stubs (approvals ignored, nothing read), RED
+# command: go test ./tools/perf/ -run 'Approv|Approved' -count=1
+--- FAIL: TestApprovedSwitchPasses (0.00s)
+    approval_test.go:22: the owner-approved switch: got [hosted-selfcheck: statistic switched p95 → median], want none
+--- FAIL: TestReadApprovals (0.00s)
+    approval_test.go:89: got [], <nil>; want the entry
+    approval_test.go:95: malformed file: no error
+--- FAIL: TestRunAcceptsTheApprovedSwitchAgainstTheBase (0.00s)
+    approval_test.go:118: approved: exit 2, stdout ""; want 0
+    approval_test.go:121: no approvals file: exit 2, stdout ""; want 1 naming the switch
+--- FAIL: TestTheCommittedApprovalIsTheSelfcheckSwitch (0.00s)
+    approval_test.go:128: perf-approvals.json = [], <nil>; want exactly the owner's hosted-selfcheck approval
+FAIL
+# exit code: 1
+# the refusal tests (no entry, each non-matching entry, inert once the base has the median) pass against the stubs, as they must: they pin what stays refused
