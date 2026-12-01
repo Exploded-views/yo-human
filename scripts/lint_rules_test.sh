@@ -193,6 +193,13 @@ internal/hosted/egress/bark/casetransport|clean|x.go|net/http|an egress package 
 internal/hosted/app/caseevil|hosted-imports|x.go|example.com/evil|a hosted package imports an unreviewed module
 internal/core/casehosted|cli-side-not-hosted|x.go|M/internal/hosted/bus|core imports the hosted bus
 cmd/yo-human/casehosted|cli-side-not-hosted cmd-only-cli|x.go|M/internal/hosted/app|the CLI main imports the hosted app
+internal/busclient/casehttp|clean|x.go|net/http net net/netip crypto/tls|busclient imports the network packages
+internal/busclient/caseclient|clean|x.go|net/http|busclient builds an http.Client|var _ = &http.Client{}
+internal/busclient/casecore|busclient-imports|x.go|M/internal/core|busclient imports another internal package
+internal/busclient/caseevil|busclient-imports|x.go|example.com/evil|busclient imports a third-party module
+internal/cli/casebusclient|clean|x.go|M/internal/busclient|cli imports busclient
+internal/core/casebusclient|busclient-only-via-cli|x.go|M/internal/busclient|core imports busclient
+internal/cli/casebusclienttest|clean|x_test.go|M/internal/busclient|a cli test imports busclient
 cmd/yo-human-hosted/casebus|cmd-hosted-only-app|x.go|M/internal/hosted/bus|the hosted main imports bus
 cmd/yo-human-hosted/caseok|clean|x.go|M/internal/hosted/app M/internal/version os|the hosted main imports app, version and the standard library
 '
@@ -218,7 +225,7 @@ for s in internal/cli internal/version internal/core internal/store internal/con
   internal/problem internal/channel internal/channel/ntfy internal/channel/bark \
   internal/channel/channeltest internal/channel/registry internal/channel/transport \
   internal/hosted/app internal/hosted/bus internal/hosted/db internal/hosted/web internal/hosted/oauth \
-  internal/hosted/notify internal/hosted/egress/bark internal/hosted/policy internal/hosted/hostname internal/hosted/auth; do
+  internal/busclient internal/hosted/notify internal/hosted/egress/bark internal/hosted/policy internal/hosted/hostname internal/hosted/auth; do
   mkdir -p "$d/$s" && echo "package $(basename "$s")" > "$d/$s/stub.go" || exit 2
 done
 echo "$cases" | while IFS='|' read -r dir want file imps what code tag pass only; do
