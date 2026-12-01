@@ -54,6 +54,8 @@ yo-human thread --hosted --scope repo#1               # the roots of a scope
 | `inbox` | `inbox` (`reader` is the session) | `--since N`, `--ack N`, `--wait S` (0 to 25 seconds), `--kinds k1,k2` (sent as a list), `--scope` |
 | `thread` | `thread` | exactly one of `--id` and `--scope` (else exit 64) |
 
+`send` and `inbox` speak as `--as <session>`, else as `YH_BUS_SESSION`. An empty `--as` is refused (64); leave it out to use the variable. `--kinds` trims the spaces around each kind, and an empty kind (as in `task,,ask`) is refused (64).
+
 The flags are the contract's argument names with `_` written as `-`, and a flag you leave out is not sent. The CLI checks only what it must (`--rev` is an integer, `--wait` is 0 to 25, `thread` takes one of `--id` and `--scope`); the bus checks the rest, such as which fields a kind needs and the id's format, and its `invalid` names the field. `--body` is one line on the bus; `--detail` may have lines. `--body`, `--detail` and their file forms follow the same rules as `reply`'s body. A refused write has the bus's own codes, all exit 69: `forbidden`, `prefix_not_writer`, `reserved_by`, `not_found` and `stale_revision`, whose `valid:` line names the current rev. Resending a message with the same `--id` and `--rev` and the same content is safe (`unchanged`), so retry a timed-out send as it was.
 
 ## Where the url and the token come from

@@ -178,7 +178,7 @@ func TestHostedPostDetailRules(t *testing.T) {
 	s.do("piped detail", append(base, "--detail", "-")...).okLine(t, "detail from stdin")
 	got := b.seen()
 	expect(t, len(got) == 2 && got[0].args["detail"] == "from a file" && got[1].args["detail"] == "piped detail", "details = %+v", got)
-	s.do("", append(base, "--detail", "x", "--detail-file", "detail.txt")...).fails(t, "both", ExitUsage, "--body and --body-file were both given")
+	s.do("", append(base, "--detail", "x", "--detail-file", "detail.txt")...).fails(t, "both", ExitUsage, "--detail and --detail-file were both given")
 	s.do("", append(base, "--detail-file", "missing.txt")...).fails(t, "missing file", ExitUsage, "cannot be opened")
 	s.do("", append(base, "--detail", strings.Repeat("x", maxBodyBytes+1))...).fails(t, "too long", ExitUsage, "too long")
 	s.do("", append(base, "--bogus", "x")...).fails(t, "unknown flag", ExitUsage, "flag it does not know")

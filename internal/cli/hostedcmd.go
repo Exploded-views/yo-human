@@ -211,7 +211,7 @@ func (e *env) parsePost(args []string) (hostedCall, error) {
 	}
 	set := setFlags(hp.fs)
 	if set["detail"] || set["detail-file"] {
-		d, err := e.bodyOf(*detail, *detailFile, set["detail"], set["detail-file"])
+		d, err := e.bodyFrom(*detail, *detailFile, detailFlag, set["detail"], set["detail-file"])
 		if err != nil {
 			return hostedCall{}, err
 		}
@@ -267,7 +267,7 @@ func (e *env) parseReply(args []string) (hostedCall, error) {
 		return hostedCall{}, err
 	}
 	set := setFlags(hp.fs)
-	text, err := e.bodyOf(*body, *bodyFile, set["body"], set["body-file"])
+	text, err := e.bodyFrom(*body, *bodyFile, bodyFlag, set["body"], set["body-file"])
 	if err != nil {
 		return hostedCall{}, err
 	}
@@ -297,7 +297,7 @@ func (e *env) parseCall(args []string) (hostedCall, error) {
 	set := setFlags(hp.fs)
 	call := hostedCall{tool: hp.pos[0], args: map[string]any{}, base: hp.timeout}
 	if set["args-json"] || set["args-file"] {
-		raw, err := e.bodyFrom(*argsJSON, *argsFile, "--args-file", set["args-json"], set["args-file"])
+		raw, err := e.bodyFrom(*argsJSON, *argsFile, argsFlag, set["args-json"], set["args-file"])
 		if err != nil {
 			return hostedCall{}, err
 		}

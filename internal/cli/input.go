@@ -149,28 +149,37 @@ func readText(r io.Reader, source string) (string, error) {
 	return string(b), nil
 }
 
-// bodyOf resolves --body (a literal, or - for stdin) and --body-file.
-func (e *env) bodyOf(body, file string, bodySet, fileSet bool) (string, error) {
-	return e.bodyFrom(body, file, "--body-file", bodySet, fileSet)
-}
+// textFlag is a text flag, its file flag, the noun the refusals use, and the fix for a file
+// outside the working directory and the project.
+type textFlag struct{ text, file, noun, outside string }
 
-// bodyFrom is bodyOf for a file flag of the given name, which the refusal of a file outside the
-// project repeats with the alternatives that fit it.
-func (e *env) bodyFrom(body, file, fileFlag string, bodySet, fileSet bool) (string, error) {
+var (
+	bodyFlag = textFlag{"--body", "--body-file", "body",
+		"copy the text into the project, or pass it on stdin with --body -"}
+	detailFlag = textFlag{"--detail", "--detail-file", "detail",
+		"copy the text into the project, or pass it on stdin with --detail -"}
+	argsFlag = textFlag{"--args-json", "--args-file", "JSON",
+		"copy the JSON into the project, pass it inline with --args-json '<json>', " +
+			"or on stdin with --args-json -"}
+)
+
+// bodyFrom resolves a text flag (a literal, or - for stdin) and its file flag.
+func (e *env) bodyFrom(text, file string, f textFlag, textSet, fileSet bool) (string, error) {
 	switch {
-	case bodySet && fileSet:
-		return "", problem.Usagef("--body and --body-file were both given", "one of them", "pass the body one way")
+	case textSet && fileSet:
+		return "", problem.Usagef("%s and %s were both given", "one of them",
+			"pass the "+f.noun+" one way", f.text, f.file)
 	case fileSet:
-		f, err := e.openBody(file, fileFlag)
+		fh, err := e.openBody(file, f)
 		if err != nil {
 			return "", err
 		}
-		defer func() { _ = f.Close() }()
-		return readText(f, "--body-file")
-	case body == "-":
-		return readText(e.stdin, "the body on stdin")
+		defer func() { _ = fh.Close() }()
+		return readText(fh, f.file)
+	case text == "-":
+		return readText(e.stdin, "the "+f.noun+" on stdin")
 	}
-	return readText(strings.NewReader(body), "--body")
+	return readText(strings.NewReader(text), f.text)
 }
 
 // sourceOf is the flag's value, else the environment variable's, else "unknown".
