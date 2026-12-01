@@ -117,7 +117,7 @@ running() {
   fi
 }
 
-WANT_ARGS='-t 60 TCP-LISTEN:8080,bind=0.0.0.0,fork,reuseaddr TCP:127.0.0.1:9100'
+WANT_ARGS='-t 60 TCP-LISTEN:8080,bind=0.0.0.0,fork,reuseaddr,max-children=64 TCP:127.0.0.1:9100'
 FWD="FORWARD_BIN=$T/bin/fwd"
 
 # --- unset: no forwarder starts, and the rest runs as before ---
@@ -142,7 +142,7 @@ fi
 # --- set, YH_LISTEN_MCP unset: the target is serve's default listener ---
 if running default-target TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_APPROVE=:8082 "$FWD"; then
   waitfor "$O/fwd.pid" || fail "default-target: the forwarder did not start"
-  want='-t 60 TCP-LISTEN:8080,bind=0.0.0.0,fork,reuseaddr TCP:127.0.0.1:8081'
+  want='-t 60 TCP-LISTEN:8080,bind=0.0.0.0,fork,reuseaddr,max-children=64 TCP:127.0.0.1:8081'
   [ "$(cat "$O/fwd.args")" = "$want" ] && ok "default-target: serve's default listener" || fail "default-target: argv is '$(cat "$O/fwd.args")', want '$want'"
   kill -TERM "$ep"
   finish 10
@@ -227,6 +227,14 @@ refused "port 0" 0.0.0.0:0
 refused "a port over 65535" 0.0.0.0:70000
 refused "two colons" a:b:8080
 refused "a space" '0.0.0.0 :8080'
+# a leading zero is a different string for the same port, so it would slip past the port comparisons
+refused "the MCP port with a leading zero" 0.0.0.0:08081
+refused "the approval port with a leading zero" 0.0.0.0:08080
+# YH_LISTEN_MCP reaches socat's address: it is checked before it does
+refused "a comma in YH_LISTEN_MCP" 0.0.0.0:8080 YH_LISTEN_APPROVE=:8082 YH_LISTEN_MCP=127.0.0.1:9100,fork
+refused "'!!' in YH_LISTEN_MCP" 0.0.0.0:8080 YH_LISTEN_APPROVE=:8082 'YH_LISTEN_MCP=127.0.0.1:9100!!TCP:x:1'
+refused "no port in YH_LISTEN_MCP" 0.0.0.0:8080 YH_LISTEN_APPROVE=:8082 YH_LISTEN_MCP=127.0.0.1
+refused "a non-numeric port in YH_LISTEN_MCP" 0.0.0.0:8080 YH_LISTEN_APPROVE=:8082 YH_LISTEN_MCP=127.0.0.1:90x
 # a forwarder binary that is not there
 start TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_APPROVE=:8082 FORWARD_BIN="$T/bin/none"
 finish 10

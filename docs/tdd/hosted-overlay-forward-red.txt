@@ -143,3 +143,16 @@ $ sh scripts/hosted_entrypoint_host_test.sh
 FAIL secrets: the forwarder has unexpected variables: SHLVL PWD
 hosted_entrypoint_host_test: 1 failure(s)
 exit=1
+
+# Fix round 2 (review of 012cd2c), 2026-11-30. New and changed cases: max-children=64 in the forward listen address, a leading-zero forward port refused, YH_LISTEN_MCP validated (comma, '!!', no port, non-numeric port), the ash refusal loop fixed (the lost space) and checking that no child started.
+
+$ sh scripts/hosted_entrypoint_host_test.sh
+FAIL set: the forwarder's argv is '... reuseaddr TCP:127.0.0.1:9100', want '... reuseaddr,max-children=64 TCP:127.0.0.1:9100'
+FAIL default-target: argv is '... reuseaddr TCP:127.0.0.1:8081', want '... reuseaddr,max-children=64 TCP:127.0.0.1:8081'
+FAIL refused: the MCP port with a leading zero / the approval port with a leading zero: want exit 78, got 137 (timed out: 1), and a child started (each)
+FAIL refused: a comma / '!!' / no port / a non-numeric port in YH_LISTEN_MCP: want exit 78, got 137 (timed out: 1), and a child started (each)
+hosted_entrypoint_host_test: 14 failure(s)
+exit=1
+
+# The ash cases in scripts/hosted_entrypoint_inner.sh (same changes, plus the loop's lost space and its new "no child started" check) run only in the pinned busybox image under Docker, which this session does not have: they are unrun here, so no RED is recorded for them. The "no child started" check on the pre-existing refusals (8081, 8080, 80x, a:b:8080) passes vacuously against the current entrypoint, which already refuses them before starting anything.
+# scripts/hosted_forward_probe_inner.sh (CI image job: "mkdir: not found" at line 20, since /bin has only busybox and four applets) is likewise image-only: its fix calls mkdir and cat through /bin/busybox.
