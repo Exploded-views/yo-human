@@ -141,7 +141,7 @@ func readText(r io.Reader, source string) (string, error) {
 			size = "over " + strconv.Itoa(bodyReadCap)
 		}
 		return "", problem.Usagef("%s is too long: %s bytes > %d", fmt.Sprintf("at most %d bytes", maxBodyBytes),
-			"shorten it, or leave the detail out and link to it", source, size, maxBodyBytes)
+			"shorten it, or link to the full text", source, size, maxBodyBytes)
 	}
 	if !utf8.Valid(b) {
 		return "", problem.Usagef("%s is not valid UTF-8 text", "UTF-8 text", "re-encode it as UTF-8", source)

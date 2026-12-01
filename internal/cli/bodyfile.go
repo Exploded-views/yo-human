@@ -10,10 +10,11 @@ import (
 	"github.com/Exploded-views/yo-human/internal/problem"
 )
 
-// bodyFlags open --body-file without blocking on a FIFO and without taking a terminal.
+// bodyFlags open a text flag's file without blocking on a FIFO and without taking a terminal.
 const bodyFlags = os.O_RDONLY | syscall.O_NONBLOCK | syscall.O_NOCTTY
 
-// bodyOpenGap is a test seam: it runs between the stat of --body-file and its open. Nil in the binary.
+// bodyOpenGap is a test seam: it runs between the stat of a text flag's file and its open. Nil in
+// the binary.
 var bodyOpenGap func()
 
 // sameRegular is the check on the opened descriptor: it is a regular file, and it is the file that
@@ -27,8 +28,9 @@ func sameRegular(before, after os.FileInfo) bool {
 // that is not a config or secrets file and not in the user config directory. Every decision is
 // made on the opened descriptor's identity, never on path text (a case-insensitive filesystem has
 // many spellings of one path). A path that does not stat as a regular file is refused without
-// being opened; the descriptor must be a regular file and that same file. Identity alone is not enough: a filesystem may hand a freed inode number to
-// the FIFO that replaced the file, so SameFile can hold for a swapped-in FIFO.
+// being opened; the descriptor must be a regular file and that same file. Identity alone is not
+// enough: a filesystem may hand a freed inode number to the FIFO that replaced the file, so
+// SameFile can hold for a swapped-in FIFO.
 func (e *env) openBody(file string, f textFlag) (*os.File, error) {
 	fi, err := os.Stat(file)
 	if err != nil {
