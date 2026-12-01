@@ -469,3 +469,66 @@ hosted_route_check_test: 4 failure(s)
 exit=1
 
 # Summary: D1-D5 and R1-R7, 12 of 12 killed; both baselines pass.
+
+# Round 3: D6, the group KILL, run under dash (YH_TEST_SH=dash perl -e 'alarm 120; exec @ARGV' dash scripts/hosted_restore_drill_test.sh).
+
+== baseline under dash ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+ok   drill-pass (exit 0)
+ok   prod-form (exit 0)
+ok   restore-nothing (exit 1)
+ok   posts-two (exit 1)
+ok   restore-two-items (exit 1)
+ok   check-without-integrity (exit 1)
+ok   check-bad-integrity (exit 1)
+ok   ready-not-ok (exit 1)
+ok   busy-port-23775 (exit 0)
+ok   busy-port-23776 (exit 0)
+ok   killpath (exit 1)
+ok   hup (exit 129)
+skip realdrill: YH_DRILL_REAL unset
+hosted_restore_drill_test: all cases pass
+exit=0
+
+== mutant D6a: stop() uses `kill -KILL -- "-$pgid"` (the form dash rejects) ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+ok   drill-pass (exit 0)
+ok   prod-form (exit 0)
+ok   restore-nothing (exit 1)
+ok   posts-two (exit 1)
+ok   restore-two-items (exit 1)
+ok   check-without-integrity (exit 1)
+ok   check-bad-integrity (exit 1)
+ok   ready-not-ok (exit 1)
+ok   busy-port-22506 (exit 0)
+ok   busy-port-22507 (exit 0)
+ok   killpath (exit 1)
+FAIL killpath: port 22506 is still held after the drill ended
+FAIL killpath: port 22507 is still held after the drill ended
+ok   hup (exit 129)
+skip realdrill: YH_DRILL_REAL unset
+hosted_restore_drill_test: 2 failure(s)
+exit=1
+
+== mutant D6b: the group KILL replaced by a KILL of the pid alone ==
+ok   nolitestream (exit 2)
+ok   usage (exit 2)
+ok   drill-pass (exit 0)
+ok   prod-form (exit 0)
+ok   restore-nothing (exit 1)
+ok   posts-two (exit 1)
+ok   restore-two-items (exit 1)
+ok   check-without-integrity (exit 1)
+ok   check-bad-integrity (exit 1)
+ok   ready-not-ok (exit 1)
+ok   busy-port-23052 (exit 0)
+ok   busy-port-23053 (exit 0)
+ok   killpath (exit 1)
+FAIL killpath: port 23052 is still held after the drill ended
+FAIL killpath: port 23053 is still held after the drill ended
+ok   hup (exit 129)
+skip realdrill: YH_DRILL_REAL unset
+hosted_restore_drill_test: 2 failure(s)
+exit=1
