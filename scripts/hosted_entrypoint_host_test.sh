@@ -57,8 +57,13 @@ replicate)
 esac
 exit 64
 EOF
+# The forwarder stub runs under dash where the host has it: unlike the host's bash (as sh) and like
+# the image's ash, dash adds no variables of its own, so the stub sees exactly what the entrypoint
+# passed on. Without dash the environment check below has to allow what bash adds.
+FWD_SH=/bin/dash
+[ -x "$FWD_SH" ] || FWD_SH=/bin/sh
 cat >"$T/bin/fwd" <<EOF
-#!/bin/sh
+#!$FWD_SH
 echo "\$*" >$O/fwd.args
 env >$O/fwd.env
 echo \$\$ >$O/fwd.pid
@@ -176,8 +181,12 @@ if running secrets TUNNEL_TOKEN=$TOKEN YH_GITHUB_CLIENT_SECRET=$GHSEC LITESTREAM
   else
     ok "secrets: the forwarder's environment lacks the secrets"
   fi
-  # PATH and HOME are kept; the host's bash (as sh) sets PWD, SHLVL and _ itself on every exec
-  extra=$(sed 's/=.*//' "$O/fwd.env" | grep -v -x -e PATH -e HOME -e PWD -e SHLVL -e _ -e '')
+  # exactly PATH and HOME (the image's case); under bash as the stub's sh, PWD, SHLVL and _ are its own
+  if [ "$FWD_SH" = /bin/dash ]; then
+    extra=$(sed 's/=.*//' "$O/fwd.env" | grep -v -x -e PATH -e HOME -e '')
+  else
+    extra=$(sed 's/=.*//' "$O/fwd.env" | grep -v -x -e PATH -e HOME -e PWD -e SHLVL -e _ -e '')
+  fi
   [ -z "$extra" ] || fail "secrets: the forwarder has unexpected variables: $(echo $extra)"
   grep -q "^YH_GITHUB_CLIENT_SECRET=$GHSEC\$" "$O/serve.env" && ok "secrets: serve keeps the app's secrets" || fail "secrets: serve lost YH_GITHUB_CLIENT_SECRET"
   if grep -q -e "$TOKEN" -e "$GHSEC" "$O/fwd.args" "$O/ep.out"; then fail "secrets: a secret is on the forwarder's command line or in the output"; fi

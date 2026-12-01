@@ -136,3 +136,10 @@ FAIL url-socat-source: want exit 0, got 1
 FAIL url-socat-old-upstream: want exit 1, got 0
 hosted_placeholders_test: 2 failure(s)
 exit=1
+
+# Follow-up: the forwarder gets exactly PATH and HOME (CI, ash: "fwd-set: unexpected variables: SHLVL PWD"); the host test now runs the stub under dash, 2026-11-30.
+
+$ sh scripts/hosted_entrypoint_host_test.sh
+FAIL secrets: the forwarder has unexpected variables: SHLVL PWD
+hosted_entrypoint_host_test: 1 failure(s)
+exit=1
