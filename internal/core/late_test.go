@@ -237,8 +237,12 @@ func checkAdmittedPageKeepsItsQueueTime(t *testing.T, slowAdmission time.Duratio
 	var ts titleLog
 	ts.install(e, 1)
 	core.BeforeAdmit(e.p, func() { time.Sleep(slowAdmission) })
-	_, release := deferred(t, e) // queued at 12:00
+	_, release := deferred(t, e) // queued at 12:00; it needed a short deadline to be left waiting
 	release()
+	// The flushes run in real time against the deadline, which says nothing about what is checked
+	// here (the fake clock moves the rest): a long one keeps a slow runner from cutting the admission
+	// short of its send.
+	e.cfg.Deadline = time.Minute
 	e.flushAt(20 * time.Minute) // admitted at 12:20: sent late, fails
 	e.flushAt(2 * time.Minute)  // retried
 	for i, got := range ts.seen {
