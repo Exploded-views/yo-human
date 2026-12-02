@@ -170,6 +170,26 @@ shim:
 	}
 }
 
+func TestALevelMayRequireConfirm(t *testing.T) {
+	with := func(confirm string) string {
+		return strings.Replace(minimal, "    use_when: testing\n", "    use_when: testing\n"+confirm, 1)
+	}
+	if c := mustLoadExplicit(t, with("    confirm: true\n")); !c.Levels[0].Confirm {
+		t.Errorf("confirm: true gave Level.Confirm = false")
+	}
+	if c := mustLoadExplicit(t, with("    confirm: false\n")); c.Levels[0].Confirm {
+		t.Errorf("confirm: false gave Level.Confirm = true")
+	}
+	if c := mustLoadExplicit(t, minimal); c.Levels[0].Confirm {
+		t.Errorf("an absent confirm gave Level.Confirm = true; want the default false")
+	}
+	_, _, err := loadExplicit(t, with("    confirm: \"yes\"\n"))
+	p := wantProblem(t, err, problem.Config)
+	if !strings.Contains(p.What, "confirm") {
+		t.Errorf("What = %q, want it to name confirm", p.What)
+	}
+}
+
 func wantLevel(t *testing.T, l config.Level) {
 	t.Helper()
 	if l.AskRequired || !l.HoldInQuietHours || l.Reminder != 30*time.Minute ||

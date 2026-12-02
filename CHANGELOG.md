@@ -33,6 +33,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A level may set `confirm: true`. `yo-human notify` then needs `--confirm <level>` repeating the
+  level name, and exits 64 with nothing sent or queued without it. A `--confirm` that differs from
+  `--level` is refused on any level. The page shim is exempt, and `levels` shows `confirm` in its
+  JSON and `needs --confirm` in its text.
 - `yo-human post`, `answers`, `item`, `reply` and `call` with `--hosted` talk to the hosted bus's MCP
   endpoint through the new `internal/busclient`, printing the tool's result as one line of JSON.
   The url is `YH_BUS_URL` or `hosted.url` (accepted only from the system and user config layers,

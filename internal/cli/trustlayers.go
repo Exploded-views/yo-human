@@ -73,6 +73,34 @@ func replaces(doc map[string]any, lower []lowerLayer) []string {
 		}
 		if ladder && l.doc["levels"] != nil && !l.closer {
 			out = append(out, "levels REPLACE the whole ladder of your "+l.label)
+			out = append(out, droppedConfirms(doc, l)...)
+		}
+	}
+	return out
+}
+
+// droppedConfirms lists the levels the layer marks confirm: true that the project ladder lacks
+// or leaves without it.
+func droppedConfirms(doc map[string]any, l lowerLayer) []string {
+	var out []string
+	mine := confirmLevels(doc)
+	for _, name := range sortedNames(confirmLevels(l.doc)) {
+		if !mine[name] {
+			out = append(out, `level "`+esc(name)+`" drops confirm: true from your `+l.label)
+		}
+	}
+	return out
+}
+
+// confirmLevels is the set of level names a config document marks confirm: true.
+func confirmLevels(doc map[string]any) map[string]bool {
+	out := map[string]bool{}
+	levels, _ := doc["levels"].([]any)
+	for _, raw := range levels {
+		l, _ := raw.(map[string]any)
+		name, _ := l["name"].(string)
+		if on, _ := l["confirm"].(bool); on && name != "" {
+			out[name] = true
 		}
 	}
 	return out

@@ -31,6 +31,7 @@ type (
 		UseWhen    string    `yaml:"use_when"`
 		Ask        string    `yaml:"ask"`
 		QuietHours string    `yaml:"quiet_hours"`
+		Confirm    bool      `yaml:"confirm"`
 		Retry      rawRetry  `yaml:"retry"`
 		Reminder   string    `yaml:"reminder"`
 		Send       []rawSend `yaml:"send"`
@@ -153,7 +154,7 @@ func (d decoder) levels(raw []rawLevel) ([]Level, error) {
 func (d decoder) level(i int, r rawLevel) (Level, error) {
 	at := func(field string) string { return fmt.Sprintf("levels.%d.%s", i, field) }
 	l := Level{Name: r.Name, UseWhen: r.UseWhen, AskRequired: r.Ask != "optional", HoldInQuietHours: r.QuietHours == "hold",
-		Retry: Retry{Times: defaultRetryTimes}}
+		Confirm: r.Confirm, Retry: Retry{Times: defaultRetryTimes}}
 	var err error
 	if l.Retry.Every, err = d.duration(at("retry.every"), "levels", r.Retry.Every, defaultRetryEvery, true); err != nil {
 		return l, err

@@ -199,7 +199,9 @@ func cmdPage(e *env, args []string) int {
 		return e.fail(err)
 	}
 	call.msg.Level, call.msg.Ask, call.msg.Agent = mode.Level, flatLine(mode.Ask), pageAgent(cfg)
-	return e.sendNotify(cfg, st, notifyCall{level: mode.Level, msg: call.msg, askPath: askPath, showKey: true})
+	return e.sendNotify(cfg, st, notifyCall{
+		level: mode.Level, msg: call.msg, askPath: askPath, showKey: true, exempt: true,
+	})
 }
 
 // pageResolve is the shim's --resolve. An open incident under the project is resolved as `resolve`
