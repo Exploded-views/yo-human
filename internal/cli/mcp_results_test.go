@@ -1,9 +1,11 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -188,8 +190,19 @@ func TestMCPWorksWithTheSDKClient(t *testing.T) {
 	if sc["exit"] != float64(0) {
 		t.Fatalf("structuredContent = %v, want exit 0", sc)
 	}
+	wantSDKSkill(t, ctx, cs)
 	if err := cs.Close(); err != nil {
 		t.Logf("close: %v", err)
 	}
 	wantServerExit(t, done)
+}
+
+// wantSDKSkill reads the skill resource through the SDK client.
+func wantSDKSkill(t *testing.T, ctx context.Context, cs *mcp.ClientSession) {
+	t.Helper()
+	rd, err := cs.ReadResource(ctx, &mcp.ReadResourceParams{URI: "yo-human://skills/reaching-your-human"})
+	if err != nil || len(rd.Contents) != 1 || rd.Contents[0].MIMEType != "text/markdown" ||
+		!strings.Contains(rd.Contents[0].Text, "reaching-your-human") {
+		t.Fatalf("ReadResource = %+v (%v), want the skill as text/markdown", rd, err)
+	}
 }
