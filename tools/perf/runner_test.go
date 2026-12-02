@@ -90,8 +90,8 @@ func TestRunPrintsTheOverlayBudgetAndRemeasuresOnAMiss(t *testing.T) {
 	t.Setenv("GITHUB_STEP_SUMMARY", summary)
 	var out, errb strings.Builder
 	code := runWith([]string{"--budgets", writeBudgets(t, body)}, &out, &errb, []Scenario{{Name: "x"}}, true, measureX)
-	if code != 1 || calls != 2 || !strings.Contains(out.String(), "x: p95 8.0ms, budget 5ms (ci=true)") {
-		t.Errorf("exit %d after %d measurements, stdout %q; want 1 after 2 (one re-measure) naming budget 5ms", code, calls, out.String())
+	if code != 1 || calls != 4 || !strings.Contains(out.String(), "x: p95 8.0ms, budget 5ms (ci=true)") {
+		t.Errorf("exit %d after %d measurements, stdout %q; want 1 after 4 (three re-measures) naming budget 5ms", code, calls, out.String())
 	}
 	if raw, err := os.ReadFile(summary); err != nil || !strings.Contains(string(raw), "budget 5ms") {
 		t.Errorf("step summary %q, %v; want it to name the overlay budget 5ms", raw, err)

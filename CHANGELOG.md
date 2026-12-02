@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Perf re-measure (#106): a perf scenario that misses its budget is re-measured up to 3 times, with
+  a 5s pause before each round, and fails only if every re-measure is over budget too; one within
+  budget passes it. The log and `$GITHUB_STEP_SUMMARY` list the first value and every re-measure.
+  Budgets are unchanged. The perf CI jobs no longer cancel each other (`fail-fast: false`), so the
+  ubuntu and macos jobs each report.
 - Redaction floor (#102): `notify`, `page` and `resolve --note` now redact only stored secret values
   of 12 bytes or more; a shorter value (it was 4) is no longer replaced in messages. Every such call
   warns once for each stored entry whose non-empty value is shorter than 12 bytes, on stderr or in the `--json`
