@@ -25,12 +25,13 @@ func (e *env) parseNotify(args []string) (notifyCall, error) {
 	project := fs.String("project", "", "")
 	agent := fs.String("agent", "", "")
 	key := fs.String("dedup-key", "", "")
+	confirm := fs.String("confirm", "", "")
 	fs.Var(&actions, "action", "")
 	if err := parseFlags(fs, "notify", notifyUsage, args); err != nil {
 		return notifyCall{}, err
 	}
 	set := setFlags(fs)
-	call := notifyCall{level: *level}
+	call := notifyCall{level: *level, confirm: *confirm}
 	if call.level == "" || !utf8.ValidString(call.level) {
 		return call, problem.Usagef("--level is missing", "a level name from the config", `run "yo-human levels --json" to read them, then pass --level <name>`)
 	}
@@ -96,6 +97,31 @@ func askMissing(level, askPath string) error {
 		`add --ask "<what the human must do>"`, level)
 }
 
+const confirmValid = "--confirm repeating the level name, " +
+	"for a level the human marked confirm: true"
+
+// confirmProblem checks --confirm against the level: a level marked confirm needs it, and any
+// --confirm given must equal --level, so a typo never passes silently. The page shim is exempt.
+func confirmProblem(needed bool, call notifyCall) error {
+	if call.exempt {
+		return nil
+	}
+	if call.confirm != "" && call.confirm != call.level {
+		// The level is known (core.Plan accepted it); the caller's --confirm text is never echoed.
+		return problem.Usagef("--confirm does not match --level %q (the text is not echoed)",
+			confirmValid,
+			"pass --confirm "+call.level+", or leave --confirm out for a level that does not need it",
+			call.level)
+	}
+	if needed && call.confirm == "" {
+		return problem.Usagef("level %q needs --confirm %s", confirmValid,
+			"add --confirm "+call.level+" if this really needs the "+call.level+
+				" level, or choose a quieter level",
+			call.level, call.level)
+	}
+	return nil
+}
+
 // cmdNotify sends a message at the chosen level. It builds only the channels that level sends to
 // (and those of the backlog it flushes), each on its own, so one channel's unset secret cannot
 // block the others.
@@ -117,8 +143,12 @@ func (e *env) sendNotify(cfg *config.Config, st *core.State, call notifyCall) in
 	if err != nil {
 		return e.fail(err)
 	}
-	if lv := levelNamed(cfg, call.level); lv.AskRequired && call.msg.Ask == "" {
+	lv := levelNamed(cfg, call.level)
+	if lv.AskRequired && call.msg.Ask == "" {
 		return e.fail(askMissing(call.level, call.askPath))
+	}
+	if err := confirmProblem(lv.Confirm, call); err != nil {
+		return e.fail(err)
 	}
 	found, err := e.redact(messageFields(&call.msg)...)
 	if err != nil {

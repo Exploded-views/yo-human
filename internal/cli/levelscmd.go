@@ -24,6 +24,7 @@ func cmdLevels(e *env, args []string) int {
 		UseWhen    string       `json:"use_when"`
 		Ask        string       `json:"ask"`
 		QuietHours string       `json:"quiet_hours"`
+		Confirm    bool         `json:"confirm"`
 		Sends      *[]checkSend `json:"sends,omitempty"` // only under --sends; an empty list is still written
 	}
 	levels := make([]level, len(cfg.Levels))
@@ -36,7 +37,13 @@ func cmdLevels(e *env, args []string) int {
 		if l.HoldInQuietHours {
 			levels[i].QuietHours = "hold"
 		}
-		lines = append(lines, fmt.Sprintf("%s (ask %s, quiet hours %s): %s", l.Name, levels[i].Ask, levels[i].QuietHours, levels[i].UseWhen))
+		levels[i].Confirm = l.Confirm
+		needs := ""
+		if l.Confirm {
+			needs = ", needs --confirm"
+		}
+		lines = append(lines, fmt.Sprintf("%s (ask %s, quiet hours %s%s): %s",
+			l.Name, levels[i].Ask, levels[i].QuietHours, needs, levels[i].UseWhen))
 		if *sends {
 			sd := sendsOf(l)
 			levels[i].Sends = &sd
