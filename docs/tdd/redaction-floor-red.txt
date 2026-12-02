@@ -28,3 +28,10 @@ warn only when matched: rc=1 KILLED --- FAIL: TestAShortStoredValueIsNotRedacted
 # the two round-2 survivors, rerun after the round-3 tests (redact.go at d4acf5b)
 warn on empty too: rc=1 KILLED --- FAIL: TestAnEmptyStoredValueGetsNoFloorWarning (0.05s)
 warn shows length: rc=1 KILLED --- FAIL: TestAShortStoredValueIsNamedNeverShown (0.13s)
+
+# fix-round mutants (fix round 1 tests); redact.go working copy restored from a saved copy after each
+warn loop <=: rc=1 KILLED --- FAIL: TestTheFloorIsTwelveBytes (0.06s)
+no name sort: KILLED nondeterministically: -count=20 failed 8 of 20 (Go map order is random; TestShortValueWarningsAreInNameOrder)
+warn twice: rc=1 KILLED --- FAIL: TestAShortStoredValueIsNamedNeverShown (0.13s)
+# note: after that run TestShortValueWarningsAreInNameOrder was changed to repeat its order check 32 times
+# (a fresh notify with a distinct dedup key each), so a missing sort now fails almost every run.

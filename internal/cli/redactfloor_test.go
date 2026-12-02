@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -150,16 +151,20 @@ func TestShortValueWarningsAreInNameOrder(t *testing.T) {
 	s, _ := notifySandbox(t)
 	s.do("abc1\n", "secret", "set", "zz-short").succeeds(t, "set zz-short")
 	s.do("abc2\n", "secret", "set", "aa-short").succeeds(t, "set aa-short")
-	r := s.notify("page")
-	expect(t, r.code == ExitOK, "notify: %+v", r)
-	var names []string
-	for _, l := range strings.Split(r.err, "\n") {
-		if strings.HasPrefix(l, `warning: secret "`) {
-			names = append(names, strings.SplitN(l, `"`, 3)[1])
-		}
-	}
 	want := []string{"aa-short", "zz-short"}
-	expect(t, slices.Equal(names, want), "warned of %q, want %q", names, want)
+	// Go's map order is random per run, so one run could pass by luck: repeat, each with a fresh
+	// run (and a fresh key, or the repeat is suppressed) that reloads the secrets.
+	for i := 0; i < 32; i++ {
+		r := s.notify("page", "--dedup-key", fmt.Sprintf("order-%d", i))
+		expect(t, r.code == ExitOK, "notify %d: %+v", i, r)
+		var names []string
+		for _, l := range strings.Split(r.err, "\n") {
+			if strings.HasPrefix(l, `warning: secret "`) {
+				names = append(names, strings.SplitN(l, `"`, 3)[1])
+			}
+		}
+		expect(t, slices.Equal(names, want), "run %d: warned of %q, want %q", i, names, want)
+	}
 }
 
 // A real credential (40 bytes) is still replaced in every field, and a short value stored beside it

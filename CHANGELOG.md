@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Redaction floor (#102): `notify`, `page` and `resolve --note` now redact only stored secret values
   of 12 bytes or more; a shorter value (it was 4) is no longer replaced in messages. Every such call
-  warns once for each stored entry whose value is shorter than 12 bytes, on stderr or in the `--json`
+  warns once for each stored entry whose non-empty value is shorter than 12 bytes, on stderr or in the `--json`
   `warnings` list. The warning names the entry, never its value or its length. A short entry that is
   a real secret should be rotated to a long random value.
 - Hosted MCP contract (`docs/hosted/mcp-contract.md`): documents version 2 of the result shape, which

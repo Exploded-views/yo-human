@@ -40,14 +40,10 @@ func messageFields(m *channel.Message) []*string {
 	return fields
 }
 
-// redact replaces every stored secret value in the fields, longest first, and reports whether it
-// replaced any. It warns once for each stored entry too short to match, by name only; whether a
-// message held a value is warned of by warnRedacted.
-func (e *env) redact(fields ...*string) (bool, error) {
-	vals, err := e.secretValues()
-	if err != nil {
-		return false, err
-	}
+// warnShort warns once for each stored entry whose value is non-empty and shorter than minRedact,
+// in name order, by name only. It reads the stored values alone, never a message, so it is no
+// oracle for a guess.
+func (e *env) warnShort(vals map[string]string) {
 	names := make([]string, 0, len(vals))
 	for name := range vals {
 		names = append(names, name)
@@ -61,6 +57,21 @@ func (e *env) redact(fields ...*string) (bool, error) {
 				"if it is a real secret, have the human rotate it to a long random value; "+
 					"if it is not a secret, nothing is needed", name, minRedact)})
 		}
+	}
+}
+
+// redact replaces every stored secret value in the fields, longest first, and reports whether it
+// replaced any. It warns once for each stored entry too short to match (see warnShort); whether a
+// message held a value is warned of by warnRedacted.
+func (e *env) redact(fields ...*string) (bool, error) {
+	vals, err := e.secretValues()
+	if err != nil {
+		return false, err
+	}
+	e.warnShort(vals)
+	names := make([]string, 0, len(vals))
+	for name := range vals {
+		names = append(names, name)
 	}
 	sort.Slice(names, func(i, j int) bool {
 		return len(vals[names[i]]) > len(vals[names[j]]) || (len(vals[names[i]]) == len(vals[names[j]]) && names[i] < names[j])
