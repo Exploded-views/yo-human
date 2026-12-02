@@ -57,6 +57,7 @@ func TestAShortStoredValueIsNamedNeverShown(t *testing.T) {
 	const what = `secret "short-one" is shorter than 12 bytes, so it is not redacted from messages`
 	expect(t, slices.Contains(strings.Split(r.err, "\n"), "warning: "+what),
 		"stderr = %q, want one line to equal %q", r.err, "warning: "+what)
+	expect(t, len(shortWarningLines(r.err)) == 1, "stderr = %q, want one short-value warning", r.err)
 
 	r = s.do("", "notify", "--level", "page", "--title", "Low tide at 7", "--ask", "a", "--dedup-key", "j", "--json")
 	expect(t, r.code == ExitOK, "notify --json: %+v", r)
@@ -93,7 +94,8 @@ func TestTheShortValueWarningDoesNotDependOnTheMessage(t *testing.T) {
 	without := s.do("", "notify", "--level", "page", "--title", "t", "--ask", "a", "--dedup-key", "k2", "--body", "calm seas")
 	expect(t, with.code == ExitOK && without.code == ExitOK, "notify: %+v / %+v", with, without)
 	a, b := shortWarningLines(with.err), shortWarningLines(without.err)
-	expect(t, len(a) > 0, "no short-value warning when the message holds the value: %q", with.err)
+	expect(t, len(a) == 1, "short-value warnings when the message holds the value: %q, want one", a)
+	expect(t, len(b) == 1, "short-value warnings when it does not: %q, want one", b)
 	expect(t, strings.Join(a, "\n") == strings.Join(b, "\n"), "warnings differ: %q vs %q", a, b)
 }
 
@@ -111,6 +113,53 @@ func TestTheFloorIsTwelveBytes(t *testing.T) {
 		mustNotContain(t, "phone body", m.Body, "ZXCVBNMLKJHG")
 	}
 	mustContain(t, "stderr", r.err, "held the value of a secret")
+	// The 11-byte entry is warned of once, exactly; the 12-byte one is at the floor and is not.
+	const eleven = `warning: secret "eleven-b" is shorter than 12 bytes, so it is not redacted from messages`
+	n := 0
+	for _, l := range strings.Split(r.err, "\n") {
+		if l == eleven {
+			n++
+		}
+		mustNotContain(t, "stderr line", l, `"twelve-b"`)
+	}
+	expect(t, n == 1, "stderr = %q, want the eleven-b warning exactly once", r.err)
+}
+
+// A resolve with a note redacts too, so it warns of a short entry, once, whatever the note says.
+func TestAResolveNoteWarnsOfAShortValueOnce(t *testing.T) {
+	s, fk := notifySandbox(t)
+	s.do("tide\n", "secret", "set", "short-one").succeeds(t, "set a short value")
+	open := s.do("", "notify", "--level", "page", "--title", "t", "--ask", "a", "--dedup-key", "k1")
+	expect(t, open.code == ExitOK && strings.HasPrefix(open.out, "RESULT delivered"),
+		"open an incident: %+v", open)
+	r := s.do("", "resolve", "--dedup-key", "k1", "--note", "low tide")
+	expect(t, r.code == ExitOK, "resolve: %+v", r)
+	mustContain(t, "resolve", r.out, "RESULT resolved")
+	expect(t, len(shortWarningLines(r.err)) == 1, "stderr = %q, want one short-value warning", r.err)
+	notes := 0
+	for _, sent := range fk["phone"].Sent {
+		if strings.Contains(sent.Body+sent.Title+sent.Ask, "low tide") {
+			notes++
+		}
+	}
+	expect(t, notes > 0, "no phone message carried the note, tide intact")
+}
+
+// Two short entries are warned of in name order, whatever order the file or the map gives.
+func TestShortValueWarningsAreInNameOrder(t *testing.T) {
+	s, _ := notifySandbox(t)
+	s.do("abc1\n", "secret", "set", "zz-short").succeeds(t, "set zz-short")
+	s.do("abc2\n", "secret", "set", "aa-short").succeeds(t, "set aa-short")
+	r := s.notify("page")
+	expect(t, r.code == ExitOK, "notify: %+v", r)
+	var names []string
+	for _, l := range strings.Split(r.err, "\n") {
+		if strings.HasPrefix(l, `warning: secret "`) {
+			names = append(names, strings.SplitN(l, `"`, 3)[1])
+		}
+	}
+	want := []string{"aa-short", "zz-short"}
+	expect(t, slices.Equal(names, want), "warned of %q, want %q", names, want)
 }
 
 // A real credential (40 bytes) is still replaced in every field, and a short value stored beside it

@@ -138,6 +138,10 @@ For 69, 74, 78, 70 and an exhausted 75, the human has not been reached. Say so p
 or your handoff: what you tried to tell them, the ask, and the error text. Do not hide the failure
 and do not route around it with another tool.
 
+A warning `secret "<name>" is shorter than 12 bytes, so it is not redacted from messages` is about
+the human's setup, not your message. It repeats on every call until the human acts. Tell the human
+once in your session, then carry on, and never page or notify about it.
+
 ## Migrated callers: `page`
 
 `yo-human page` exists only for hosts whose old paging script was replaced by

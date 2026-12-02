@@ -15,8 +15,8 @@ import (
 const redacted = "REDACTED"
 
 // minRedact is the shortest value that is redacted. A shorter stored value (a username, a short id)
-// turns up in ordinary words, so it is not matched. A real credential is longer, and redact warns
-// of any shorter entry by name so that a real one can be rotated.
+// turns up in ordinary words, so it is not matched. A provider-issued credential is longer, and
+// redact warns of any shorter entry by name so that a real one can be rotated.
 const minRedact = 12
 
 // secretValues reads the secrets file once per run.
@@ -41,8 +41,8 @@ func messageFields(m *channel.Message) []*string {
 }
 
 // redact replaces every stored secret value in the fields, longest first, and reports whether it
-// replaced any. Its one warning names each stored entry too short to match; whether a message held
-// a value is warned of by warnRedacted.
+// replaced any. It warns once for each stored entry too short to match, by name only; whether a
+// message held a value is warned of by warnRedacted.
 func (e *env) redact(fields ...*string) (bool, error) {
 	vals, err := e.secretValues()
 	if err != nil {
