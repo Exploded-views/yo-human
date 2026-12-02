@@ -33,6 +33,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `yo-human mcp` (#101) serves four tools, `notify`, `levels`, `resolve` and `status`, to any MCP
+  client over stdio. It is a verb the client starts and that ends with it, with no daemon and no new
+  runtime dependency. Each call runs the CLI's own command with `--json`, and the result carries that
+  object plus `exit`. `page` and `channel test` are not offered.
 - A level may set `confirm: true`. `yo-human notify` then needs `--confirm <level>` repeating the
   level name, and exits 64 with nothing sent or queued without it. A `--confirm` that differs from
   `--level` is refused on any level. The page shim is exempt, and `levels` shows `confirm` in its

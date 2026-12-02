@@ -84,6 +84,22 @@ flowchart TD
 
 Solid lines are M1; dashed lines come later. Re-paging until someone acknowledges is left to services that already do it (PagerDuty escalation policies, ntfy scheduled delivery), because yo-human only runs when called.
 
+## Use it from an MCP client
+
+`yo-human mcp` serves four tools over stdio to any MCP client, with no daemon: the client starts it
+and it exits when the client closes. In a client's server config:
+
+```json
+{ "command": "yo-human", "args": ["mcp"] }
+```
+
+The tools are `notify`, `levels`, `resolve` and `status`. They run the same commands as the CLI, so
+the levels, exit codes and `--json` objects are the same (the exit code is in `exit`). `page` and
+`channel test` are CLI-only. Name a config file with `YO_HUMAN_CONFIG` in the server's environment:
+`mcp` refuses `--config`. A long-lived `mcp` process recovers an in-flight entry that an earlier
+store error left behind only after the stale bound (about ten minutes); a restart recovers it at
+once.
+
 ## Build from source
 
 You need Go 1.27 (CI pins 1.27.4), `make` and `git`, on Linux or macOS.

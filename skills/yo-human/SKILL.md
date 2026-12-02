@@ -14,6 +14,10 @@ Run commands as `yo-human <command>`; `--json` works on every command and prints
 Flags always go after the command (`yo-human status --json`); one before it exits 64.
 `yo-human help` (or `--help`, `-h`, also after a command) prints the usage and exits 0.
 
+If your harness has the yo-human MCP tools (`notify`, `levels`, `resolve`, `status`), they are the
+same contract as the CLI: the same levels, and the same exit codes in the result's `exit`. Use them
+instead of shelling out.
+
 ## Pick a level from the human's own ladder
 
 Never guess level names. They are the human's, and they differ per person.

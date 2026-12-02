@@ -107,6 +107,24 @@ linters:
           deny:
             - pkg: github.com/Exploded-views/yo-human/internal/busclient
               desc: only internal/cli may import internal/busclient
+        # Constitution IV: internal/mcpstdio is the stdio MCP server of yo-human#101. It is
+        # standard library only, so the CLI gains no runtime dependency.
+        mcpstdio-imports:
+          files:
+            - "**/internal/mcpstdio/**"
+            - "!$test"
+          allow:
+            - $gostd
+        # Constitution IV: only internal/cli imports internal/mcpstdio (tests are free).
+        mcpstdio-only-via-cli:
+          files:
+            - $all
+            - "!**/internal/cli/**"
+            - "!**/internal/mcpstdio/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/Exploded-views/yo-human/internal/mcpstdio
+              desc: only internal/cli may import internal/mcpstdio
         # Constitution IV: only cmd and internal/cli may import internal/cli.
         cli-is-the-top:
           files:
