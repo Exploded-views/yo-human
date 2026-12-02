@@ -5,7 +5,10 @@ package e2e
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -44,6 +47,7 @@ func TestMCPDeliversThroughTheBinary(t *testing.T) {
 	cs, ctx := connectMCP(t, sb)
 
 	wantServerAndTools(ctx, t, cs)
+	wantSkillResource(ctx, t, cs)
 	res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "notify", Arguments: notifyArgs("mcp-1")})
 	if err != nil {
 		t.Fatalf("CallTool notify: %v", err)
@@ -141,6 +145,24 @@ func wantServerAndTools(ctx context.Context, t *testing.T, cs *mcp.ClientSession
 	want := []string{"notify", "levels", "resolve", "status"}
 	if strings.Join(names, ",") != strings.Join(want, ",") {
 		t.Fatalf("tools = %v, want %v", names, want)
+	}
+}
+
+// wantSkillResource reads the skill resource and checks its bytes against the repo file, found
+// from this source file's directory so the working directory does not matter.
+func wantSkillResource(ctx context.Context, t *testing.T, cs *mcp.ClientSession) {
+	t.Helper()
+	_, here, _, _ := runtime.Caller(0)
+	want, err := os.ReadFile(filepath.Join(filepath.Dir(here), "..", "..", "skills", "reaching-your-human", "SKILL.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rd, err := cs.ReadResource(ctx, &mcp.ReadResourceParams{URI: "yo-human://skills/reaching-your-human"})
+	if err != nil || len(rd.Contents) != 1 || rd.Contents[0].MIMEType != "text/markdown" {
+		t.Fatalf("ReadResource = %+v (%v), want one text/markdown content", rd, err)
+	}
+	if rd.Contents[0].Text != string(want) {
+		t.Fatalf("the resource text differs from skills/reaching-your-human/SKILL.md")
 	}
 }
 
