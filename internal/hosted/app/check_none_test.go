@@ -116,14 +116,21 @@ func TestCheckWithBarkRecordedStillCallsAnOverdueRowStuck(t *testing.T) {
 	}
 }
 
-// Characterization: with Bark recorded and nothing wrong, check prints no delivery line.
-func TestCheckWithBarkRecordedAndHealthyDeliveryPrintsNoDeliveryLine(t *testing.T) {
+// With a channel recorded and nothing pending, failed or broken, check says delivery is ok and
+// names the recorded channel.
+func TestCheckPrintsDeliveryOKWhenHealthy(t *testing.T) {
 	a := newAdmin(t)
 	a.seedDB()
 	a.setChannel(db.ChannelBark)
-	code, out, _ := a.run("check")
-	if code != ExitOK || strings.Contains(out, "delivery") {
-		t.Errorf("code=%d out=%q, want exit 0 and no delivery line", code, out)
+	code, out, errs := a.run("check")
+	want := fmt.Sprintf("delivery: ok (%s)\n", db.ChannelBark)
+	if code != ExitOK || errs != "" || !strings.Contains(out, want) {
+		t.Errorf("code=%d out=%q err=%q, want exit 0 and %q", code, out, errs, want)
+	}
+	for _, bad := range []string{"delivery_status", "stuck", "broken", "refused"} {
+		if strings.Contains(out, bad) {
+			t.Errorf("out=%q contains %q on a healthy delivery", out, bad)
+		}
 	}
 }
 

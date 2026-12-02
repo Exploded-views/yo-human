@@ -16,8 +16,9 @@ the machine, and nothing outside it can reach the bus.
   outbox test` queues a test push. Only `serve` reads the four variables; with only some of them set it
   refuses to start, naming the variables and no value (exit 78). At every start `serve` records in the
   database whether it has a Bark channel, and `yo-human-hosted check` reads that record, never its own
-  environment, so it gives the same verdict wherever it runs. With Bark recorded, `check` exits 1 and
-  prints the delivery counts while delivery is not healthy. With none, it prints
+  environment, so it gives the same verdict wherever it runs. With Bark recorded, `check` prints
+  `delivery: ok (bark)` and exits 0 while delivery is healthy, and exits 1 and prints the delivery
+  counts while it is not. With none, it prints
   `delivery: none configured (N queued)`, where N is the number of queued messages (0 included), and
   exits 0 when the database is sound: with no worker, a queued message is not a fault, and a broken
   flag or refused message left from an earlier run with Bark is not reported. If `serve` has never
