@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 
@@ -13,9 +14,10 @@ import (
 // redacted replaces a stored secret value found in a message.
 const redacted = "REDACTED"
 
-// minRedact is the shortest value that is redacted: a shorter one would turn ordinary text into
-// noise, and no provider's credential is that short.
-const minRedact = 4
+// minRedact is the shortest value that is redacted. A shorter stored value (a username, a short id)
+// turns up in ordinary words, so it is not matched. A real credential is longer, and redact warns
+// of any shorter entry by name so that a real one can be rotated.
+const minRedact = 12
 
 // secretValues reads the secrets file once per run.
 func (e *env) secretValues() (map[string]string, error) {
@@ -39,7 +41,8 @@ func messageFields(m *channel.Message) []*string {
 }
 
 // redact replaces every stored secret value in the fields, longest first, and reports whether it
-// replaced any. It warns of nothing itself: see warnRedacted.
+// replaced any. Its one warning names each stored entry too short to match; whether a message held
+// a value is warned of by warnRedacted.
 func (e *env) redact(fields ...*string) (bool, error) {
 	vals, err := e.secretValues()
 	if err != nil {
@@ -48,6 +51,16 @@ func (e *env) redact(fields ...*string) (bool, error) {
 	names := make([]string, 0, len(vals))
 	for name := range vals {
 		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		if n := len(vals[name]); n > 0 && n < minRedact {
+			e.warn([]*problem.Problem{problem.Configf(
+				"secret %q is shorter than %d bytes, so it is not redacted from messages",
+				fmt.Sprintf("a secret value of %d bytes or more", minRedact),
+				"if it is a real secret, have the human rotate it to a long random value; "+
+					"if it is not a secret, nothing is needed", name, minRedact)})
+		}
 	}
 	sort.Slice(names, func(i, j int) bool {
 		return len(vals[names[i]]) > len(vals[names[j]]) || (len(vals[names[i]]) == len(vals[names[j]]) && names[i] < names[j])
@@ -63,7 +76,9 @@ func (e *env) redact(fields ...*string) (bool, error) {
 
 // warnRedacted warns that a message held a secret value, once the call has sent or queued
 // something. It never names the secret, and a call that sent nothing (a noop resolve, a suppressed
-// repeat) says nothing: the warning must not tell a caller which guess matched which secret.
+// repeat) says nothing: the warning must not tell a caller which guess matched which secret. The
+// short-value warning in redact depends only on what is stored, never on the message text, so it
+// is no oracle either.
 func (e *env) warnRedacted(found bool, res core.Result) {
 	if !found || res.Status == "" || res.Status == core.StatusNoop || res.Status == core.StatusSuppressed {
 		return
