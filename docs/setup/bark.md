@@ -68,6 +68,7 @@ op read "op://$OP_VAULT/$OP_ITEM/username" | yo-human secret set bark-user
 op read "op://$OP_VAULT/$OP_ITEM/password" | yo-human secret set bark-password
 ```
 
+- A username under 12 bytes draws the warning `secret "bark-user" is shorter than 12 bytes, so it is not redacted from messages` on every notify, page or resolve with a note; that is harmless for a username. The password is the real secret, so make it 12 bytes or more.
 - Set both or neither. One without the other is refused with exit 78, and the message names the instance and both fields, never a value.
 - A 418 or 401 answer fails the page permanently, with a hint to set `username` and `password`. Fix the credentials and send again.
 - The public server needs none of this.
