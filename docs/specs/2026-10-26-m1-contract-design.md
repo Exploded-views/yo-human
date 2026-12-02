@@ -56,6 +56,7 @@ levels:                              # ordered, quietest first; names are the ow
     use_when: "<guidance for agents choosing this level>"   # required
     ask: required | optional         # default required: every page says what it needs
     quiet_hours: hold | send         # default send
+    confirm: true | false            # default false; true: notify needs --confirm <level-name>
     retry: { every: 60s, times: 5 }  # what a "queued" result tells the agent to do
     reminder: 30m                    # optional; re-send an open, unchanged repeat after this long
     send:
@@ -112,6 +113,7 @@ Agents send the same fields whatever the channels are. Each channel shows as muc
 | Field | Flag | Rules (limits are the **builder's call**) |
 |---|---|---|
 | level | `--level <name>` | Required. A name from the config (owner). |
+| confirm | `--confirm <level>` | Required, equal to `--level`, for a level with `confirm: true`; elsewhere optional, and refused with exit 64 if it differs from `--level`. The page shim is exempt. |
 | title | `--title` | Required, ≤ 200 characters. |
 | ask | `--ask` | What the human needs to do. Required unless the level says `ask: optional`. |
 | body | `--body`, `--body-file <path>` or `--body -` (stdin) | Optional, ≤ 16 KB; channels truncate to their own limits with a visible marker. |
@@ -314,7 +316,7 @@ The owner approved these changes so that the spec matches the shipped behaviour.
 1. **No per-send routing key.** The PagerDuty routing key per service is not a per-send option. Two services are two channel instances, and credentials arrive only at construction (see the channel interface). A PagerDuty send takes no options at all.
 2. **Send order.** The new message goes first, then the backlog, in the same call.
 3. **Help and usage.** Running `yo-human` with no arguments prints the usage and exits 64. `--help` (like any word that is not a command) exits 64 with the unknown-command error, which lists the commands and points at the no-argument usage. *The code differs from the approved wording here: `--help` does not print the usage itself.*
-4. **`levels --json`** has no `send` field. It lists each level's name, `use_when`, `ask` and `quiet_hours`. `levels --sends` adds each level's `sends` (instance and interruption, never a destination), and without the flag there is still no `sends` field.
+4. **`levels --json`** has no `send` field. It lists each level's name, `use_when`, `ask`, `quiet_hours` and `confirm`. `levels --sends` adds each level's `sends` (instance and interruption, never a destination), and without the flag there is still no `sends` field.
 5. **`problem.Unavailable` maps to exit 69.**
 6. **ntfy has no priority 5.** ntfy maps `passive`, `active` and `time-sensitive` to priorities 2, 3 and 4. It declares no `critical`, and `config check` warns when a level sends `critical` to it. Critical pages go through Bark or PagerDuty.
 7. **`--json` output.** stdout always carries exactly one object. Problems that come with a result are in its `errors` array, and warnings are in `warnings`.

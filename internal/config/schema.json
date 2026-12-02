@@ -35,6 +35,7 @@
           "use_when": { "type": "string" },
           "ask": { "enum": ["required", "optional"] },
           "quiet_hours": { "enum": ["hold", "send"] },
+          "confirm": { "type": "boolean" },
           "retry": {
             "type": "object",
             "additionalProperties": false,

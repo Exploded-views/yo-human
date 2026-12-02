@@ -29,6 +29,7 @@ levels:
     use_when: "Production is impaired. Wakes them."
     quiet_hours: hold
     ask: optional
+    confirm: false
     retry: { every: 8760h, times: 0 }
     reminder: 720h
     send:
@@ -65,7 +66,7 @@ func TestConfigTrustShowsEverySetting(t *testing.T) {
 		`deadline "1ms"`, `incident_ttl "8760h"`, `human {"name":"Pat"}`,
 		`quiet_hours {"timezone":"UTC","windows":[{"days":["mon","sun"],"from":"00:01","to":"00:00"}]}`,
 		`shim {"agent":"ghost","default":{"ask":"nothing to do","level":"page"},"low":{"ask":"x","level":"page"}}`,
-		`level "page" ask "optional"`, `level "page" quiet_hours "hold"`, `level "page" retry {"every":"8760h","times":0}`,
+		`level "page" ask "optional"`, `level "page" quiet_hours "hold"`, `level "page" confirm false`, `level "page" retry {"every":"8760h","times":0}`,
 		`level "page" reminder "720h"`, `level "page" sends to "pager" (passive) options {"tags":["x"],"volume":0}`)
 }
 

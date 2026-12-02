@@ -102,8 +102,9 @@ func TestLevelsShowConfirm(t *testing.T) {
 
 func TestConfirmFlagIsInTheUsage(t *testing.T) {
 	s, _ := confirmSandbox(t)
-	r := s.do("", "notify")
-	expect(t, r.code == ExitUsage, "notify with no flags: %+v; want exit 64", r)
+	// An unknown flag is refused with the usage as its valid: line.
+	r := s.do("", "notify", "--level", "page", "--title", "t", "--bogus", "x")
+	expect(t, r.code == ExitUsage, "notify with an unknown flag: %+v; want exit 64", r)
 	mustContain(t, "stderr", r.err, "--level <name> [--confirm <level>]")
 	mustContain(t, "notifyUsage", notifyUsage, "--level <name> [--confirm <level>]")
 }

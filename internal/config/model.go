@@ -54,6 +54,7 @@ type Level struct {
 	Name, UseWhen    string
 	AskRequired      bool
 	HoldInQuietHours bool
+	Confirm          bool // notify must repeat the level's name in --confirm; the page shim is exempt
 	Retry            Retry
 	Reminder         time.Duration
 	Send             []Send

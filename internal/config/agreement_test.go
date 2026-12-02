@@ -153,6 +153,8 @@ var craftedDocs = []string{
 	`levels: [{name: page, extra: 1}]`,
 	`levels: [{name: page, use_when: 5, ask: maybe, quiet_hours: never}]`,
 	`levels: [{name: page, ask: required, quiet_hours: hold}, {name: note, ask: optional, quiet_hours: send}]`,
+	`levels: [{name: page, confirm: true}, {name: note, confirm: false}]`,
+	`levels: [{name: page, confirm: "yes"}]`,
 	`levels: [{name: page, retry: {every: 1m, times: 3}}]`,
 	`levels: [{name: page, retry: {every: 1m, times: -1}}]`,
 	`levels: [{name: page, retry: {every: 5, times: 1.5}}]`,

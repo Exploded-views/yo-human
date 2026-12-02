@@ -27,7 +27,7 @@ const (
 )
 
 // notifyUsage is the valid text of every notify usage error.
-const notifyUsage = `yo-human notify --level <name> --title <text> [--ask <text>] [--body <text> | --body-file <path> | --body -] [--link <url>] [--action "<label>=<url>" (up to 3)] [--project <name>] [--agent <name>] [--dedup-key <key>]`
+const notifyUsage = `yo-human notify --level <name> [--confirm <level>] --title <text> [--ask <text>] [--body <text> | --body-file <path> | --body -] [--link <url>] [--action "<label>=<url>" (up to 3)] [--project <name>] [--agent <name>] [--dedup-key <key>]`
 
 // repeated collects a flag given more than once.
 type repeated []string
@@ -38,7 +38,11 @@ func (r *repeated) Set(v string) error { *r = append(*r, v); return nil }
 // notifyCall is a validated notify: the level to send at and the message.
 type notifyCall struct {
 	level   string
+	confirm string // --confirm: must repeat the level when the level needs it
 	msg     channel.Message
+	// exempt is set by the page shim: its level comes from the human's own shim: config, so no
+	// --confirm is asked of it.
+	exempt  bool
 	askPath string // set by the page shim: where in the config its ask comes from
 	showKey bool   // set by the page shim: print the dedup key, which may be its default
 }
