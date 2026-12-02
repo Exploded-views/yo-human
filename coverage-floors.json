@@ -69,6 +69,9 @@
   "github.com/Exploded-views/yo-human/internal/hosted/web": {
     "statements": 100.0
   },
+  "github.com/Exploded-views/yo-human/internal/mcpstdio": {
+    "statements": 100.0
+  },
   "github.com/Exploded-views/yo-human/internal/problem": {
     "statements": 100.0
   },
