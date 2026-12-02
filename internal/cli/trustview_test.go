@@ -70,6 +70,24 @@ func TestConfigTrustShowsEverySetting(t *testing.T) {
 		`level "page" reminder "720h"`, `level "page" sends to "pager" (passive) options {"tags":["x"],"volume":0}`)
 }
 
+// A project ladder that replaces a confirm level with one that has no confirm says so.
+func TestConfigTrustSaysWhenAProjectDropsConfirm(t *testing.T) {
+	var user, off, on map[string]any
+	for doc, body := range map[*map[string]any]string{
+		&user: "levels: [{name: page, confirm: true}]",
+		&off:  "levels: [{name: page, use_when: x}]",
+		&on:   "levels: [{name: page, use_when: x, confirm: true}]",
+	} {
+		if err := yamlUnmarshal([]byte(body), doc); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lower := []lowerLayer{{label: "user config", doc: user}}
+	mustContain(t, "trust display", strings.Join(describe(off, lower).lines(), "\n"),
+		`level "page" drops confirm: true from your user config`)
+	mustNotContain(t, "trust display", strings.Join(describe(on, lower).lines(), "\n"), "drops confirm")
+}
+
 // A host is shown as the DNS sees it: a look-alike letter cannot pass for the real name.
 func TestConfigTrustShowsHostsAsPunycode(t *testing.T) {
 	s := newSandbox(t)

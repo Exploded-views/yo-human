@@ -31,7 +31,7 @@ release, a green PR, a vendor incident) map onto a ladder, see [docs/paging-guid
 ## Send
 
 ```
-yo-human notify --level <name> [--confirm <name>] --title "<what happened>" --ask "<what the human must do>" \
+yo-human notify --level <name> [--confirm <level>] --title "<what happened>" --ask "<what the human must do>" \
   [--body "<detail>" | --body-file <path> | --body -] [--link <https url>] \
   [--action "<label>=<https url>"]... [--dedup-key <key>]
 ```
@@ -39,7 +39,9 @@ yo-human notify --level <name> [--confirm <name>] --title "<what happened>" --as
 - Always pass `--ask`, one or two sentences saying what the human must do. The `ask` field of
   `levels` says `required` for most levels; pass it even when it is `optional`.
 - A level whose `confirm` is `true` needs `--confirm <name>`, repeating the level name; without it
-  the call exits 64 and sends nothing. Pass it only when this really is that level.
+  the call exits 64 and sends nothing. Pass it only when this really is that level. A repeat of
+  a confirm-level notify (same dedup key, in a loop) needs `--confirm` too, because the guard runs
+  before the dedup decision.
 - `--title` is at most 200 characters; `--ask` at most 1000; `--body` at most 16 KB; at most 3
   `--action`; links are http(s) only. Put detail in `--body`, not in the title.
 - **Dedup key.** Pass `--dedup-key` for anything that may repeat or that you will later fix: a

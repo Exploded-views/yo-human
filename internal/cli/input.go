@@ -27,7 +27,10 @@ const (
 )
 
 // notifyUsage is the valid text of every notify usage error.
-const notifyUsage = `yo-human notify --level <name> [--confirm <level>] --title <text> [--ask <text>] [--body <text> | --body-file <path> | --body -] [--link <url>] [--action "<label>=<url>" (up to 3)] [--project <name>] [--agent <name>] [--dedup-key <key>]`
+const notifyUsage = `yo-human notify --level <name> [--confirm <level>] --title <text> ` +
+	`[--ask <text>] [--body <text> | --body-file <path> | --body -] [--link <url>] ` +
+	`[--action "<label>=<url>" (up to 3)] [--project <name>] [--agent <name>] ` +
+	`[--dedup-key <key>]`
 
 // repeated collects a flag given more than once.
 type repeated []string

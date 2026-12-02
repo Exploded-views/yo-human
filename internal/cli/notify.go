@@ -97,7 +97,8 @@ func askMissing(level, askPath string) error {
 		`add --ask "<what the human must do>"`, level)
 }
 
-const confirmValid = "--confirm repeating the level name, for a level the human marked confirm: true"
+const confirmValid = "--confirm repeating the level name, " +
+	"for a level the human marked confirm: true"
 
 // confirmProblem checks --confirm against the level: a level marked confirm needs it, and any
 // --confirm given must equal --level, so a typo never passes silently. The page shim is exempt.
@@ -106,13 +107,16 @@ func confirmProblem(needed bool, call notifyCall) error {
 		return nil
 	}
 	if call.confirm != "" && call.confirm != call.level {
-		return problem.Usagef("--confirm %q does not match --level %q", confirmValid,
+		// The level is known (core.Plan accepted it); the caller's --confirm text is never echoed.
+		return problem.Usagef("--confirm does not match --level %q (the text is not echoed)",
+			confirmValid,
 			"pass --confirm "+call.level+", or leave --confirm out for a level that does not need it",
-			call.confirm, call.level)
+			call.level)
 	}
 	if needed && call.confirm == "" {
 		return problem.Usagef("level %q needs --confirm %s", confirmValid,
-			"add --confirm "+call.level+" if this really is a "+call.level+", or choose a quieter level",
+			"add --confirm "+call.level+" if this really needs the "+call.level+
+				" level, or choose a quieter level",
 			call.level, call.level)
 	}
 	return nil

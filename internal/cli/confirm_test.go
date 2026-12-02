@@ -34,17 +34,58 @@ func TestAConfirmLevelNeedsConfirm(t *testing.T) {
 	r.fails(t, "page without --confirm", ExitUsage, `level "page" needs --confirm page`)
 	mustContain(t, "stderr", r.err,
 		"--confirm repeating the level name, for a level the human marked confirm: true",
-		"add --confirm page if this really is a page, or choose a quieter level")
+		"add --confirm page if this really needs the page level, or choose a quieter level")
 	sentNothing(t, s, fk, "page without --confirm")
 }
 
 func TestAConfirmLevelRefusesAWrongConfirm(t *testing.T) {
 	s, fk := confirmSandbox(t)
 	r := s.notify("page", "--confirm", "note")
-	r.fails(t, "page with a wrong --confirm", ExitUsage, `--confirm "note" does not match --level "page"`)
+	r.fails(t, "page with a wrong --confirm", ExitUsage, mismatchPage)
+	mustContain(t, "stderr", r.err,
+		"fix: pass --confirm page, or leave --confirm out for a level that does not need it")
 	r = s.notify("page", "--confirm", "Page")
-	r.fails(t, "page with a --confirm differing in case", ExitUsage, `--confirm "Page" does not match --level "page"`)
+	r.fails(t, "page with a --confirm differing in case", ExitUsage, mismatchPage)
 	sentNothing(t, s, fk, "page with a wrong --confirm")
+}
+
+const mismatchPage = `--confirm does not match --level "page" (the text is not echoed)`
+
+// The --confirm value is the caller's text: a refusal never repeats it.
+func TestAMismatchedConfirmIsNotEchoed(t *testing.T) {
+	s, fk := confirmSandbox(t)
+	sentinel := "SENTINEL-" + strings.Repeat("x", 291)
+	r := s.notify("note", "--confirm", sentinel)
+	r.fails(t, "note with a long --confirm", ExitUsage, `--confirm does not match --level "note" (the text is not echoed)`)
+	mustNotContain(t, "stderr", r.err, "SENTINEL-")
+	r = s.notify("page", "--confirm", sentinel, "--json")
+	expect(t, r.code == ExitUsage && !strings.Contains(r.out, "SENTINEL-") && !strings.Contains(r.err, "SENTINEL-"),
+		"--json: %+v; want exit 64 and no echo of --confirm", r)
+	sentNothing(t, s, fk, "a long --confirm")
+}
+
+// Under --json a refusal is one object on stdout with error.what, and stderr stays empty.
+func TestConfirmRefusalsAreOneJSONObject(t *testing.T) {
+	s, _ := confirmSandbox(t)
+	for name, args := range map[string][]string{
+		"missing":  {"--json"},
+		"mismatch": {"--confirm", "note", "--json"},
+	} {
+		r := s.notify("page", args...)
+		var obj struct {
+			Error struct{ What, Valid, Fix string }
+		}
+		err := json.Unmarshal([]byte(r.out), &obj)
+		expect(t, err == nil && r.code == ExitUsage && r.err == "" && obj.Error.What != "" && obj.Error.Fix != "",
+			"%s: code=%d out=%q err=%q (%v); want exit 64, one JSON object with error.what, empty stderr", name, r.code, r.out, r.err, err)
+	}
+}
+
+func TestAnEmptyConfirmOnAConfirmLevelIsMissing(t *testing.T) {
+	s, fk := confirmSandbox(t)
+	r := s.notify("page", "--confirm=")
+	r.fails(t, "page with an empty --confirm", ExitUsage, `level "page" needs --confirm page`)
+	sentNothing(t, s, fk, "page with an empty --confirm")
 }
 
 func TestAConfirmLevelSendsWithTheRightConfirm(t *testing.T) {
@@ -62,7 +103,7 @@ func TestConfirmOnAPlainLevelMustMatch(t *testing.T) {
 	sends := len(fk["phone"].Sent)
 	queued := s.entries("queue")
 	r = s.notify("note", "--confirm", "page")
-	r.fails(t, "note with a different --confirm", ExitUsage, `--confirm "page" does not match --level "note"`)
+	r.fails(t, "note with a different --confirm", ExitUsage, `--confirm does not match --level "note" (the text is not echoed)`)
 	expect(t, len(fk["phone"].Sent) == sends && len(fk["pager"].Sent) == 0 && s.entries("queue") == queued,
 		"a refused --confirm sent or queued something: phone %d, pager %d, queue %d", len(fk["phone"].Sent), len(fk["pager"].Sent), s.entries("queue"))
 }

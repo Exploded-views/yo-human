@@ -19,8 +19,10 @@ import (
 // the display fails closed; a test checks that every schema property is here.
 var (
 	topKeys   = []string{"version", "human", "deadline", "incident_ttl", "quiet_hours", "shim", "hosted", "channels", "levels"}
-	levelKeys = []string{"name", "use_when", "ask", "quiet_hours", "confirm", "retry", "reminder", "send"}
-	sendKeys  = []string{"channel", "interruption", "options"}
+	levelKeys = []string{
+		"name", "use_when", "ask", "quiet_hours", "confirm", "retry", "reminder", "send",
+	}
+	sendKeys = []string{"channel", "interruption", "options"}
 )
 
 // rendersTop, rendersLevel and rendersSend say whether the trust display renders a key.
