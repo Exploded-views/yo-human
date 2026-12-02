@@ -95,7 +95,10 @@ and it exits when the client closes. In a client's server config:
 
 The tools are `notify`, `levels`, `resolve` and `status`. They run the same commands as the CLI, so
 the levels, exit codes and `--json` objects are the same (the exit code is in `exit`). `page` and
-`channel test` are CLI-only. The server also offers the skill [skills/reaching-your-human/SKILL.md](skills/reaching-your-human/SKILL.md) as the resource `yo-human://skills/reaching-your-human` (text/markdown), for clients without a skill system. Name a config file with `YO_HUMAN_CONFIG` in the server's environment:
+`channel test` are CLI-only. The server also offers the skill
+[skills/reaching-your-human/SKILL.md](skills/reaching-your-human/SKILL.md) as the resource
+`yo-human://skills/reaching-your-human` (text/markdown), for clients without a skill system.
+Name a config file with `YO_HUMAN_CONFIG` in the server's environment:
 `mcp` refuses `--config`. A long-lived `mcp` process recovers an in-flight entry that an earlier
 store error left behind only after the stale bound (about ten minutes); a restart recovers it at
 once.
