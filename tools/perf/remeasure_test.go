@@ -56,10 +56,10 @@ func runScripted(t *testing.T, sc *scripted, ci bool) (code int, stdout string) 
 }
 
 func TestConsistentlySlowScenarioStillFailsNamingEveryP95(t *testing.T) {
-	sc := &scripted{p95: map[string][]int{"x": {215, 90, 90, 90}}}
+	sc := &scripted{p95: map[string][]int{"x": {215, 90, 90}}}
 	code, out := runScripted(t, sc, true)
-	if code != 1 || sc.calls["x"] != 4 {
-		t.Fatalf("exit %d after %d measurements, output %q; want exit 1 after 4 (the first and 3 re-measures)", code, sc.calls["x"], out)
+	if code != 1 || sc.calls["x"] != 3 {
+		t.Fatalf("exit %d after %d measurements, output %q; want exit 1 after 3 (the first and 2 re-measures)", code, sc.calls["x"], out)
 	}
 	if !strings.Contains(out, "x: p95 90.0ms > budget 60.0ms") || !strings.Contains(out, "; first measurement p95 215.0ms") {
 		t.Errorf("output %q; want a violation naming the re-measured p95 90.0ms and the first, 215.0ms", out)
@@ -74,7 +74,7 @@ func TestOneOffSpikePassesAndBothMeasurementsAreShown(t *testing.T) {
 	}
 	for _, want := range []string{
 		"x: p95 215.0ms, budget 30ms (ci=true)",
-		"x: over budget, re-measure 1/3: p95 7.0ms (passes; the first miss was probably a runner stall)",
+		"x: over budget, re-measure 1/2: p95 7.0ms (passes; the first miss was probably a runner stall)",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output %q lacks %q", out, want)
@@ -90,9 +90,9 @@ func TestWithinBudgetIsMeasuredOnce(t *testing.T) {
 }
 
 func TestOverBudgetWithoutHeadroomIsAlsoRemeasured(t *testing.T) {
-	sc := &scripted{p95: map[string][]int{"x": {31, 31, 31, 31}}}
-	if code, _ := runScripted(t, sc, false); code != 1 || sc.calls["x"] != 4 {
-		t.Errorf("exit %d after %d measurements; want exit 1 after exactly 4", code, sc.calls["x"])
+	sc := &scripted{p95: map[string][]int{"x": {31, 31, 31}}}
+	if code, _ := runScripted(t, sc, false); code != 1 || sc.calls["x"] != 3 {
+		t.Errorf("exit %d after %d measurements; want exit 1 after exactly 3", code, sc.calls["x"])
 	}
 }
 
