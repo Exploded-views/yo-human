@@ -54,9 +54,10 @@ Every result is one object with `exit`.
 - **75**: queued. The message is safe and nothing was lost. Follow `next`, bounded by
   `attempts_left`. With a shell, wait `after_seconds` and run `next.do` exactly as given. With
   only these tools, wait `after_seconds`, then call `status`, which first sends what is due: the
-  message is delivered when its id is no longer in `queued`. For a `resolve` that exited 75, call
-  `resolve` again with the same `dedup_key`. If the last allowed try still exits 75, tell the
-  human in your session. Never re-send the message and never change the key.
+  message is delivered when its `id` is in neither `queued` nor `dead` and `inflight` is 0; if it
+  is in `dead`, treat it as 69 (not reached, tell the human). For a `resolve` that exited 75, call
+  `resolve` again with the same `dedup_key`. If the last allowed try still exits 75, or the id is
+  still in `queued`, tell the human in your session. Never re-send the message and never change the key.
 - **64**: your call is wrong. Read `error.what`, `error.valid` and `error.fix`, fix the call and
   try again.
 - **69**: every channel refused it for good. Stop. Retrying cannot help. Tell the human in your
