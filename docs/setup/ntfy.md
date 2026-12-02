@@ -17,7 +17,7 @@ Export each one in your shell before you start. Do not paste a real topic into a
 
 - `yo-human` is installed, and `yo-human config check` runs (see the config starter from `yo-human config init`).
 - An ntfy server is running behind https, at version **v2.16.0 or later**.
-- The topic is a long random string of 1 to 64 letters, digits, `-` or `_`, saved in the 1Password item. You subscribed the ntfy app to it.
+- The topic is a long random string of 12 to 64 letters, digits, `-` or `_`, saved in the 1Password item. Use at least 12 bytes: on a public server the topic is the access control, and a shorter one is not redacted from messages (yo-human warns of it). You subscribed the ntfy app to it.
 - Your shell has `op` signed in.
 
 ## Server version

@@ -1,0 +1,37 @@
+# yo-human#102, redaction floor: RED run on the old code (floor 4, no short-value warning)
+--- FAIL: TestAShortStoredValueIsNotRedacted (0.06s)
+    redactfloor_test.go:41: sent title = "Low REDACTED at 6", want it to contain "Low tide at 6"
+    redactfloor_test.go:41: sent title = "Low REDACTED at 6", want it to contain "Low tide at 6"
+    redactfloor_test.go:43: stderr = "warning: the message held the value of a secret; it was replaced with REDACTED before it was queued\nvalid: a message that says where a secret is, never its value\nfix: never put a secret in a message; tell the human a secret may be exposed so they can check and rotate it\n", must not contain "held the value of a secret"
+--- FAIL: TestAShortStoredValueIsNamedNeverShown (0.14s)
+    redactfloor_test.go:53: stderr = "warning: the message held the value of a secret; it was replaced with REDACTED before it was queued\nvalid: a message that says where a secret is, never its value\nfix: never put a secret in a message; tell the human a secret may be exposed so they can check and rotate it\n", want it to contain "secret \"short-one\" is shorter than 12 bytes"
+    redactfloor_test.go:65: warnings = "the message held the value of a secret; it was replaced with REDACTED before it was queued", want it to contain "secret \"short-one\" is shorter than 12 bytes"
+--- FAIL: TestTheShortValueWarningDoesNotDependOnTheMessage (0.19s)
+    redactfloor_test.go:78: no short-value warning when the message holds the value: "warning: the message held the value of a secret; it was replaced with REDACTED before it was queued\nvalid: a message that says where a secret is, never its value\nfix: never put a secret in a message; tell the human a secret may be exposed so they can check and rotate it\n"
+--- FAIL: TestTheFloorIsTwelveBytes (0.06s)
+    redactfloor_test.go:92: phone body = "eleven REDACTED twelve REDACTED end", want it to contain "QWERTYUIOPA"
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/cli	0.864s
+FAIL
+
+# mutants on d4acf5b (round 2); each applied with perl, targeted tests run, file restored with git checkout
+floor 4: rc=1 KILLED --- FAIL: TestAShortStoredValueIsNotRedacted (0.06s)
+floor 11: rc=1 KILLED --- FAIL: TestAShortStoredValueIsNamedNeverShown (0.13s)
+floor 13: rc=1 KILLED --- FAIL: TestAShortStoredValueIsNamedNeverShown (0.14s)
+no warning: rc=1 KILLED --- FAIL: TestAShortStoredValueIsNamedNeverShown (0.14s)
+warn on empty too: rc=0 SURVIVED
+warn shows length: rc=0 SURVIVED
+warn shows value: rc=1 KILLED --- FAIL: TestAShortStoredValueIsNamedNeverShown (0.14s)
+match uses >: rc=1 KILLED --- FAIL: TestTheFloorIsTwelveBytes (0.07s)
+warn only when matched: rc=1 KILLED --- FAIL: TestAShortStoredValueIsNotRedacted (0.06s)
+
+# the two round-2 survivors, rerun after the round-3 tests (redact.go at d4acf5b)
+warn on empty too: rc=1 KILLED --- FAIL: TestAnEmptyStoredValueGetsNoFloorWarning (0.05s)
+warn shows length: rc=1 KILLED --- FAIL: TestAShortStoredValueIsNamedNeverShown (0.13s)
+
+# fix-round mutants (fix round 1 tests); redact.go working copy restored from a saved copy after each
+warn loop <=: rc=1 KILLED --- FAIL: TestTheFloorIsTwelveBytes (0.06s)
+no name sort: KILLED nondeterministically: -count=20 failed 8 of 20 (Go map order is random; TestShortValueWarningsAreInNameOrder)
+warn twice: rc=1 KILLED --- FAIL: TestAShortStoredValueIsNamedNeverShown (0.13s)
+# note: after that run TestShortValueWarningsAreInNameOrder was changed to repeat its order check 32 times
+# (a fresh notify with a distinct dedup key each), so a missing sort now fails almost every run.
