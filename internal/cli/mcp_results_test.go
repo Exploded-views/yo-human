@@ -1,0 +1,131 @@
+package cli
+
+import (
+	"encoding/json"
+	"reflect"
+	"sort"
+	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/Exploded-views/yo-human/internal/channel"
+)
+
+// A delivered notify: status delivered, exit 0, the text equals the structured object, the fake got it.
+func TestMCPNotifyDelivered(t *testing.T) {
+	_, fk := notifySandbox(t)
+	c := startMCP(t)
+	c.initialize()
+	r := c.call("notify", map[string]any{"level": "note", "title": "build done", "dedup_key": "d1"})
+	wantResult(t, "notify note", r, ExitOK, false)
+	if r.status() != "delivered" {
+		t.Fatalf("status = %q, want delivered\n%s", r.status(), r.raw)
+	}
+	if len(fk["phone"].Sent) != 1 || fk["phone"].Sent[0].Title != "build done" {
+		t.Fatalf("phone got %+v, want one send titled build done", fk["phone"].Sent)
+	}
+	var fromText map[string]any
+	if err := json.Unmarshal([]byte(r.text), &fromText); err != nil || !reflect.DeepEqual(fromText, r.sc) {
+		t.Fatalf("content text %q (%v) does not equal structuredContent %v", r.text, err, r.sc)
+	}
+	if r.sc["version"] == nil {
+		t.Fatalf("structuredContent lacks the CLI's version member: %v", r.sc)
+	}
+}
+
+// A queued notify (the channels are down): exit 75, not an error, status queued, with a next step.
+func TestMCPNotifyQueuedIsNotAnError(t *testing.T) {
+	s, fk := notifySandbox(t)
+	failing(fk["phone"], channel.Transient)
+	failing(fk["pager"], channel.Transient)
+	c := startMCP(t)
+	c.initialize()
+	r := c.call("notify", map[string]any{"level": "page", "title": "disk full", "ask": "free space?", "dedup_key": "q1"})
+	wantResult(t, "queued notify", r, ExitQueued, false)
+	if r.status() != "queued" {
+		t.Fatalf("status = %q, want queued\n%s", r.status(), r.raw)
+	}
+	next, _ := r.sc["next"].(map[string]any)
+	if do, _ := next["do"].(string); do == "" {
+		t.Fatalf("no next step (an object with a non-empty do) in %s", r.raw)
+	}
+	expect(t, s.entries("queue") > 0, "nothing was queued")
+}
+
+// Parity: notify through MCP and `notify --json` with the same flags give the same keys and status.
+func TestMCPNotifyMatchesTheCLI(t *testing.T) {
+	s, _ := notifySandbox(t)
+	c := startMCP(t)
+	c.initialize()
+	viaMCP := c.call("notify", map[string]any{
+		"level": "note", "title": "same", "body": "b", "link": "https://example.com/x",
+		"project": "p", "agent": "a", "dedup_key": "mcp-key",
+	})
+	cli := s.do("", "notify", "--json", "--level", "note", "--title", "same", "--body", "b",
+		"--link", "https://example.com/x", "--project", "p", "--agent", "a", "--dedup-key", "cli-key")
+	var viaCLI map[string]any
+	if err := json.Unmarshal([]byte(cli.out), &viaCLI); err != nil || cli.code != ExitOK {
+		t.Fatalf("notify --json: %+v (%v)", cli, err)
+	}
+	delete(viaMCP.sc, "exit")
+	if !reflect.DeepEqual(keysOf(viaMCP.sc), keysOf(viaCLI)) || viaMCP.status() != viaCLI["status"] {
+		t.Fatalf("MCP keys %v status %q; CLI keys %v status %v", keysOf(viaMCP.sc), viaMCP.status(),
+			keysOf(viaCLI), viaCLI["status"])
+	}
+}
+
+// resolve of an open key: exit 0, status resolved.
+func TestMCPResolve(t *testing.T) {
+	_, _ = notifySandbox(t)
+	c := startMCP(t)
+	c.initialize()
+	wantResult(t, "open the incident", c.call("notify", map[string]any{
+		"level": "page", "title": "disk", "ask": "free space?", "dedup_key": "r1"}), ExitOK, false)
+	r := c.call("resolve", map[string]any{"dedup_key": "r1"})
+	wantResult(t, "resolve", r, ExitOK, false)
+	if r.status() != "resolved" {
+		t.Fatalf("status = %q, want resolved\n%s", r.status(), r.raw)
+	}
+}
+
+// status takes project and all; levels lists every configured level.
+func TestMCPStatusAndLevels(t *testing.T) {
+	notifySandbox(t)
+	c := startMCP(t)
+	c.initialize()
+	wantResult(t, "status", c.call("status", map[string]any{}), ExitOK, false)
+	wantResult(t, "status with args", c.call("status", map[string]any{"project": "p", "all": true}), ExitOK, false)
+	r := c.call("levels", map[string]any{})
+	wantResult(t, "levels", r, ExitOK, false)
+	levels := asAnySlice(r.sc["levels"])
+	var names []string
+	for _, l := range levels {
+		names = append(names, l.(map[string]any)["name"].(string))
+	}
+	sort.Strings(names)
+	if !reflect.DeepEqual(names, []string{"night", "note", "page"}) {
+		t.Fatalf("levels = %v, want night, note, page\n%s", names, r.raw)
+	}
+}
+
+// The official go-sdk client can connect, list the four tools and call one.
+func TestMCPWorksWithTheSDKClient(t *testing.T) {
+	notifySandbox(t)
+	cs, ctx, done := connectSDK(t)
+	tools, err := cs.ListTools(ctx, nil)
+	if err != nil || len(tools.Tools) != 4 {
+		t.Fatalf("ListTools = %v (%v), want 4 tools", tools, err)
+	}
+	res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "levels"})
+	if err != nil || res.IsError {
+		t.Fatalf("CallTool levels = %+v (%v), want a result without isError", res, err)
+	}
+	sc, _ := res.StructuredContent.(map[string]any)
+	if sc["exit"] != float64(0) {
+		t.Fatalf("structuredContent = %v, want exit 0", sc)
+	}
+	if err := cs.Close(); err != nil {
+		t.Logf("close: %v", err)
+	}
+	wantServerExit(t, done)
+}

@@ -67,8 +67,9 @@ func TestMCPQueuedWhenTheFakesAreDown(t *testing.T) {
 	}
 	wantNotifyResult(t, res, 75, "queued")
 	sc, _ := res.StructuredContent.(map[string]any)
-	if next, _ := sc["next"].(string); next == "" {
-		t.Fatalf("no next step in %v", sc)
+	next, _ := sc["next"].(map[string]any)
+	if do, _ := next["do"].(string); do == "" {
+		t.Fatalf("no next step (an object with a non-empty do) in %v", sc)
 	}
 }
 

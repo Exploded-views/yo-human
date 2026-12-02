@@ -31,6 +31,7 @@ commands:
   page --check                     print the shim's level, ask and sends for each mode, and send nothing
   flush                            send whatever is queued and due
   status                           the queue, the dead letter and the open incidents
+  mcp                              serve notify, levels, resolve and status to an MCP client on stdin and stdout
   channel test <instance> [--interruption <level>]
                                    send one test message through one channel (passive unless a level is named)
   config init|check|schema         write, validate or print the schema of a config
