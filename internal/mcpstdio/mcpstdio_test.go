@@ -345,6 +345,14 @@ func TestPingIDNotHTMLEscaped(t *testing.T) {
 	}
 }
 
+// A message with "id": null is a notification: it gets no reply.
+func TestNullIDGetsNoReply(t *testing.T) {
+	x := start(t, baseServer())
+	x.send(`{"jsonrpc":"2.0","id":null,"method":"ping"}`)
+	x.send(rpc(t, 2, "ping", nil))
+	wantPing(t, x.recv(), "2")
+}
+
 // An unknown method is error -32601 and keeps the request id.
 func TestUnknownMethod(t *testing.T) {
 	x := start(t, baseServer())
