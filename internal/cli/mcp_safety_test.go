@@ -92,6 +92,20 @@ func TestMCPAbsentArgumentsMeanNone(t *testing.T) {
 	}
 }
 
+// An empty value is passed to the CLI, not dropped: an empty link is refused the same way.
+func TestMCPAnEmptyValueIsPassedThrough(t *testing.T) {
+	s, fk := notifySandbox(t)
+	c := startMCP(t)
+	c.initialize()
+	viaMCP := c.call("notify", map[string]any{"level": "note", "title": "t", "link": ""})
+	viaCLI := s.do("", "notify", "--json", "--level", "note", "--title", "t", "--link=")
+	if viaCLI.code != ExitUsage {
+		t.Fatalf("the CLI with --link= exited %d, want 64: %+v", viaCLI.code, viaCLI)
+	}
+	wantRefused(t, "empty link via MCP", viaMCP)
+	sentNothing(t, s, fk, "empty link")
+}
+
 // mcpFailingReader fails every read with an error that is not EOF.
 type mcpFailingReader struct{}
 

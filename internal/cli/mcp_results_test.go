@@ -108,6 +108,35 @@ func TestMCPStatusAndLevels(t *testing.T) {
 	}
 }
 
+// levels through MCP carries each level's sends, and page names its channels.
+func TestMCPLevelsCarrySends(t *testing.T) {
+	notifySandbox(t)
+	c := startMCP(t)
+	c.initialize()
+	r := c.call("levels", map[string]any{})
+	wantResult(t, "levels", r, ExitOK, false)
+	levels := asAnySlice(r.sc["levels"])
+	if len(levels) != 3 {
+		t.Fatalf("got %d levels, want 3\n%s", len(levels), r.raw)
+	}
+	for _, l := range levels {
+		level := l.(map[string]any)
+		if _, ok := level["sends"].([]any); !ok {
+			t.Fatalf("level %v has no sends array\n%s", level["name"], r.raw)
+		}
+		if level["name"] != "page" {
+			continue
+		}
+		var channels []string
+		for _, s := range level["sends"].([]any) {
+			channels = append(channels, s.(map[string]any)["channel"].(string))
+		}
+		if !reflect.DeepEqual(channels, []string{"phone", "pager"}) {
+			t.Fatalf("page sends to %v, want phone, pager\n%s", channels, r.raw)
+		}
+	}
+}
+
 // The official go-sdk client can connect, list the four tools and call one.
 func TestMCPWorksWithTheSDKClient(t *testing.T) {
 	notifySandbox(t)
