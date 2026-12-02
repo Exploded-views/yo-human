@@ -3,8 +3,34 @@ package mcpstdio
 import (
 	"context"
 	"encoding/json"
+	"sync/atomic"
 	"testing"
 )
+
+// With Server.Call set, tools/call runs the tool through it and never calls Tools.
+func TestToolsCallDoesNotListTools(t *testing.T) {
+	var lists atomic.Int32
+	s := baseServer()
+	s.Tools = func() []Tool { lists.Add(1); return nil }
+	s.Call = func(_ context.Context, name string, args json.RawMessage) (Result, bool) {
+		if name != "known" {
+			return Result{}, false
+		}
+		return Result{Text: string(args)}, true
+	}
+	x := start(t, s)
+	x.send(rpc(t, 1, "tools/call", map[string]any{"name": "known", "arguments": map[string]any{"a": 1}}))
+	r := x.recv()
+	content := asList(t, r.Result["content"], "content")
+	if text := asMap(t, content[0], "content[0]")["text"]; text != `{"a":1}` {
+		t.Fatalf("text = %v, want the arguments handed to Call", text)
+	}
+	x.send(rpc(t, 2, "tools/call", map[string]any{"name": "nope"}))
+	wantErr(t, x.recv(), -32602, "2")
+	if n := lists.Load(); n != 0 {
+		t.Fatalf("Tools was called %d times by tools/call, want 0", n)
+	}
+}
 
 // tools/list lists every tool in order with all four hints, even when false.
 func TestToolsListShapeAndOrder(t *testing.T) {

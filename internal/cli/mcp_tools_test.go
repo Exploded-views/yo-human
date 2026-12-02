@@ -24,6 +24,15 @@ func TestMCPServesUntilEOF(t *testing.T) {
 	}
 }
 
+// --config is refused on mcp (it would be ignored), and the fix names YO_HUMAN_CONFIG.
+func TestMCPRefusesTheConfigFlag(t *testing.T) {
+	s, _ := notifySandbox(t)
+	cfg := write(t, s.ownConfig("other.yaml"), notifyConfigBody)
+	for _, args := range [][]string{{"mcp", "--config", cfg}, {"mcp", "--config=" + cfg}} {
+		s.do("", args...).fails(t, strings.Join(args, " "), ExitUsage, "YO_HUMAN_CONFIG")
+	}
+}
+
 // The verb takes no arguments.
 func TestMCPTakesNoArguments(t *testing.T) {
 	s, _ := notifySandbox(t)

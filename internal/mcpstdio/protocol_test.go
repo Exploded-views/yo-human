@@ -52,7 +52,6 @@ func TestInitializeResultShape(t *testing.T) {
 	r := initialize(t, x, initParams(SupportedVersions[0]))
 	caps := asMap(t, r.Result["capabilities"], "capabilities")
 	asMap(t, caps["tools"], "capabilities.tools")
-	asMap(t, caps["resources"], "capabilities.resources")
 	info := asMap(t, r.Result["serverInfo"], "serverInfo")
 	if info["name"] != "testsrv" || info["version"] != "9.9.9" {
 		t.Fatalf("serverInfo = %v", info)
@@ -60,6 +59,29 @@ func TestInitializeResultShape(t *testing.T) {
 	if r.Result["instructions"] != "Read the levels first." {
 		t.Fatalf("instructions = %v", r.Result["instructions"])
 	}
+}
+
+// The oldest protocol version, 2024-11-05, is supported and echoed back.
+func TestInitializeEchoesTheOldestVersion(t *testing.T) {
+	x := start(t, baseServer())
+	r := initialize(t, x, initParams("2024-11-05"))
+	if got := r.Result["protocolVersion"]; got != "2024-11-05" {
+		t.Fatalf("protocolVersion = %v, want 2024-11-05", got)
+	}
+}
+
+// capabilities.resources is declared only when the server has a resource to serve.
+func TestInitializeAdvertisesResourcesOnlyWhenThereAreSome(t *testing.T) {
+	x := start(t, baseServer())
+	caps := asMap(t, initialize(t, x, initParams(SupportedVersions[0])).Result["capabilities"], "caps")
+	if _, has := caps["resources"]; has {
+		t.Fatalf("capabilities = %v, want no resources without any", caps)
+	}
+	s := baseServer()
+	s.Resources = []Resource{{URI: "u://1", Name: "n", Text: "t"}}
+	x = start(t, s)
+	caps = asMap(t, initialize(t, x, initParams(SupportedVersions[0])).Result["capabilities"], "caps")
+	asMap(t, caps["resources"], "capabilities.resources")
 }
 
 // A notification (no id) gets no reply: the first line out answers the ping after it.

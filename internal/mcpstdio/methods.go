@@ -58,13 +58,14 @@ func initResult(params json.RawMessage, s Server) map[string]any {
 			}
 		}
 	}
+	caps := map[string]any{"tools": map[string]any{}}
+	if len(s.Resources) > 0 {
+		caps["resources"] = map[string]any{}
+	}
 	res := map[string]any{
 		"protocolVersion": version,
-		"capabilities": map[string]any{
-			"tools":     map[string]any{},
-			"resources": map[string]any{},
-		},
-		"serverInfo": map[string]any{"name": s.Name, "version": s.Version},
+		"capabilities":    caps,
+		"serverInfo":      map[string]any{"name": s.Name, "version": s.Version},
 	}
 	if s.Instructions != "" {
 		res["instructions"] = s.Instructions
@@ -131,6 +132,13 @@ func callTool(ctx context.Context, id json.RawMessage, params json.RawMessage,
 	name, isString := paramString(m, "name")
 	if !isString {
 		return fail(id, codeInvalidParams, "invalid params")
+	}
+	if s.Call != nil {
+		res, found := s.Call(ctx, name, m["arguments"])
+		if !found {
+			return fail(id, codeInvalidParams, "unknown tool")
+		}
+		return ok(id, toolResult(res))
 	}
 	for _, t := range tools(s) {
 		if t.Name == name {

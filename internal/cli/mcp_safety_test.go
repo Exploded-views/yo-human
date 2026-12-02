@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -104,6 +105,39 @@ func TestMCPAnEmptyValueIsPassedThrough(t *testing.T) {
 	}
 	wantRefused(t, "empty link via MCP", viaMCP)
 	sentNothing(t, s, fk, "empty link")
+}
+
+// Only the four tools exist: a tools/call naming page is a JSON-RPC -32602 and sends nothing.
+func TestMCPUnknownToolIsAProtocolError(t *testing.T) {
+	s, fk := notifySandbox(t)
+	c := startMCP(t)
+	c.initialize()
+	m := c.request("tools/call", map[string]any{"name": "page", "arguments": map[string]any{}})
+	e, _ := m["error"].(map[string]any)
+	if e["code"] != float64(-32602) {
+		t.Fatalf("tools/call page = %v, want JSON-RPC error -32602", m["_raw"])
+	}
+	sentNothing(t, s, fk, "unknown tool")
+}
+
+// Tool.Call stays a valid entry point: it gives the same exit as the by-name path the server uses.
+func TestMCPToolCallMatchesTheByNamePath(t *testing.T) {
+	notifySandbox(t)
+	args := map[string]string{
+		"notify":  `{"level":"note","title":"t"}`,
+		"levels":  `{}`,
+		"resolve": `{"dedup_key":"unopened"}`,
+		"status":  `{}`,
+	}
+	for _, tool := range mcpTools() {
+		raw := json.RawMessage(args[tool.Name])
+		direct := tool.Call(context.Background(), raw)
+		byName, found := mcpCall(context.Background(), tool.Name, raw)
+		if !found || direct.IsError || byName.IsError || direct.Structured["exit"] != byName.Structured["exit"] {
+			t.Fatalf("%s: Call = %+v, mcpCall = %+v (found %v); want the same, without an error",
+				tool.Name, direct, byName, found)
+		}
+	}
 }
 
 // mcpFailingReader fails every read with an error that is not EOF.

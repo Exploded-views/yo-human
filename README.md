@@ -95,7 +95,10 @@ and it exits when the client closes. In a client's server config:
 
 The tools are `notify`, `levels`, `resolve` and `status`. They run the same commands as the CLI, so
 the levels, exit codes and `--json` objects are the same (the exit code is in `exit`). `page` and
-`channel test` are CLI-only.
+`channel test` are CLI-only. Name a config file with `YO_HUMAN_CONFIG` in the server's environment:
+`mcp` refuses `--config`. A long-lived `mcp` process recovers an in-flight entry that an earlier
+store error left behind only after the stale bound (about ten minutes); a restart recovers it at
+once.
 
 ## Build from source
 

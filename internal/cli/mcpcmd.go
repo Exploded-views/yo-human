@@ -15,31 +15,51 @@ import (
 )
 
 // mcpInstructions are sent in initialize: how a model should use the tools.
-const mcpInstructions = "yo-human reaches your human. Your own rules decide whether the human is " +
-	"needed and how loud; this server only makes the call. Read `levels` first and choose a " +
-	"level by its use_when; never guess a level name and never send a test message to learn the " +
-	"tools. A result with exit 75 is queued, not delivered: the message is safe and the " +
-	"result's next field says what to do. Never put a secret in a message."
+const mcpInstructions = "yo-human reaches your human. Your own rules decide whether the human " +
+	"is needed and how loud; this server only makes the call. Read `levels` first and choose " +
+	"a level by its use_when; never guess a level name and never send a test message to " +
+	"learn the tools. A result with exit 75 is queued, not delivered: the message is safe " +
+	"and the result's next field says what to do. Never put a secret in a message."
 
 // mcpUnreadable is the level part of the notify description when the config cannot be read.
 const mcpUnreadable = "The config could not be read; call levels to see the problem."
 
-// init registers the verb here, not in the commands literal: cmdMCP runs the CLI in process through
-// run, and run reads commands, so a literal entry would be an initialization cycle. init runs
-// before any call, so the usage, the help and the unknown-command list all see it.
+// mcpBuild maps a tool's arguments to the CLI command line that runs it.
+type mcpBuild func(json.RawMessage) ([]string, error)
+
+// mcpBuilders are the tools by name. tools/call looks a tool up here, so a call does not rebuild
+// the tool list (and with it the notify description, which loads the config).
+var mcpBuilders = map[string]mcpBuild{
+	"notify":  notifyArgv,
+	"levels":  levelsArgv,
+	"resolve": resolveArgv,
+	"status":  statusArgv,
+}
+
+// init registers the verb here, not in the commands literal: cmdMCP runs the CLI in process
+// through run, and run reads commands, so a literal entry would be an initialization cycle. init
+// runs before any call, so the usage, the help and the unknown-command list all see it.
 func init() { commands["mcp"] = cmdMCP }
 
-// cmdMCP serves the MCP tools on stdin and stdout until EOF. The client starts it and it ends with
-// the client. Everything it prints on failure goes to stderr: stdout carries only the protocol.
+// cmdMCP serves the MCP tools on stdin and stdout until EOF. The client starts it and it ends
+// with the client. Everything it prints on failure goes to stderr: stdout carries only the
+// protocol. --config is refused: each tool call runs the CLI afresh, which reads the config
+// layers from the environment, so only YO_HUMAN_CONFIG can name a file.
 func cmdMCP(e *env, args []string) int {
 	if len(args) > 0 {
 		return e.fail(usageErr("mcp"))
+	}
+	if e.configFile != "" {
+		return e.fail(problem.Usagef("mcp does not take --config",
+			"YO_HUMAN_CONFIG=<file> in the server's environment",
+			"drop --config from the server's args and set YO_HUMAN_CONFIG instead"))
 	}
 	server := mcpstdio.Server{
 		Name:         "yo-human",
 		Version:      version.Version,
 		Instructions: mcpInstructions,
 		Tools:        mcpTools,
+		Call:         mcpCall,
 	}
 	err := mcpstdio.Serve(context.Background(), e.stdin, e.stdout, server)
 	if err == nil {
@@ -48,6 +68,15 @@ func cmdMCP(e *env, args []string) int {
 	p := problem.Internalf("the MCP server stopped: %s", "an MCP client on stdin and stdout",
 		"start `yo-human mcp` again", err.Error())
 	return writeFailure(e.stderr, []*problem.Problem{p}, false, nil, nil)
+}
+
+// mcpCall runs the named tool, without listing the tools first.
+func mcpCall(_ context.Context, name string, raw json.RawMessage) (mcpstdio.Result, bool) {
+	build, ok := mcpBuilders[name]
+	if !ok {
+		return mcpstdio.Result{}, false
+	}
+	return runTool(raw, build), true
 }
 
 // mcpTools builds the four tools afresh, so the notify description follows the config.
@@ -62,24 +91,25 @@ func mcpTools() []mcpstdio.Tool {
 		},
 		{
 			Name: "levels",
-			Description: "List the human's levels with use_when, ask and quiet-hours rules, and where each " +
-				"sends. Like every yo-human command it first sends any queued messages that are due.",
+			Description: "List the human's levels with use_when, ask and quiet-hours rules, " +
+				"and where each sends. Like every yo-human command it first sends any " +
+				"queued messages that are due.",
 			InputSchema: objectSchema(map[string]any{}, nil),
 			Annotations: mcpstdio.Annotations{OpenWorld: true},
 			Call:        callWith(levelsArgv),
 		},
 		{
 			Name: "resolve",
-			Description: "Close an incident you opened with dedup_key, so its reminders stop; note says " +
-				"what fixed it.",
+			Description: "Close an incident you opened with dedup_key, so its reminders stop; " +
+				"note says what fixed it.",
 			InputSchema: resolveSchema(),
 			Annotations: mcpstdio.Annotations{Idempotent: true, OpenWorld: true},
 			Call:        callWith(resolveArgv),
 		},
 		{
 			Name: "status",
-			Description: "Show queued and open messages for this project (or all with all: true). It first " +
-				"sends any queued messages that are due.",
+			Description: "Show queued and open messages for this project (or all with " +
+				"all: true). It first sends any queued messages that are due.",
 			InputSchema: statusSchema(),
 			Annotations: mcpstdio.Annotations{OpenWorld: true},
 			Call:        callWith(statusArgv),
@@ -88,12 +118,15 @@ func mcpTools() []mcpstdio.Tool {
 }
 
 // callWith is a tool's Call: it runs the CLI command that build maps the arguments to.
-func callWith(build func(json.RawMessage) ([]string, error)) func(context.Context, json.RawMessage) mcpstdio.Result {
-	return func(_ context.Context, raw json.RawMessage) mcpstdio.Result { return runTool(raw, build) }
+func callWith(build mcpBuild) func(context.Context, json.RawMessage) mcpstdio.Result {
+	return func(_ context.Context, raw json.RawMessage) mcpstdio.Result {
+		return runTool(raw, build)
+	}
 }
 
-// notifyDescription is the notify tool's description, with one line per configured level. It reads
-// the config only: no store is flushed and no secret is read.
+// notifyDescription is the notify tool's description, with one line per configured level. It
+// loads the config layers, which opens the state directory for the project-file trust lookup; it
+// never flushes the queue and never reads a secret.
 func notifyDescription() string {
 	lead := "Send a message to your human at one of their levels. The levels:\n"
 	tail := "\nExit codes in the result: 0 delivered; 75 queued, so follow next; " +
@@ -170,7 +203,7 @@ func notifySchema() map[string]any {
 		"body":      strProp("More detail. Newlines are kept. The value - is refused."),
 		"ask":       strProp("The question for the human, when the level needs one."),
 		"link":      strProp("A URL with more context."),
-		"dedup_key": strProp("A stable key; the same key updates one incident, and resolve closes it."),
+		"dedup_key": strProp("A stable key; one key is one incident, and resolve closes it."),
 		"project":   strProp("The project this is about, when it is not the current one."),
 		"agent":     strProp("Your name, so the human knows who is asking."),
 		"confirm":   strProp("Repeat the level name when the level needs confirmation."),
@@ -181,7 +214,7 @@ func resolveSchema() map[string]any {
 	return objectSchema(map[string]any{
 		"dedup_key": strProp("The key the incident was opened with."),
 		"note":      strProp("What fixed it."),
-		"project":   strProp("The project the incident belongs to, when it is not the current one."),
+		"project":   strProp("The incident's project, when it is not the current one."),
 	}, []string{"dedup_key"})
 }
 
@@ -192,8 +225,8 @@ func statusSchema() map[string]any {
 	}, nil)
 }
 
-// notifyIn, resolveIn and statusIn are the arguments each tool accepts. Pointers tell a field that
-// was sent from one that was not.
+// notifyIn, resolveIn and statusIn are the arguments each tool accepts. Pointers tell a field
+// that was sent from one that was not.
 type notifyIn struct {
 	Level    *string `json:"level"`
 	Title    *string `json:"title"`
@@ -235,8 +268,8 @@ func argvOf(verb string, flags ...strFlag) []string {
 	return out
 }
 
-// decodeArgs reads the arguments object into v, refusing unknown fields and wrong types. An absent
-// or null value counts as an empty object.
+// decodeArgs reads the arguments object into v, refusing unknown fields and wrong types. An
+// absent or null value counts as an empty object.
 func decodeArgs(raw json.RawMessage, v any) error {
 	if len(bytes.TrimSpace(raw)) == 0 || string(bytes.TrimSpace(raw)) == "null" {
 		raw = json.RawMessage("{}")
@@ -248,7 +281,8 @@ func decodeArgs(raw json.RawMessage, v any) error {
 		if strings.HasPrefix(err.Error(), "json: unknown field") {
 			reason = "an unknown field was sent"
 		}
-		return problem.Usagef("the arguments are not valid: %s", "a JSON object with the fields in the tool's input schema",
+		return problem.Usagef("the arguments are not valid: %s",
+			"a JSON object with the fields in the tool's input schema",
 			"send only the schema's fields, with their types", reason)
 	}
 	return nil
@@ -263,9 +297,11 @@ func notifyArgv(raw json.RawMessage) ([]string, error) {
 		return nil, problem.Usagef(`body "-" means stdin in the CLI; MCP has no stdin`,
 			"the body text itself", "send the text in body")
 	}
-	return argvOf("notify", strFlag{"level", a.Level}, strFlag{"title", a.Title}, strFlag{"body", a.Body},
+	return argvOf("notify",
+		strFlag{"level", a.Level}, strFlag{"title", a.Title}, strFlag{"body", a.Body},
 		strFlag{"ask", a.Ask}, strFlag{"link", a.Link}, strFlag{"dedup-key", a.DedupKey},
-		strFlag{"project", a.Project}, strFlag{"agent", a.Agent}, strFlag{"confirm", a.Confirm}), nil
+		strFlag{"project", a.Project}, strFlag{"agent", a.Agent},
+		strFlag{"confirm", a.Confirm}), nil
 }
 
 func levelsArgv(raw json.RawMessage) ([]string, error) {
@@ -299,7 +335,7 @@ func statusArgv(raw json.RawMessage) ([]string, error) {
 
 // runTool builds the command line, runs the CLI itself in this process with an empty stdin, and
 // maps what it printed to a tool result.
-func runTool(raw json.RawMessage, build func(json.RawMessage) ([]string, error)) mcpstdio.Result {
+func runTool(raw json.RawMessage, build mcpBuild) mcpstdio.Result {
 	argv, err := build(raw)
 	if err != nil {
 		return failureResult(err)
@@ -316,8 +352,8 @@ func failureResult(err error) mcpstdio.Result {
 	return resultOf(buf.Bytes(), code)
 }
 
-// resultOf maps the CLI's JSON object and exit code to a tool result: the object plus "exit". Exit
-// 75 (queued) is not an error. A run that printed no JSON is an internal error.
+// resultOf maps the CLI's JSON object and exit code to a tool result: the object plus "exit".
+// Exit 75 (queued) is not an error. A run that printed no JSON is an internal error.
 func resultOf(out []byte, code int) mcpstdio.Result {
 	var obj map[string]any
 	if err := json.Unmarshal(out, &obj); err != nil || len(obj) == 0 {
@@ -325,7 +361,8 @@ func resultOf(out []byte, code int) mcpstdio.Result {
 	}
 	obj["exit"] = code
 	text, _ := json.Marshal(obj) // the object came from JSON, so it marshals
-	return mcpstdio.Result{Structured: obj, Text: string(text), IsError: code != ExitOK && code != ExitQueued}
+	isError := code != ExitOK && code != ExitQueued
+	return mcpstdio.Result{Structured: obj, Text: string(text), IsError: isError}
 }
 
 // internalResult is the result for a CLI run that printed no JSON object.

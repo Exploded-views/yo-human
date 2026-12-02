@@ -14,7 +14,7 @@ import (
 )
 
 // SupportedVersions are the protocol versions we speak, newest first.
-var SupportedVersions = []string{"2025-11-25", "2025-06-18", "2025-03-26"}
+var SupportedVersions = []string{"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"}
 
 // MaxLine is the longest request line accepted, in bytes, not counting the newline.
 const MaxLine = 1 << 20
@@ -57,7 +57,10 @@ type Server struct {
 	Name, Version, Instructions string
 	// Tools is called on every tools/list and tools/call, so descriptions are live.
 	// A nil Tools means no tools.
-	Tools     func() []Tool
+	Tools func() []Tool
+	// Call, when set, runs the tool a tools/call names, without calling Tools. It reports
+	// false for a name it does not know.
+	Call      func(ctx context.Context, name string, args json.RawMessage) (Result, bool)
 	Resources []Resource
 }
 

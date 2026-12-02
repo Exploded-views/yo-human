@@ -67,10 +67,45 @@ func TestMCPNotifyMatchesTheCLI(t *testing.T) {
 	if err := json.Unmarshal([]byte(cli.out), &viaCLI); err != nil || cli.code != ExitOK {
 		t.Fatalf("notify --json: %+v (%v)", cli, err)
 	}
-	delete(viaMCP.sc, "exit")
-	if !reflect.DeepEqual(keysOf(viaMCP.sc), keysOf(viaCLI)) || viaMCP.status() != viaCLI["status"] {
-		t.Fatalf("MCP keys %v status %q; CLI keys %v status %v", keysOf(viaMCP.sc), viaMCP.status(),
-			keysOf(viaCLI), viaCLI["status"])
+	// The object is the CLI's own, apart from exit and the fields that differ per message.
+	for _, volatile := range []string{"exit", "id", "dedup_key"} {
+		delete(viaMCP.sc, volatile)
+		delete(viaCLI, volatile)
+	}
+	if !reflect.DeepEqual(viaMCP.sc, viaCLI) {
+		t.Fatalf("MCP object %v (keys %v) differs from the CLI object %v (keys %v)",
+			viaMCP.sc, keysOf(viaMCP.sc), viaCLI, keysOf(viaCLI))
+	}
+}
+
+// A notify whose channels all fail for good is exit 69, an error result with status failed.
+func TestMCPNotifyFailedIsAnError(t *testing.T) {
+	_, fk := notifySandbox(t)
+	failing(fk["phone"], channel.Permanent)
+	failing(fk["pager"], channel.Permanent)
+	c := startMCP(t)
+	c.initialize()
+	r := c.call("notify", map[string]any{"level": "page", "title": "disk", "ask": "free space?"})
+	wantResult(t, "failed notify", r, ExitFailed, true)
+	if r.status() != "failed" {
+		t.Fatalf("status = %q, want failed\n%s", r.status(), r.raw)
+	}
+}
+
+// resolve of a key that is already closed, or was never opened, is a noop with exit 0.
+func TestMCPResolveNoopAndUnknownKey(t *testing.T) {
+	notifySandbox(t)
+	c := startMCP(t)
+	c.initialize()
+	wantResult(t, "open", c.call("notify", map[string]any{
+		"level": "page", "title": "disk", "ask": "a", "dedup_key": "n1"}), ExitOK, false)
+	wantResult(t, "close", c.call("resolve", map[string]any{"dedup_key": "n1"}), ExitOK, false)
+	for _, key := range []string{"n1", "never-seen"} {
+		r := c.call("resolve", map[string]any{"dedup_key": key})
+		wantResult(t, "resolve "+key, r, ExitOK, false)
+		if r.status() != "noop" {
+			t.Fatalf("resolve %s: status = %q, want noop\n%s", key, r.status(), r.raw)
+		}
 	}
 }
 

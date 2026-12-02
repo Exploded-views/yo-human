@@ -4,6 +4,7 @@ package e2e
 
 import (
 	"context"
+	"encoding/json"
 	"os/exec"
 	"strings"
 	"syscall"
@@ -70,6 +71,56 @@ func TestMCPQueuedWhenTheFakesAreDown(t *testing.T) {
 	next, _ := sc["next"].(map[string]any)
 	if do, _ := next["do"].(string); do == "" {
 		t.Fatalf("no next step (an object with a non-empty do) in %v", sc)
+	}
+}
+
+// confirmConfig is baseConfig with confirm: true on the page level.
+var confirmConfig = strings.Replace(baseConfig, "    use_when: \"Needs a human soon.\"\n",
+	"    use_when: \"Needs a human soon.\"\n    confirm: true\n", 1)
+
+// A confirm level without confirm is refused: isError, exit 64, and nothing reaches a fake.
+func TestMCPConfirmRefusalIsAnError(t *testing.T) {
+	sb := newSandbox(t)
+	sb.writeConfig(confirmConfig)
+	cs, ctx := connectMCP(t, sb)
+	res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "notify", Arguments: notifyArgs("mcp-3")})
+	if err != nil {
+		t.Fatalf("CallTool notify: %v", err)
+	}
+	sc, _ := res.StructuredContent.(map[string]any)
+	if !res.IsError || sc["exit"] != float64(64) {
+		t.Fatalf("notify result = %+v (structured %v), want isError and exit 64", res, sc)
+	}
+	for _, f := range sb.fakesAll() {
+		f.wantCount(t, 0)
+	}
+}
+
+// With stdin as a plain stream, every line the binary writes to stdout is a JSON-RPC 2.0 reply,
+// and it exits 0 once stdin closes.
+func TestMCPStdoutIsOnlyJSONRPC(t *testing.T) {
+	sb := newSandbox(t)
+	sb.writeConfig(baseConfig)
+	in := strings.Join([]string{
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}`,
+		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"notify","arguments":` +
+			`{"level":"page","title":"t","ask":"a","dedup_key":"raw-1","project":"proj"}}}`,
+	}, "\n") + "\n"
+	p := sb.command(strings.NewReader(in), "mcp")
+	must(t, p.cmd.Start())
+	r := p.wait()
+	r.wantExit(t, 0)
+	lines := strings.Split(strings.TrimSuffix(r.out, "\n"), "\n")
+	if len(lines) != 3 {
+		t.Fatalf("got %d stdout lines, want 3 replies:\n%s", len(lines), r.out)
+	}
+	for _, line := range lines {
+		var obj map[string]any
+		if err := json.Unmarshal([]byte(line), &obj); err != nil || obj["jsonrpc"] != "2.0" {
+			t.Fatalf("stdout line %q is not a JSON-RPC 2.0 object (%v)", line, err)
+		}
 	}
 }
 
