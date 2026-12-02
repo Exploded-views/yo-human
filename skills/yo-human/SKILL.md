@@ -38,7 +38,7 @@ yo-human notify --level <name> [--confirm <level>] --title "<what happened>" --a
 
 - Always pass `--ask`, one or two sentences saying what the human must do. The `ask` field of
   `levels` says `required` for most levels; pass it even when it is `optional`.
-- A level whose `confirm` is `true` needs `--confirm <name>`, repeating the level name; without it
+- A level whose `confirm` is `true` needs `--confirm <level>`, repeating the level name; without it
   the call exits 64 and sends nothing. Pass it only when this really is that level. A repeat of
   a confirm-level notify (same dedup key, in a loop) needs `--confirm` too, because the guard runs
   before the dedup decision.
