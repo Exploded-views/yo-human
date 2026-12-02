@@ -2,6 +2,8 @@ package cli
 
 import (
 	"encoding/json"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -52,6 +54,9 @@ func TestAShortStoredValueIsNamedNeverShown(t *testing.T) {
 	expect(t, r.code == ExitOK, "notify: %+v", r)
 	mustContain(t, "stderr", r.err, `secret "short-one" is shorter than 12 bytes`)
 	mustNotContain(t, "stderr", r.err, "tide", "4 bytes")
+	const what = `secret "short-one" is shorter than 12 bytes, so it is not redacted from messages`
+	expect(t, slices.Contains(strings.Split(r.err, "\n"), "warning: "+what),
+		"stderr = %q, want one line to equal %q", r.err, "warning: "+what)
 
 	r = s.do("", "notify", "--level", "page", "--title", "Low tide at 7", "--ask", "a", "--dedup-key", "j", "--json")
 	expect(t, r.code == ExitOK, "notify --json: %+v", r)
@@ -64,6 +69,19 @@ func TestAShortStoredValueIsNamedNeverShown(t *testing.T) {
 	joined := strings.Join(whats, "\n")
 	mustContain(t, "warnings", joined, `secret "short-one" is shorter than 12 bytes`)
 	mustNotContain(t, "warnings", joined, "tide", "4 bytes")
+	expect(t, slices.Contains(whats, what), "warnings = %q, want one to equal %q", whats, what)
+}
+
+// An entry whose stored value is empty has nothing to redact and nothing to rotate, so it gets no
+// short-value warning.
+func TestAnEmptyStoredValueGetsNoFloorWarning(t *testing.T) {
+	s, _ := notifySandbox(t)
+	body, err := os.ReadFile(s.secretsFile())
+	expect(t, err == nil, "read secrets: %v", err)
+	write(t, s.secretsFile(), string(body)+"empty-one: \"\"\n")
+	r := s.notify("page")
+	expect(t, r.code == ExitOK, "notify: %+v", r)
+	mustNotContain(t, "stderr", r.err, "empty-one")
 }
 
 // The short-value warning depends only on what is stored: a message that holds the value gets the
