@@ -10,10 +10,10 @@
 // GOOS, a ::warning:: annotation (also written to $GITHUB_STEP_SUMMARY) and exit 0; every other failure stands.
 //
 // Each command scenario first runs once untimed, so cold caches do not count. A scenario whose p95
-// (or median) is over budget is re-measured, from a fresh temp dir, up to 3 times (remeasureTimes),
+// (or median) is over budget is re-measured, from a fresh temp dir, up to 2 times (remeasureTimes),
 // after every scenario has been measured once and with a 5s pause before each re-measure, so one
 // runner stall cannot cover them all. It passes as soon as one re-measure is within budget, and fails
-// only if all 3 are over budget too, so a runner stall passes while a real regression fails every
+// only if all 3 measurements (the first and both re-measures) are over budget, so a runner stall passes while a real regression fails every
 // measurement. The first value and every re-measure value are printed, and one line per scenario is
 // appended to $GITHUB_STEP_SUMMARY when it is set. The budgets are the same: this is more evidence
 // before a fail, not a looser limit.

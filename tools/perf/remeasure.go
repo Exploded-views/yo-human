@@ -10,7 +10,7 @@ import (
 
 // remeasureTimes is how many times a scenario that missed is re-measured. It fails only if every
 // re-measure is over budget too; one within budget passes it and ends its re-measuring (#106).
-const remeasureTimes = 3
+const remeasureTimes = 2
 
 // remeasurePause is how long a run waits before each round of re-measures.
 const remeasurePause = 5 * time.Second
