@@ -54,12 +54,11 @@ func TestOverOnAllThreeRemeasuresFailsNamingAllFourValues(t *testing.T) {
 }
 
 func TestWarnOnlyRunnerWarnsAfterAllThreeRemeasures(t *testing.T) {
-	calls := 0
 	code, out, summary := runAt(t, "darwin", warnBody, true, 25)
 	if code != 0 || !strings.Contains(out, warnLine) {
 		t.Fatalf("exit %d, stdout %q; want 0 with a warning", code, out)
 	}
-	calls = strings.Count(out, "over budget, re-measure ")
+	calls := strings.Count(out, "over budget, re-measure ")
 	if calls != 3 {
 		t.Errorf("%d re-measure lines in %q; want 3", calls, out)
 	}
@@ -101,8 +100,9 @@ func TestPauseIsCalledOncePerRemeasure(t *testing.T) {
 			}
 		}
 		// Each pause comes right before a re-measure.
-		if strings.HasSuffix(strings.Join(sc.log, ","), "pause") {
-			t.Errorf("%s: call log %v ends in a pause", name, sc.log)
+		want := "x" + strings.Repeat(",pause,x", c.remeasures)
+		if got := strings.Join(sc.log, ","); got != want {
+			t.Errorf("%s: call log %q; want %q (a pause right before each re-measure, none after)", name, got, want)
 		}
 	}
 }
@@ -128,9 +128,28 @@ func TestStepSummaryListsEveryValueOnOneLine(t *testing.T) {
 	t.Setenv("GITHUB_STEP_SUMMARY", filepath.Join(t.TempDir(), "s2.md"))
 	file2 := os.Getenv("GITHUB_STEP_SUMMARY")
 	runScripted(t, &scripted{p95: map[string][]int{"x": {215, 90, 7}}}, true)
-	b2, _ := os.ReadFile(file2)
+	b2, err := os.ReadFile(file2)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !strings.Contains(string(b2), "passed on re-measure 2 of 3") || !strings.Contains(string(b2), "90.0ms, 7.0ms") {
 		t.Errorf("summary %q; want it to say it passed on re-measure 2 of 3 and list 90.0ms, 7.0ms", b2)
+	}
+}
+
+// One scenario fails all 4 measurements and another passes on re-measure 1: the failure names only the first.
+func TestOneFailsAllFourWhileAnotherPassesOnRemeasureOne(t *testing.T) {
+	sc := &scripted{p95: map[string][]int{"a": {215, 90, 80, 70}, "b": {215, 7}}}
+	stubPause(t, sc)
+	code, out := runTwo(t, sc)
+	if code != 1 || sc.calls["a"] != 4 || sc.calls["b"] != 2 {
+		t.Fatalf("exit %d, a measured %d, b measured %d, output %q; want exit 1, 4 and 2", code, sc.calls["a"], sc.calls["b"], out)
+	}
+	if !strings.Contains(out, "a: p95 70.0ms > budget 60.0ms") || strings.Contains(out, "b: p95 7.0ms >") {
+		t.Errorf("output %q; want a failure naming a and none naming b", out)
+	}
+	if n := strings.Count(out, "> budget"); n != 1 {
+		t.Errorf("%d failure lines in %q; want 1", n, out)
 	}
 }
 

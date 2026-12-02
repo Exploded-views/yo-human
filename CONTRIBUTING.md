@@ -51,7 +51,9 @@ commit and raised a floor, it fails and says so; merge main in and re-run.
 
 Perf runs each command scenario once untimed first (the hosted `Sample`
 scenarios time their own calls), and a scenario that misses its budget is
-re-measured once from a fresh temp dir. Only a miss on both fails, so a one-off
+re-measured up to 3 times from a fresh temp dir, with a 5s pause before each
+round. It passes as soon as one re-measure is within budget, and fails (or
+warns, on a `warn_only` runner) only if it misses all 4 measurements, so a
 runner stall passes and a real regression does not. A noisy fsync-bound
 scenario can opt in to `median_ms` in `perf-budgets.json`: it runs 3 untimed
 warm-ups and 31 timed runs, is judged on the median, and prints its raw sorted
