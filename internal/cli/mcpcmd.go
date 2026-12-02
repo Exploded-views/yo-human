@@ -19,7 +19,8 @@ const mcpInstructions = "yo-human reaches your human. Your own rules decide whet
 	"is needed and how loud; this server only makes the call. Read `levels` first and choose " +
 	"a level by its use_when; never guess a level name and never send a test message to " +
 	"learn the tools. A result with exit 75 is queued, not delivered: the message is safe " +
-	"and the result's next field says what to do. Never put a secret in a message."
+	"and the result's next field says what to do. Never put a secret in a message. The " +
+	"resource " + mcpSkillURI + " says how to use these tools well."
 
 // mcpUnreadable is the level part of the notify description when the config cannot be read.
 const mcpUnreadable = "The config could not be read; call levels to see the problem."
@@ -60,6 +61,7 @@ func cmdMCP(e *env, args []string) int {
 		Instructions: mcpInstructions,
 		Tools:        mcpTools,
 		Call:         mcpCall,
+		Resources:    mcpResources(),
 	}
 	err := mcpstdio.Serve(context.Background(), e.stdin, e.stdout, server)
 	if err == nil {
