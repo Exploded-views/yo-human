@@ -40,7 +40,8 @@ func Run(args []string, env func(string) string, stdout, stderr io.Writer) int {
 	}
 	switch args[0] {
 	case "version":
-		_, _ = fmt.Fprintf(stdout, "yo-human-hosted %s %s\n", version.Version, version.Commit)
+		release, commit := version.Info()
+		_, _ = fmt.Fprintf(stdout, "yo-human-hosted %s %s\n", release, commit)
 		return ExitOK
 	case "token":
 		return runToken(args[1:], env, stdout, stderr)

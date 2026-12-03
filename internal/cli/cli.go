@@ -20,7 +20,7 @@ const usage = `usage: yo-human <command> [flags]   (--json and --config <file> g
        yo-human help                prints this
 
 commands:
-  version                          print the version
+  version, --version               print the version
   levels [--sends]                 the configured levels, quietest first; --sends adds each level's channels
   notify --level <name> --title <text> [--ask <text>] [flags]
                                    send a message at a level; the other flags are in the error a bad call prints
@@ -84,11 +84,12 @@ type handler func(e *env, args []string) int
 // commands is the top-level table. The usage text above lists the same names.
 var commands = map[string]handler{
 	"version": func(e *env, _ []string) int {
+		release, commit := version.Info()
 		if e.asJSON {
-			e.ok(nil, map[string]any{"release": version.Version, "commit": version.Commit})
+			e.ok(nil, map[string]any{"release": release, "commit": commit})
 			return ExitOK
 		}
-		_, _ = fmt.Fprintf(e.stdout, "yo-human %s %s\n", version.Version, version.Commit)
+		_, _ = fmt.Fprintf(e.stdout, "yo-human %s %s\n", release, commit)
 		return ExitOK
 	},
 	"levels":  cmdLevels,
@@ -123,6 +124,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 	}()
 	installTestHooks()
+	args = versionAlias(args)
 	if len(args) > 0 {
 		e.verb = args[0] // the global flags go after the command, so the first word names it
 	}
@@ -148,6 +150,15 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return e.fail(err)
 	}
 	return h(e, rest[1:])
+}
+
+// versionAlias makes --version as the first word the version command. It returns a new slice and
+// leaves the caller's args alone.
+func versionAlias(args []string) []string {
+	if len(args) == 0 || args[0] != "--version" {
+		return args
+	}
+	return append([]string{"version"}, args[1:]...)
 }
 
 // helpWords ask for the usage.

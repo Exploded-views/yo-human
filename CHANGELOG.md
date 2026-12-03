@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `yo-human --version` (#98) now works: as the first word it is `yo-human version`. A build without
+  link-time values (a source build, `go install`) names its commit from Go's build info (12 hex
+  digits, `-dirty` if modified) instead of `none`, and a `go install module@vX` build reports its
+  module version. Release builds are unchanged. `yo-human-hosted version` does the same.
+
 ### Changed
 
 - Perf re-measure (#106): a perf scenario that misses its budget is re-measured up to 2 times, with
