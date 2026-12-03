@@ -20,7 +20,7 @@ const usage = `usage: yo-human <command> [flags]   (--json and --config <file> g
        yo-human help                prints this
 
 commands:
-  version, --version               print the version
+  version                          print the version; --version as the first word does the same
   levels [--sends]                 the configured levels, quietest first; --sends adds each level's channels
   notify --level <name> --title <text> [--ask <text>] [flags]
                                    send a message at a level; the other flags are in the error a bad call prints
