@@ -111,7 +111,7 @@ You need Go 1.27 (CI pins 1.27.4), `make` and `git`, on Linux or macOS.
 git clone https://github.com/Exploded-views/yo-human.git
 cd yo-human
 make build            # dist/yo-human
-dist/yo-human version # prints: yo-human <version> <commit>
+dist/yo-human version # prints: yo-human <version> <commit> (also --version)
 make test             # go test -race ./...
 ```
 
