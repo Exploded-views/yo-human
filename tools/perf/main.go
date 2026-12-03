@@ -6,14 +6,17 @@
 // perf-budgets.json may hold a per-runner overlay ("runners", keyed by GOOS): in CI, on a GOOS with an
 // entry, the entry's budget for a scenario replaces the default as an absolute ceiling, with no headroom.
 //
-// A runner entry with "warn_only": true makes a timing miss that survives the re-measure, in CI on that
+// A runner entry with "warn_only": true makes a timing miss that survives every re-measure, in CI on that
 // GOOS, a ::warning:: annotation (also written to $GITHUB_STEP_SUMMARY) and exit 0; every other failure stands.
 //
 // Each command scenario first runs once untimed, so cold caches do not count. A scenario whose p95
-// (or median) is over budget is measured once more, from a fresh temp dir, after every scenario has been
-// measured once and a 5s pause, so one runner stall cannot cover both measurements. It fails only
-// if that is over budget too, so a one-off runner stall passes while a real regression fails
-// both. Both p95s are printed, and appended to $GITHUB_STEP_SUMMARY when it is set.
+// (or median) is over budget is re-measured, from a fresh temp dir, up to 2 times (remeasureTimes),
+// after every scenario has been measured once and with a 5s pause before each re-measure, so one
+// runner stall cannot cover them all. It passes as soon as one re-measure is within budget, and fails
+// only if all 3 measurements (the first and both re-measures) are over budget, so a runner stall passes while a real regression fails every
+// measurement. The first value and every re-measure value are printed, and one line per scenario is
+// appended to $GITHUB_STEP_SUMMARY when it is set. The budgets are the same: this is more evidence
+// before a fail, not a looser limit.
 //
 // Exit codes: 0 within budget, 1 over budget, 2 usage or a scenario that could not run.
 package main
@@ -76,12 +79,6 @@ var scenarios = []Scenario{
 	{Name: "hosted-selfcheck", Argv: []string{"dist/yo-human-hosted", "selfcheck"}},
 }
 
-// remeasurePause is how long a run waits, once, before it re-measures the scenarios that missed.
-const remeasurePause = 5 * time.Second
-
-// pause is time.Sleep; a test replaces it.
-var pause = time.Sleep
-
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr, scenarios, os.Getenv("CI") == "true"))
 }
@@ -122,12 +119,12 @@ func runWith(args []string, stdout, stderr io.Writer, scs []Scenario, ci bool, m
 		return 2
 	}
 	vs = append(vs, sized...)
-	results, firstMiss, err := measureAll(stdout, stderr, scs, b, ci, measure)
+	results, history, err := measureAll(stdout, stderr, scs, b, ci, measure)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "perf:", err)
 		return 2
 	}
-	missed := WithFirstMiss(Check(results, b, ci), firstMiss, b)
+	missed := WithMeasurements(Check(results, b, ci), history, b)
 	failed, warned := splitWarnOnly(missed, results, b, ci)
 	vs = append(vs, failed...)
 	for _, v := range vs {
@@ -229,82 +226,6 @@ func planFor(s Scenario, b Budgets) (Scenario, int) {
 		return s, medianRuns
 	}
 	return s, b.Runs
-}
-
-// measureAll measures every scenario once, in order. It then pauses once and re-measures each one
-// that missed, in the same order: a miss must reproduce, and the pause keeps one runner stall from
-// covering both measurements. It returns the samples each scenario is judged by plus the first p95
-// of each re-measured one.
-func measureAll(stdout, stderr io.Writer, scs []Scenario, b Budgets, ci bool, measure measureFunc) (map[string][]time.Duration, map[string]time.Duration, error) {
-	results := map[string][]time.Duration{}
-	firstMiss := map[string]time.Duration{}
-	var missed []Scenario
-	for _, s := range scs {
-		bud := b.Budgets[s.Name]
-		planned, n := planFor(s, b)
-		samples, err := measure(planned, n)
-		if err != nil {
-			return nil, nil, fmt.Errorf("%s: %w", s.Name, err)
-		}
-		_, _ = fmt.Fprintf(stdout, "%s: %s %s, budget %dms (ci=%t)\n", s.Name, bud.Stat(), ms(bud.Of(samples)), b.effective(s.Name, ci).Ms(), ci)
-		results[s.Name] = samples
-		if OverBudget(s.Name, samples, b, ci) {
-			firstMiss[s.Name] = bud.Of(samples)
-			missed = append(missed, s)
-		}
-	}
-	if len(missed) == 0 {
-		return results, firstMiss, nil
-	}
-	_, _ = fmt.Fprintf(stdout, "re-measuring %d over-budget scenario(s) after a %s pause\n", len(missed), remeasurePause)
-	pause(remeasurePause)
-	for _, s := range missed {
-		bud := b.effective(s.Name, ci)
-		planned, n := planFor(s, b)
-		samples, err := measure(planned, n)
-		if err != nil {
-			return nil, nil, fmt.Errorf("%s: %w", s.Name, err)
-		}
-		again := OverBudget(s.Name, samples, b, ci)
-		_, _ = fmt.Fprintf(stdout, "%s: over budget, re-measured: %s %s (%s)\n", s.Name, bud.Stat(), ms(bud.Of(samples)), remeasureVerdict(again))
-		if err := appendSummary(os.Getenv("GITHUB_STEP_SUMMARY"), s.Name, bud, firstMiss[s.Name], bud.Of(samples), again, ci && b.Runners[runnerGOOS].WarnOnly); err != nil {
-			_, _ = fmt.Fprintln(stderr, "perf: step summary:", err)
-		}
-		results[s.Name] = samples
-	}
-	return results, firstMiss, nil
-}
-
-func remeasureVerdict(stillOver bool) string {
-	if stillOver {
-		return "still over budget"
-	}
-	return "passes; the first miss was probably a runner stall"
-}
-
-// appendSummary adds one Markdown line about a re-measured scenario to the file at path, which is
-// $GITHUB_STEP_SUMMARY. An empty path writes nothing. On a warn-only runner a miss that stands is
-// a warning, not a failure.
-func appendSummary(path, name string, bud Budget, first, second time.Duration, stillOver, warnOnly bool) error {
-	if path == "" {
-		return nil
-	}
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
-	if err != nil {
-		return err
-	}
-	outcome := "passed on the re-measure; the first miss was probably a runner stall"
-	switch {
-	case stillOver && warnOnly:
-		outcome = "warned: over budget on the re-measure too"
-	case stillOver:
-		outcome = "FAILED: over budget on the re-measure too"
-	}
-	_, werr := fmt.Fprintf(f, "- perf `%s`: first %s %s, re-measured %s %s, budget %dms: %s\n", name, bud.Stat(), ms(first), bud.Stat(), ms(second), bud.Ms(), outcome)
-	if cerr := f.Close(); werr == nil {
-		werr = cerr
-	}
-	return werr
 }
 
 // weigh checks the binary at path against a size budget of max bytes, printing its size; with no

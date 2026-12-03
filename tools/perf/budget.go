@@ -256,19 +256,6 @@ func OverBudget(name string, samples []time.Duration, b Budgets, ci bool) bool {
 	return bud.Of(samples) > limit
 }
 
-// WithFirstMiss adds the first measurement's statistic to the violation of each re-measured
-// scenario, so the log names both.
-func WithFirstMiss(vs []Violation, first map[string]time.Duration, b Budgets) []Violation {
-	out := make([]Violation, len(vs))
-	for i, v := range vs {
-		if p, ok := first[v.Scenario]; ok {
-			v.Message += "; first measurement " + b.Budgets[v.Scenario].Stat() + " " + ms(p)
-		}
-		out[i] = v
-	}
-	return out
-}
-
 func ms(d time.Duration) string { return fmt.Sprintf("%.1fms", float64(d)/float64(time.Millisecond)) }
 
 func sortedKeys[V any](m map[string]V) []string {
