@@ -13,7 +13,7 @@
 yo-human is a Go CLI that AI agents call when they need their human: to notify, to ask, and to escalate ("yo, human!"). It delivers through the channels you configure (PagerDuty, ntfy and Bark first, Heeler later), at the level the agent picks, and return within a deadline so the agent never stalls. It runs on your machine when called, with no daemon. An optional hosted service, `yo-human-hosted`, is described under Build from source.
 
 > [!IMPORTANT]
-> **Early days.** v1 (M0 and M1) is built: `notify`, `resolve`, `flush`, `status`, `levels`, `page`, `channel test` and the config and secret commands, over PagerDuty, ntfy and Bark. It is not released yet (`v0.1.0` has no tag), so build it from source. Ask (M2) and everything after it is design, not shipped behavior.
+> **Early days.** v1 (M0 and M1) is built: `notify`, `resolve`, `flush`, `status`, `levels`, `page`, `channel test` and the config and secret commands, over PagerDuty, ntfy and Bark. The latest release is [v0.3.0](https://github.com/Exploded-views/yo-human/releases/latest), with macOS and Linux binaries (amd64 and arm64) on the Releases page; you can also build from source. Ask (M2) and everything after it is design, not shipped behavior.
 
 ## Why
 
@@ -117,7 +117,7 @@ make test             # go test -race ./...
 
 Then set it up: `yo-human config init` writes a starter config, the pages in [docs/setup/](docs/setup/README.md) set up each channel (secrets go in with `yo-human secret set <name>`, piped on stdin), `yo-human config check` validates the result, `yo-human channel test <instance>` sends one test message, and a [cron flush](docs/setup/cron-flush.md) sends what quiet hours held and retries what failed. Agents learn the contract from the skill in [skills/yo-human/SKILL.md](skills/yo-human/SKILL.md).
 
-The optional hosted service is a second binary, `yo-human-hosted` (`make build` writes `dist/yo-human-hosted` too). Its commands: `version`; `token create|create-desk-starter|list|revoke` for node tokens and desk starters; `check` for the database's integrity and row counts; `serve` for the MCP and approval listeners (MCP on loopback only, SIGTERM or SIGINT drains and exits 0); and `selfcheck`, an offline post, record and read in a temporary database. [docs/hosted/local.md](docs/hosted/local.md) runs one instance on a single Mac for local crews, and [docs/hosted/setup.md](docs/hosted/setup.md) deploys one on Fly. Its exit codes follow the table above (0 done, 64 usage, 69 refused, 70 internal, 74 database, 78 bad configuration). Duet cannot connect until the OAuth task, and there are no Bark nudges until the nudge task.
+The optional hosted service is a second binary, `yo-human-hosted` (`make build` writes `dist/yo-human-hosted` too). Its commands: `version`; `token create|create-desk-starter|create-duet|list|revoke` for node tokens, desk starters and Duet tokens; `check` for the database's integrity and row counts; `serve` for the MCP and approval listeners (MCP on loopback only, SIGTERM or SIGINT drains and exits 0); and `selfcheck`, an offline post, record and read in a temporary database. [docs/hosted/local.md](docs/hosted/local.md) runs one instance on a single Mac for local crews, and [docs/hosted/setup.md](docs/hosted/setup.md) deploys one on Fly. Its exit codes follow the table above (0 done, 64 usage, 69 refused, 70 internal, 74 database, 78 bad configuration). Hosted mode is early: [docs/hosted/setup.md](docs/hosted/setup.md) says which parts are built and which are not yet.
 
 `make tools` installs the pinned linters and scanners, and `make ci` runs every gate in CI's order. [CONTRIBUTING.md](CONTRIBUTING.md) covers the rest, including `make ci-base` before a push.
 
@@ -128,7 +128,7 @@ v1 is M0 plus M1: mostly silence, then a page that reaches you when something br
 | Milestone | Delivers | Status |
 |---|---|---|
 | M0 Scaffold | Go module, `yo-human version`, CI on Linux and macOS, lint, coverage and perf ratchets, secret scan | On `main`; branch protection pending |
-| M1 Notify (v1) | `notify`, `resolve`, `status`, `flush`, `levels`, config and secret commands, the `page` shim; PagerDuty, ntfy and Bark; an agent skill; `v0.1.0` | Built; `v0.1.0` not yet tagged |
+| M1 Notify (v1) | `notify`, `resolve`, `status`, `flush`, `levels`, config and secret commands, the `page` shim; PagerDuty, ntfy and Bark; an agent skill | Released (first in `v0.1.0`; latest `v0.3.0`) |
 | M2 Ask | `ask` and `wait`, answers relayed to the asker | Planned |
 | M3 Living rules | Scoped, expiring rules set by talking to an agent; escalation of unanswered questions | Planned |
 | M4 Channel SDK | Out-of-process channel plugins holding only their own secrets; Pushover first | Planned |
@@ -147,7 +147,6 @@ v1 is M0 plus M1: mostly silence, then a page that reaches you when something br
 - [Constitution](constitution.md): the binding rules for this repo
 - [Design](docs/specs/2026-10-26-yo-human-design.md) and the [M1 contract](docs/specs/2026-10-26-m1-contract-design.md)
 - Plans: [roadmap](docs/plans/2026-10-25-roadmap.md), [M0 scaffold](docs/plans/2026-10-25-m0-scaffold.md), [M1 notify](docs/plans/2026-10-26-m1-notify.md), [original plan](docs/plans/2026-10-26-plan.md)
-- [Owner decisions and open questions](docs/OPEN-QUESTIONS.md), [knowledge for the next session](docs/KNOWLEDGE.md)
 - Research: [notification services](docs/research/2026-10-26-notification-services.md), [Heeler](docs/research/2026-10-26-heeler.md), [plugin models](docs/research/2026-10-26-plugin-models.md)
 - [Test-first records](docs/tdd/README.md)
 
