@@ -84,6 +84,9 @@
   "github.com/Exploded-views/yo-human/internal/store": {
     "statements": 87.2
   },
+  "github.com/Exploded-views/yo-human/internal/version": {
+    "statements": 100.0
+  },
   "github.com/Exploded-views/yo-human/tools/coverfloors": {
     "statements": 85.6
   },
