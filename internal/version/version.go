@@ -2,10 +2,7 @@
 // build info Go embeds when the linker set nothing.
 package version
 
-import (
-	"runtime/debug"
-	"strings"
-)
+import "runtime/debug"
 
 var (
 	// Version is the release version, or "dev" for an unversioned build.
@@ -34,7 +31,7 @@ func Info() (release, commit string) {
 		return Version, Commit
 	}
 	bi, ok := readBuildInfo()
-	if !ok || bi == nil {
+	if !ok {
 		return Version, Commit
 	}
 	if c := vcsCommit(bi); c != noCommit {
@@ -65,5 +62,5 @@ func vcsCommit(bi *debug.BuildInfo) string {
 	if modified {
 		rev += "-dirty"
 	}
-	return strings.TrimSpace(rev)
+	return rev
 }

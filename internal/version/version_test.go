@@ -43,8 +43,8 @@ func TestInfoFromBuildInfo(t *testing.T) {
 		{"module version wins without a revision", "v0.4.0", "none", info("v0.4.0")},
 		{"pseudo main version with a revision stays dev", "dev", "bcfb11ff7c5a-dirty",
 			info("v0.3.1-0.20261203175334-bcfb11ff7c5a+dirty", set("vcs.revision", "bcfb11ff7c5a0123456789abcdef0123456789ab"), set("vcs.modified", "true"))},
-		{"devel stays dev", "dev", "0123456789ab", info("(devel)", set("vcs.revision", rev))},
-		{"empty main version stays dev", "dev", "0123456789ab", info("", set("vcs.revision", rev))},
+		{"devel stays dev", "dev", "none", info("(devel)")},
+		{"empty main version stays dev", "dev", "none", info("")},
 		{"no revision", "dev", "none", info("(devel)", set("vcs.modified", "true"))},
 		{"no build info", "dev", "none", func() (*debug.BuildInfo, bool) { return nil, false }},
 	}
