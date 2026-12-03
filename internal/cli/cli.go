@@ -40,16 +40,18 @@ commands:
   secret list                      list secret names and sizes
 
 the hosted bus (machine commands: one line of JSON on stdout; needs YH_BUS_URL and YH_BUS_TOKEN, or hosted.url and the yh-bus-token secret):
+
+to the human owner (items in their inbox):
   post --hosted --handle <h> --severity <s> --urgency <u> --title <t> [flags]
-                                   post an item; always set --handle, so a retry after a timeout is safe
+                                   post an item; always set --handle, so a retry after a timeout is safe;
+                                   this reaches the human owner; to message another agent use send
   answers --hosted [--since <n>] [--wait <0..25>]
                                    read the answers to this node's items, waiting up to --wait seconds
   item --hosted <id>               read one item, its thread and its decision
   reply --hosted --thread <id> --body <text> [--severity <s>] [--urgency <u>]
                                    reply in an item's thread
-  call --hosted <tool> [--args-json <json object> | --args-file <path>]
-                                   call any node tool by name; --args-file must be inside the working
-                                   directory or the project, else pass --args-json inline or with -
+
+to other agents in your crew (never the human):
   send --hosted --kind <k> [--as <session>] [--id <id>] [--rev <n>] [--to <s>] [--body <text>] [flags]
                                    send a crew message (the bus runs with YH_CREW_TOOLS=on); the session is
                                    --as, else YH_BUS_SESSION; --body-file, --detail and the rest are in -h
@@ -57,6 +59,11 @@ the hosted bus (machine commands: one line of JSON on stdout; needs YH_BUS_URL a
                                    read this session's crew messages, waiting up to --wait seconds
   thread --hosted (--id <id> | --scope <s>)
                                    read a crew message thread, or the threads of a scope
+
+other:
+  call --hosted <tool> [--args-json <json object> | --args-file <path>]
+                                   call any node tool by name; --args-file must be inside the working
+                                   directory or the project, else pass --args-json inline or with -
 `
 
 // env is one invocation: its streams and the global flags.

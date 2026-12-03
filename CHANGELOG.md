@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Help (#97): the hosted-bus commands are grouped by who they reach (the human owner, other agents in the crew, other), and `post` says it reaches the human owner and to use `send` for another agent.
 - Perf re-measure (#106): a perf scenario that misses its budget is re-measured up to 2 times, with
   a 5s pause before each round, and fails (or warns, on a warn-only runner) only if all 3
   measurements miss; one within budget passes it. The log and `$GITHUB_STEP_SUMMARY` list the first value and every re-measure.
