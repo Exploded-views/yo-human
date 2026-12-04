@@ -146,15 +146,36 @@ func TestAResolveNoteWarnsOfAShortValueOnce(t *testing.T) {
 	expect(t, notes > 0, "no phone message carried the note, tide intact")
 }
 
-// Two short entries are warned of in name order, whatever order the file or the map gives.
+// A notify refused for a missing --confirm sends nothing and redacts nothing, so it prints no
+// short-value warning; with --json it leaves stderr empty.
+func TestARefusedConfirmGivesNoShortValueWarning(t *testing.T) {
+	s, fk := confirmSandbox(t)
+	s.do("tide\n", "secret", "set", "short-one").succeeds(t, "set a short value")
+	r := s.notify("page")
+	r.fails(t, "page without --confirm", ExitUsage, `level "page" needs --confirm page`)
+	expect(t, len(shortWarningLines(r.err)) == 0, "stderr = %q, want no short-value warning", r.err)
+	mustNotContain(t, "stderr", r.err, "short-one", "shorter than 12 bytes")
+	r = s.notify("page", "--dedup-key", "j", "--json")
+	expect(t, r.code == ExitUsage, "page --json without --confirm: %+v; want exit 64", r)
+	expect(t, r.err == "", "stderr = %q, want it empty under --json", r.err)
+	// Under --json a warning goes into the stdout object, not stderr, so check stdout too.
+	mustNotContain(t, "--json stdout", r.out, "short-one", "shorter than 12 bytes")
+	sentNothing(t, s, fk, "a refused confirm")
+}
+
+// Short entries are warned of in name order, whatever order the file or the map gives.
 func TestShortValueWarningsAreInNameOrder(t *testing.T) {
 	s, _ := notifySandbox(t)
-	s.do("abc1\n", "secret", "set", "zz-short").succeeds(t, "set zz-short")
-	s.do("abc2\n", "secret", "set", "aa-short").succeeds(t, "set aa-short")
-	want := []string{"aa-short", "zz-short"}
-	// Go's map order is random per run, so one run could pass by luck: repeat, each with a fresh
-	// run (and a fresh key, or the repeat is suppressed) that reloads the secrets.
-	for i := 0; i < 32; i++ {
+	for _, name := range []string{"y-short", "c-short", "a-short", "z-short", "b-short", "x-short"} {
+		s.do("abc1\n", "secret", "set", name).succeeds(t, "set "+name)
+	}
+	want := []string{"a-short", "b-short", "c-short", "x-short", "y-short", "z-short"}
+	// Go randomizes only where a map's iteration starts, so an unsorted list can still come out in
+	// name order by luck. The short names sort on both sides of the sandbox's own secrets
+	// (ntfy-topic, pd-critical), so of the 8 starting points only the one at a-short gives the
+	// wanted order: about 1 run in 8. Each pass is a fresh run (with a fresh key, or the repeat is
+	// suppressed) that reloads the secrets, so 8 passes miss an unsorted list about once in 1.7e7.
+	for i := 0; i < 8; i++ {
 		r := s.notify("page", "--dedup-key", fmt.Sprintf("order-%d", i))
 		expect(t, r.code == ExitOK, "notify %d: %+v", i, r)
 		var names []string

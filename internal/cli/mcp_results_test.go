@@ -54,7 +54,8 @@ func TestMCPNotifyQueuedIsNotAnError(t *testing.T) {
 	expect(t, s.entries("queue") > 0, "nothing was queued")
 }
 
-// Parity: notify through MCP and `notify --json` with the same flags give the same keys and status.
+// Parity: notify through MCP and `notify --json` with the same flags give the same object,
+// apart from exit, id and dedup_key.
 func TestMCPNotifyMatchesTheCLI(t *testing.T) {
 	s, _ := notifySandbox(t)
 	c := startMCP(t)

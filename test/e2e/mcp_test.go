@@ -126,6 +126,23 @@ func TestMCPStdoutIsOnlyJSONRPC(t *testing.T) {
 			t.Fatalf("stdout line %q is not a JSON-RPC 2.0 object (%v)", line, err)
 		}
 	}
+	// The third reply is the notify: not an error, exit 0 (read as a json.Number, as the SDK client
+	// does), and each fake got exactly one delivery.
+	dec := json.NewDecoder(strings.NewReader(lines[2]))
+	dec.UseNumber()
+	var reply struct {
+		Result struct {
+			IsError           bool           `json:"isError"`
+			StructuredContent map[string]any `json:"structuredContent"`
+		} `json:"result"`
+	}
+	must(t, dec.Decode(&reply))
+	if reply.Result.IsError || reply.Result.StructuredContent["exit"] != json.Number("0") {
+		t.Fatalf("tools/call reply %q, want isError false and structuredContent exit 0", lines[2])
+	}
+	for _, f := range sb.fakesAll() {
+		f.wantCount(t, 1)
+	}
 }
 
 // wantServerAndTools checks the server name and the four tools, in order.
