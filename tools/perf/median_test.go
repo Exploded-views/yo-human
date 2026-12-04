@@ -240,15 +240,17 @@ func TestPassingMedianScenarioPrintsNoSamples(t *testing.T) {
 	}
 }
 
-// A p95 scenario that fails prints what it always printed: no samples line, no median.
+// A p95 scenario that fails prints no median samples line; each miss adds only the probe line.
 func TestP95ScenarioFailureIsUnchanged(t *testing.T) {
+	stubProbe(t, probeResult{d: ms100(5)}, probeResult{d: ms100(5)}, probeResult{d: ms100(5)})
 	m := &medianPlan{samples: []time.Duration{ms100(31), ms100(31), ms100(31)}}
 	code, out := runMedian(t, heldBudgets, m, false)
-	want := "x: p95 31.0ms, budget 30ms (ci=false)\n" +
+	probeLine := "x: slowest samples 31.0ms, 31.0ms, 31.0ms; disk probe (4 KiB write+fsync) 5.0ms\n"
+	want := "x: p95 31.0ms, budget 30ms (ci=false)\n" + probeLine +
 		"re-measuring 1 over-budget scenario(s) after a 5s pause\n" +
-		"x: over budget, re-measure 1/2: p95 31.0ms (still over budget)\n" +
+		"x: over budget, re-measure 1/2: p95 31.0ms (still over budget)\n" + probeLine +
 		"re-measuring 1 over-budget scenario(s) after a 5s pause\n" +
-		"x: over budget, re-measure 2/2: p95 31.0ms (still over budget)\n" +
+		"x: over budget, re-measure 2/2: p95 31.0ms (still over budget)\n" + probeLine +
 		"x: p95 31.0ms > budget 30.0ms; first measurement p95 31.0ms; re-measures p95 31.0ms, 31.0ms\n"
 	if code != 1 || out != want {
 		t.Errorf("exit %d, output %q; want exactly %q", code, out, want)
