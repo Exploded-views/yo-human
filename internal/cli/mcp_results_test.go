@@ -187,7 +187,7 @@ func TestMCPWorksWithTheSDKClient(t *testing.T) {
 		t.Fatalf("CallTool levels = %+v (%v), want a result without isError", res, err)
 	}
 	sc, _ := res.StructuredContent.(map[string]any)
-	if sc["exit"] != float64(0) {
+	if sc["exit"] != json.Number("0") {
 		t.Fatalf("structuredContent = %v, want exit 0", sc)
 	}
 	wantSDKSkill(t, ctx, cs)

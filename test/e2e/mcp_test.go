@@ -52,7 +52,7 @@ func TestMCPDeliversThroughTheBinary(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CallTool notify: %v", err)
 	}
-	wantNotifyResult(t, res, 0, "delivered")
+	wantNotifyResult(t, res, "0", "delivered")
 	sb.ntfy.wantCount(t, 1)
 	sb.bark.wantCount(t, 1)
 	sb.pd.wantCount(t, 1)
@@ -70,7 +70,7 @@ func TestMCPQueuedWhenTheFakesAreDown(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CallTool notify: %v", err)
 	}
-	wantNotifyResult(t, res, 75, "queued")
+	wantNotifyResult(t, res, "75", "queued")
 	sc, _ := res.StructuredContent.(map[string]any)
 	next, _ := sc["next"].(map[string]any)
 	if do, _ := next["do"].(string); do == "" {
@@ -92,7 +92,7 @@ func TestMCPConfirmRefusalIsAnError(t *testing.T) {
 		t.Fatalf("CallTool notify: %v", err)
 	}
 	sc, _ := res.StructuredContent.(map[string]any)
-	if !res.IsError || sc["exit"] != float64(64) {
+	if !res.IsError || sc["exit"] != json.Number("64") {
 		t.Fatalf("notify result = %+v (structured %v), want isError and exit 64", res, sc)
 	}
 	for _, f := range sb.fakesAll() {
@@ -167,7 +167,7 @@ func wantSkillResource(ctx context.Context, t *testing.T, cs *mcp.ClientSession)
 }
 
 // wantNotifyResult checks the structured exit and status, and that isError is false.
-func wantNotifyResult(t *testing.T, res *mcp.CallToolResult, exit float64, status string) {
+func wantNotifyResult(t *testing.T, res *mcp.CallToolResult, exit json.Number, status string) {
 	t.Helper()
 	sc, _ := res.StructuredContent.(map[string]any)
 	if res.IsError || sc["exit"] != exit || sc["status"] != status {
