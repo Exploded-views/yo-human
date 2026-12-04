@@ -57,7 +57,7 @@ func cmdMCP(e *env, args []string) int {
 	}
 	server := mcpstdio.Server{
 		Name:         "yo-human",
-		Version:      version.Version,
+		Version:      version.Release(),
 		Instructions: mcpInstructions,
 		Tools:        mcpTools,
 		Call:         mcpCall,

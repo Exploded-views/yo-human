@@ -45,7 +45,7 @@ func (s *service) servers(b *bus.Bus) (duet, node, empty *mcp.Server) {
 }
 
 func newServer(instructions string) *mcp.Server {
-	srv := mcp.NewServer(&mcp.Implementation{Name: "yo-human-hosted", Version: version.Version}, &mcp.ServerOptions{Instructions: instructions})
+	srv := mcp.NewServer(&mcp.Implementation{Name: "yo-human-hosted", Version: version.Release()}, &mcp.ServerOptions{Instructions: instructions})
 	srv.AddReceivingMiddleware(schemaErrors)
 	return srv
 }

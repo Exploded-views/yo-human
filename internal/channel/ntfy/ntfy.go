@@ -41,7 +41,7 @@ var caps = channel.Capabilities{
 }
 
 // NewType returns the ntfy channel type whose user agent is yo-human/<version>. The caller passes
-// version.Version: depguard keeps a channel from importing internal/version itself.
+// version.Release(): depguard keeps a channel from importing internal/version itself.
 func NewType(version string) channel.Type {
 	return channel.Type{
 		Name:           "ntfy",

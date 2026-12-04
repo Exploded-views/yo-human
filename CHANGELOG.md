@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   link-time values (a source build, `go install`) names its commit from Go's build info (12 hex
   digits, `-dirty` if modified) instead of `none`, and a `go install module@vX` build reports its
   module version. Release builds are unchanged. `yo-human-hosted version` does the same.
+- The MCP serverInfo version (`yo-human mcp` and the hosted bus) and the channels' User-Agent now
+  report the same release as `yo-human version`, not the raw link-time value (#98 follow-up).
 
 ### Changed
 
