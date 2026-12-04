@@ -22,10 +22,11 @@ var pause = time.Sleep
 // rounds: each round pauses once, then re-measures, in order, each scenario still over budget. A
 // scenario that passes a re-measure drops out; one still over after remeasureTimes fails. It returns
 // the samples each scenario is judged by plus, for each scenario that missed, its statistic from the
-// first measurement and then from each re-measure.
+// first measurement and then from each re-measure. After each over-budget measurement it prints the 3
+// slowest samples and a disk probe line, and keeps the probe results for the step summary.
 func measureAll(stdout, stderr io.Writer, scs []Scenario, b Budgets, ci bool, measure measureFunc) (map[string][]time.Duration, map[string][]time.Duration, error) {
 	r := &remeasurer{stdout: stdout, stderr: stderr, b: b, ci: ci, measure: measure,
-		results: map[string][]time.Duration{}, history: map[string][]time.Duration{}}
+		results: map[string][]time.Duration{}, history: map[string][]time.Duration{}, probes: map[string][]string{}}
 	var missed []Scenario
 	for _, s := range scs {
 		bud := b.Budgets[s.Name]
@@ -37,6 +38,7 @@ func measureAll(stdout, stderr io.Writer, scs []Scenario, b Budgets, ci bool, me
 		_, _ = fmt.Fprintf(stdout, "%s: %s %s, budget %dms (ci=%t)\n", s.Name, bud.Stat(), ms(bud.Of(samples)), b.effective(s.Name, ci).Ms(), ci)
 		r.results[s.Name] = samples
 		if OverBudget(s.Name, samples, b, ci) {
+			r.diagnose(s.Name, samples)
 			r.history[s.Name] = []time.Duration{bud.Of(samples)}
 			missed = append(missed, s)
 		}
@@ -55,6 +57,7 @@ type remeasurer struct {
 	measure        measureFunc
 	results        map[string][]time.Duration
 	history        map[string][]time.Duration
+	probes         map[string][]string // each over-budget measurement's disk probe result, per scenario
 }
 
 func (r *remeasurer) run(missed []Scenario) error {
@@ -92,15 +95,26 @@ func (r *remeasurer) once(s Scenario, i int) (bool, error) {
 	over := OverBudget(s.Name, samples, r.b, r.ci)
 	v := bud.Of(samples)
 	_, _ = fmt.Fprintf(r.stdout, "%s: over budget, re-measure %d/%d: %s %s (%s)\n", s.Name, i, remeasureTimes, bud.Stat(), ms(v), remeasureVerdict(over))
+	if over {
+		r.diagnose(s.Name, samples)
+	}
 	r.history[s.Name] = append(r.history[s.Name], v)
 	r.results[s.Name] = samples
 	return over, nil
 }
 
+// diagnose prints the slowest samples and a disk probe for an over-budget measurement of name, and
+// records the probe result for the step summary. A probe error is reported, never fatal.
+func (r *remeasurer) diagnose(name string, samples []time.Duration) {
+	line, res := probeLine(name, samples)
+	_, _ = fmt.Fprintln(r.stdout, line)
+	r.probes[name] = append(r.probes[name], res)
+}
+
 func (r *remeasurer) summarize(s Scenario, stillOver bool) {
 	h := r.history[s.Name]
 	warnOnly := r.ci && r.b.Runners[runnerGOOS].WarnOnly
-	if err := appendSummary(os.Getenv("GITHUB_STEP_SUMMARY"), s.Name, r.b.effective(s.Name, r.ci), h[0], h[1:], stillOver, warnOnly); err != nil {
+	if err := appendSummary(os.Getenv("GITHUB_STEP_SUMMARY"), s.Name, r.b.effective(s.Name, r.ci), h[0], h[1:], r.probes[s.Name], stillOver, warnOnly); err != nil {
 		_, _ = fmt.Fprintln(r.stderr, "perf: step summary:", err)
 	}
 }
@@ -123,8 +137,9 @@ func msList(ds []time.Duration) string {
 
 // appendSummary adds one Markdown line about a re-measured scenario to the file at path, which is
 // $GITHUB_STEP_SUMMARY: the first value, every re-measure value, and the outcome. An empty path
-// writes nothing. On a warn-only runner a miss that stands is a warning, not a failure.
-func appendSummary(path, name string, bud Budget, first time.Duration, again []time.Duration, stillOver, warnOnly bool) error {
+// writes nothing. On a warn-only runner a miss that stands is a warning, not a failure. The line ends
+// with "; disk probes P1, P2, ..." naming each over-budget measurement's disk probe, when there are any.
+func appendSummary(path, name string, bud Budget, first time.Duration, again []time.Duration, probes []string, stillOver, warnOnly bool) error {
 	if path == "" {
 		return nil
 	}
@@ -138,6 +153,9 @@ func appendSummary(path, name string, bud Budget, first time.Duration, again []t
 		outcome = fmt.Sprintf("warned: over budget on all %d re-measures too", remeasureTimes)
 	case stillOver:
 		outcome = fmt.Sprintf("FAILED: over budget on all %d re-measures too", remeasureTimes)
+	}
+	if len(probes) > 0 {
+		outcome += "; disk probes " + strings.Join(probes, ", ")
 	}
 	_, werr := fmt.Fprintf(f, "- perf `%s`: first %s %s, re-measures %s %s, budget %dms: %s\n", name, bud.Stat(), ms(first), bud.Stat(), msList(again), bud.Ms(), outcome)
 	if cerr := f.Close(); werr == nil {
