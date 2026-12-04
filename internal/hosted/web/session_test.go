@@ -66,7 +66,7 @@ func mustOK(t *testing.T, cs *mcp.ClientSession, name string, args any) obj {
 		t.Fatalf("%s: %v", name, err)
 	}
 	m := structured(t, res)
-	if res.IsError || m["v"] != float64(1) || m["error"] != nil {
+	if res.IsError || m["v"] != json.Number("1") || m["error"] != nil {
 		t.Fatalf("%s: isError=%v result=%v, want a v 1 success", name, res.IsError, m)
 	}
 	assertTextIsStructured(t, name, res, m)
@@ -106,7 +106,7 @@ func mustFail(t *testing.T, cs *mcp.ClientSession, name string, args any, code s
 	}
 	m := structured(t, res)
 	e, _ := m["error"].(obj)
-	if !res.IsError || m["v"] != float64(1) || e == nil || e["code"] != code {
+	if !res.IsError || m["v"] != json.Number("1") || e == nil || e["code"] != code {
 		t.Fatalf("%s: isError=%v result=%v, want a v 1 error with code %s", name, res.IsError, m, code)
 	}
 	for _, k := range []string{"what", "valid", "fix"} {

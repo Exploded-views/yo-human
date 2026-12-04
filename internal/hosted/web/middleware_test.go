@@ -12,10 +12,16 @@ import (
 
 func TestNoTokenGets401WithResourceMetadata(t *testing.T) {
 	h := newHarness(t)
-	want := `Bearer resource_metadata="https://bus.example.com/.well-known/oauth-protected-resource/mcp"`
+	const meta = `resource_metadata="https://bus.example.com/.well-known/oauth-protected-resource/mcp"`
+	// A bad token's challenge names the error (RFC 6750 section 3.1); the no-token one does not.
 	var first string
-	for name, tok := range map[string]string{"no token": "", "an unknown token": h.node + "x", "a malformed token": "not-a-token"} {
-		resp, body := h.do(h.h.MCP, mcpPost(tok))
+	for name, c := range map[string]struct{ tok, want string }{
+		"no token":          {"", `Bearer ` + meta},
+		"an unknown token":  {h.node + "x", `Bearer error="invalid_token", ` + meta},
+		"a malformed token": {"not-a-token", `Bearer error="invalid_token", ` + meta},
+	} {
+		want := c.want
+		resp, body := h.do(h.h.MCP, mcpPost(c.tok))
 		if resp.StatusCode != http.StatusUnauthorized || resp.Header.Get("WWW-Authenticate") != want {
 			t.Errorf("%s: %d, WWW-Authenticate %q, want 401 and %q", name, resp.StatusCode, resp.Header.Get("WWW-Authenticate"), want)
 		}

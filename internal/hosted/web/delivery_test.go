@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -23,7 +24,7 @@ func TestInboxAndItemShowDeliveryOnlyWhileItIsNotHealthy(t *testing.T) {
 	eq(t, "raising the flag", h.d.Tx(ctx, func(x bus.Tx) error {
 		return x.PutBrokenFlag(bus.BrokenFlag{Raised: true, Since: since, Status: 401})
 	}), error(nil))
-	want := obj{"broken": true, "since": "2026-10-28T09:00:00Z", "status": float64(401), "failed": float64(0), "pending": float64(0)}
+	want := obj{"broken": true, "since": "2026-10-28T09:00:00Z", "status": json.Number("401"), "failed": json.Number("0"), "pending": json.Number("0")}
 	for _, call := range []struct {
 		tool string
 		args obj
