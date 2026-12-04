@@ -41,7 +41,7 @@ commands:
 
 the hosted bus (machine commands: one line of JSON on stdout; needs YH_BUS_URL and YH_BUS_TOKEN, or hosted.url and the yh-bus-token secret):
 
-to the human owner (items in their inbox):
+with the human owner (items in their inbox):
   post --hosted --handle <h> --severity <s> --urgency <u> --title <t> [flags]
                                    post an item; always set --handle, so a retry after a timeout is safe;
                                    this reaches the human owner; to message another agent use send
@@ -62,7 +62,8 @@ to other agents in your crew (never the human):
 
 other:
   call --hosted <tool> [--args-json <json object> | --args-file <path>]
-                                   call any node tool by name; --args-file must be inside the working
+                                   call any node tool by name; it reaches whatever that tool reaches, so it
+                                   is not a neutral path; --args-file must be inside the working
                                    directory or the project, else pass --args-json inline or with -
 `
 

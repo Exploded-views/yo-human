@@ -146,15 +146,33 @@ func TestAResolveNoteWarnsOfAShortValueOnce(t *testing.T) {
 	expect(t, notes > 0, "no phone message carried the note, tide intact")
 }
 
+// A notify refused for a missing --confirm sends nothing and redacts nothing, so it prints no
+// short-value warning; with --json it leaves stderr empty.
+func TestARefusedConfirmGivesNoShortValueWarning(t *testing.T) {
+	s, fk := confirmSandbox(t)
+	s.do("tide\n", "secret", "set", "short-one").succeeds(t, "set a short value")
+	r := s.notify("page")
+	r.fails(t, "page without --confirm", ExitUsage, `level "page" needs --confirm page`)
+	expect(t, len(shortWarningLines(r.err)) == 0, "stderr = %q, want no short-value warning", r.err)
+	mustNotContain(t, "stderr", r.err, "short-one", "shorter than 12 bytes")
+	r = s.notify("page", "--dedup-key", "j", "--json")
+	expect(t, r.code == ExitUsage, "page --json without --confirm: %+v; want exit 64", r)
+	expect(t, r.err == "", "stderr = %q, want it empty under --json", r.err)
+	sentNothing(t, s, fk, "a refused confirm")
+}
+
 // Two short entries are warned of in name order, whatever order the file or the map gives.
 func TestShortValueWarningsAreInNameOrder(t *testing.T) {
 	s, _ := notifySandbox(t)
-	s.do("abc1\n", "secret", "set", "zz-short").succeeds(t, "set zz-short")
-	s.do("abc2\n", "secret", "set", "aa-short").succeeds(t, "set aa-short")
-	want := []string{"aa-short", "zz-short"}
+	for _, name := range []string{"c-short", "e-short", "a-short", "d-short", "b-short", "f-short"} {
+		s.do("abc1\n", "secret", "set", name).succeeds(t, "set "+name)
+	}
+	want := []string{"a-short", "b-short", "c-short", "d-short", "e-short", "f-short"}
 	// Go's map order is random per run, so one run could pass by luck: repeat, each with a fresh
-	// run (and a fresh key, or the repeat is suppressed) that reloads the secrets.
-	for i := 0; i < 32; i++ {
+	// run (and a fresh key, or the repeat is suppressed) that reloads the secrets. Six entries
+	// come out sorted by luck once in 720 runs, so eight passes miss an unsorted list with
+	// odds near 1 in 10^22.
+	for i := 0; i < 8; i++ {
 		r := s.notify("page", "--dedup-key", fmt.Sprintf("order-%d", i))
 		expect(t, r.code == ExitOK, "notify %d: %+v", i, r)
 		var names []string

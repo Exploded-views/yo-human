@@ -100,7 +100,7 @@ the levels, exit codes and `--json` objects are the same (the exit code is in `e
 `yo-human://skills/reaching-your-human` (text/markdown), for clients without a skill system.
 Name a config file with `YO_HUMAN_CONFIG` in the server's environment:
 `mcp` refuses `--config`. A long-lived `mcp` process recovers an in-flight entry that an earlier
-store error left behind only after the stale bound (about ten minutes); a restart recovers it at
+store error left behind only after the stale bound (at least ten minutes); a restart recovers it at
 once.
 
 ## Build from source

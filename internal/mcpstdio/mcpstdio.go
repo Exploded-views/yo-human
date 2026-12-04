@@ -55,7 +55,8 @@ type Resource struct{ URI, Name, Description, MIMEType, Text string }
 // Server describes what Serve offers.
 type Server struct {
 	Name, Version, Instructions string
-	// Tools is called on every tools/list and tools/call, so descriptions are live.
+	// Tools is called on every tools/list, and on every tools/call when Call is nil,
+	// so descriptions are live.
 	// A nil Tools means no tools.
 	Tools func() []Tool
 	// Call, when set, runs the tool a tools/call names, without calling Tools. It reports

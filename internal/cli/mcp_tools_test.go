@@ -217,6 +217,22 @@ func TestMCPDescriptionFollowsTheConfig(t *testing.T) {
 	}
 }
 
+// YO_HUMAN_CONFIG names the config the MCP tools read: a level only that file defines shows in the
+// levels tool and in the notify description, and the default config's levels do not need to.
+func TestMCPReadsYoHumanConfig(t *testing.T) {
+	s, _ := notifySandbox(t)
+	other := write(t, s.ownConfig("other.yaml"), strings.Replace(notifyConfigBody,
+		"  - name: night\n", "  - name: only-in-other\n    use_when: \"from the env file\"\n    send:\n      - { channel: phone, interruption: passive }\n  - name: night\n", 1))
+	mustNotContain(t, "default config", notifyConfigBody, "only-in-other")
+	t.Setenv("YO_HUMAN_CONFIG", other)
+	c := startMCP(t)
+	c.initialize()
+	r := c.call("levels", map[string]any{})
+	wantResult(t, "levels under YO_HUMAN_CONFIG", r, ExitOK, false)
+	mustContain(t, "levels", r.raw, "only-in-other")
+	mustContain(t, "notify description", descriptionOf(t, c), "only-in-other", "from the env file")
+}
+
 // No secret value and no secret name appears in tools/list, levels or status output.
 func TestMCPLeaksNoSecretValueOrName(t *testing.T) {
 	notifySandbox(t)
