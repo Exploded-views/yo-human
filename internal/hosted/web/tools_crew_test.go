@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -39,10 +40,11 @@ func TestSendToolStoresAndReports(t *testing.T) {
 	cs := h.session(h.node)
 	out := mustOK(t, cs, "send", taskArgs("a", "aa-1", "b"))
 	eq(t, "outcome", out["outcome"], "created")
-	has(t, "message", at(out, "message").(obj), obj{"writer": "a", "id": "aa-1", "rev": float64(1), "kind": "task", "to": "b",
+	has(t, "message", at(out, "message").(obj), obj{"writer": "a", "id": "aa-1", "rev": json.Number("1"), "kind": "task", "to": "b",
 		"crew": "crew", "by": "a", "via": "", "needs": "none", "scope": "repo#1", "state": "open", "body": "do the thing",
 		"due": "2026-10-28T10:30:00Z", "eta": "2026-10-28T11:30:00Z", "re": "", "dep": "", "sup": "", "model": "", "class": "", "detail": ""})
-	if seq, _ := at(out, "message", "seq").(float64); seq < 1 {
+	seqNum, _ := at(out, "message", "seq").(json.Number)
+	if seq, err := seqNum.Int64(); err != nil || seq < 1 {
 		t.Errorf("seq = %v", at(out, "message", "seq"))
 	}
 	if s, _ := at(out, "message", "created").(string); s == "" {
@@ -52,7 +54,7 @@ func TestSendToolStoresAndReports(t *testing.T) {
 	rev2 := forge(taskArgs("a", "aa-1", "b"), obj{"rev": 2, "body": "new words"})
 	eq(t, "rev 2", mustOK(t, cs, "send", rev2)["outcome"], "superseded")
 	short := mustOK(t, cs, "send", shortArgs("ack", "b", "aa-1@2", "got it"))
-	has(t, "short", at(short, "message").(obj), obj{"kind": "ack", "id": "", "rev": float64(0), "to": "a", "state": "", "due": ""})
+	has(t, "short", at(short, "message").(obj), obj{"kind": "ack", "id": "", "rev": json.Number("0"), "to": "a", "state": "", "due": ""})
 	mustOK(t, cs, "send", shortArgs("blocked", "b", "aa-1@2", "waiting"))
 }
 
@@ -124,12 +126,13 @@ func TestInboxToolReadsAndAcks(t *testing.T) {
 	eq(t, "messages", len(got["messages"].([]any)), 2)
 	eq(t, "first id", at(got, "messages", 0, "id"), "aa-1")
 	next := got["next"]
-	if n, _ := next.(float64); n < 2 {
+	nextNum, _ := next.(json.Number)
+	if n, err := nextNum.Int64(); err != nil || n < 2 {
 		t.Fatalf("next = %v", next)
 	}
 	eq(t, "resume is the seq to carry on from", got["resume"], next)
 	filtered := mustOK(t, cs, "inbox", obj{"reader": "b", "since": 0, "scope": "repo#1"})
-	eq(t, "a filtered read's next and resume", []any{filtered["next"], filtered["resume"]}, []any{float64(0), next})
+	eq(t, "a filtered read's next and resume", []any{filtered["next"], filtered["resume"]}, []any{json.Number("0"), next})
 	eq(t, "a second read", len(mustOK(t, cs, "inbox", obj{"reader": "b"})["messages"].([]any)), 2) // reading moves nothing
 	after := mustOK(t, cs, "inbox", obj{"reader": "b", "ack": at(got, "messages", 0, "seq")})
 	eq(t, "after an ack", len(after["messages"].([]any)), 1)
@@ -202,8 +205,8 @@ func TestThreadTool(t *testing.T) {
 	eq(t, "reply kind", at(got, "threads", 0, "replies", 0, "kind"), "ack")
 	byScope := mustOK(t, cs, "thread", obj{"scope": "repo#1"})
 	eq(t, "by scope", len(byScope["threads"].([]any)), 1)
-	eq(t, "by scope: replies and reply_count", []any{at(byScope, "threads", 0, "replies"), at(byScope, "threads", 0, "reply_count")}, []any{[]any{}, float64(1)})
-	eq(t, "by id: reply_count", at(got, "threads", 0, "reply_count"), float64(1))
+	eq(t, "by scope: replies and reply_count", []any{at(byScope, "threads", 0, "replies"), at(byScope, "threads", 0, "reply_count")}, []any{[]any{}, json.Number("1")})
+	eq(t, "by id: reply_count", at(got, "threads", 0, "reply_count"), json.Number("1"))
 	eq(t, "an unused scope is an empty list", mustOK(t, cs, "thread", obj{"scope": "none"})["threads"], []any{})
 	mustFail(t, cs, "thread", obj{"id": "aa-9"}, "not_found")
 	mustFail(t, h.session(h.other), "thread", obj{"id": "aa-1"}, "not_found") // another crew's id

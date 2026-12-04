@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -15,7 +16,7 @@ func TestDuetRecordApprovalReturnsLinkNeverResolves(t *testing.T) {
 	it := h.seed(nodeP, mergeApproval("m7"))
 	out := mustOK(t, h.session(h.duet), "record_approval", obj{"item_id": it.ID, "revision": it.Revision, "decision": "approve",
 		"text": "yes, merge it", "human_ts": humanTS})
-	eq(t, "result", out, obj{"v": float64(1), "resolved": false, "approval_url": "https://approve.example.com/approve/" + it.ID + "?rev=1"})
+	eq(t, "result", out, obj{"v": json.Number("1"), "resolved": false, "approval_url": "https://approve.example.com/approve/" + it.ID + "?rev=1"})
 	view, err := h.b.Item(ctx, duetP, it.ID)
 	eq(t, "item state, decision and error", []any{view.Item.State, view.Decision, err}, []any{bus.StateOpen, (*bus.Record)(nil), error(nil)})
 	var relays []bus.Relay
@@ -80,7 +81,7 @@ func TestDuetReadTools(t *testing.T) {
 	eq(t, "question group length", len(at(inbox, "groups", "question").([]any)), 1)
 	sum := at(inbox, "groups", "question", 0).(obj)
 	has(t, "summary", sum, obj{"id": q.ID, "handle": "q1", "from": "ci-1", "swarm": "crew", "severity": "normal", "title": "Which port?",
-		"revision": float64(1), "untrusted": false, "kind": "question", "urgency": "digest"})
+		"revision": json.Number("1"), "untrusted": false, "kind": "question", "urgency": "digest"})
 	for _, k := range []string{"summary", "created", "link", "last_seq"} {
 		eq(t, "summary has "+k, sum[k] != nil, true)
 	}

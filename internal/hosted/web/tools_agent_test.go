@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -16,7 +17,7 @@ func TestNodeWriteTools(t *testing.T) {
 	draft := obj{"kind": "question", "severity": "normal", "handle": "q1", "title": "Which port?", "action": "none", "urgency": "digest"}
 	posted := mustOK(t, cs, "post", draft)
 	eq(t, "outcome", posted["outcome"], "created")
-	has(t, "item", at(posted, "item").(obj), obj{"to": "human", "swarm": "crew", "from": "ci-1", "revision": float64(1)})
+	has(t, "item", at(posted, "item").(obj), obj{"to": "human", "swarm": "crew", "from": "ci-1", "revision": json.Number("1")})
 	eq(t, "a repeat post, naming the owner", mustOK(t, cs, "post", forge(draft, obj{"to": "human"}))["outcome"], "unchanged")
 	mustFail(t, cs, "post", forge(draft, obj{"to": "crew", "handle": "q2"}), "invalid")
 
@@ -43,7 +44,7 @@ func TestNodeReadTools(t *testing.T) {
 	mustOK(t, duet, "record_answer", obj{"item_id": q.ID, "revision": 1, "text": "use 8080", "human_ts": humanTS})
 	got := mustOK(t, cs, "answers", obj{})
 	eq(t, "event count", len(got["events"].([]any)), 1)
-	has(t, "event", at(got, "events", 0).(obj), obj{"type": "answer_recorded", "item_id": q.ID, "handle": "q1", "revision": float64(1)})
+	has(t, "event", at(got, "events", 0).(obj), obj{"type": "answer_recorded", "item_id": q.ID, "handle": "q1", "revision": json.Number("1")})
 	eq(t, "event record text", at(got, "events", 0, "record", "text"), "use 8080")
 	again := mustOK(t, cs, "answers", obj{"since": got["next"]})
 	eq(t, "answers after next", []any{again["events"], again["next"]}, []any{[]any{}, got["next"]})
