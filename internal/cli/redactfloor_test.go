@@ -158,20 +158,23 @@ func TestARefusedConfirmGivesNoShortValueWarning(t *testing.T) {
 	r = s.notify("page", "--dedup-key", "j", "--json")
 	expect(t, r.code == ExitUsage, "page --json without --confirm: %+v; want exit 64", r)
 	expect(t, r.err == "", "stderr = %q, want it empty under --json", r.err)
+	// Under --json a warning goes into the stdout object, not stderr, so check stdout too.
+	mustNotContain(t, "--json stdout", r.out, "short-one", "shorter than 12 bytes")
 	sentNothing(t, s, fk, "a refused confirm")
 }
 
-// Two short entries are warned of in name order, whatever order the file or the map gives.
+// Short entries are warned of in name order, whatever order the file or the map gives.
 func TestShortValueWarningsAreInNameOrder(t *testing.T) {
 	s, _ := notifySandbox(t)
-	for _, name := range []string{"c-short", "e-short", "a-short", "d-short", "b-short", "f-short"} {
+	for _, name := range []string{"y-short", "c-short", "a-short", "z-short", "b-short", "x-short"} {
 		s.do("abc1\n", "secret", "set", name).succeeds(t, "set "+name)
 	}
-	want := []string{"a-short", "b-short", "c-short", "d-short", "e-short", "f-short"}
-	// Go's map order is random per run, so one run could pass by luck: repeat, each with a fresh
-	// run (and a fresh key, or the repeat is suppressed) that reloads the secrets. Six entries
-	// come out sorted by luck once in 720 runs, so eight passes miss an unsorted list with
-	// odds near 1 in 10^22.
+	want := []string{"a-short", "b-short", "c-short", "x-short", "y-short", "z-short"}
+	// Go randomizes only where a map's iteration starts, so an unsorted list can still come out in
+	// name order by luck. The short names sort on both sides of the sandbox's own secrets
+	// (ntfy-topic, pd-critical), so of the 8 starting points only the one at a-short gives the
+	// wanted order: about 1 run in 8. Each pass is a fresh run (with a fresh key, or the repeat is
+	// suppressed) that reloads the secrets, so 8 passes miss an unsorted list about once in 1.7e7.
 	for i := 0; i < 8; i++ {
 		r := s.notify("page", "--dedup-key", fmt.Sprintf("order-%d", i))
 		expect(t, r.code == ExitOK, "notify %d: %+v", i, r)

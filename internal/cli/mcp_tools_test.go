@@ -217,8 +217,8 @@ func TestMCPDescriptionFollowsTheConfig(t *testing.T) {
 	}
 }
 
-// YO_HUMAN_CONFIG names the config the MCP tools read: a level only that file defines shows in the
-// levels tool and in the notify description, and the default config's levels do not need to.
+// The MCP tools read the config YO_HUMAN_CONFIG names: a level that only that file defines (the
+// default config lacks it) shows in the levels tool and in the notify description.
 func TestMCPReadsYoHumanConfig(t *testing.T) {
 	s, _ := notifySandbox(t)
 	other := write(t, s.ownConfig("other.yaml"), strings.Replace(notifyConfigBody,
