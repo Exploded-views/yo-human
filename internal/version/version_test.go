@@ -32,6 +32,30 @@ func TestInfoKeepsLinkerValuesWithoutReadingBuildInfo(t *testing.T) {
 	}
 }
 
+func TestReleaseIsInfosRelease(t *testing.T) {
+	cases := []struct {
+		name, ver, commit, want string
+		fn                      func() (*debug.BuildInfo, bool)
+	}{
+		{"link-time values", "v1.2.3", "abc123def456", "v1.2.3", info("(devel)")},
+		{"checkout with vcs revision", "dev", "none", "dev", info("(devel)", set("vcs.revision", rev))},
+		{"go install module version", "dev", "none", "v1.2.3", info("v1.2.3")},
+		{"no build info", "dev", "none", "dev", func() (*debug.BuildInfo, bool) { return nil, false }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			seam(t, tc.ver, tc.commit, tc.fn)
+			wantRelease, _ := Info()
+			if wantRelease != tc.want {
+				t.Fatalf("test table: Info() release = %q, want %q", wantRelease, tc.want)
+			}
+			if got := Release(); got != wantRelease {
+				t.Fatalf("Release() = %q; want Info's release %q", got, wantRelease)
+			}
+		})
+	}
+}
+
 func TestInfoFromBuildInfo(t *testing.T) {
 	cases := []struct {
 		name, release, commit string

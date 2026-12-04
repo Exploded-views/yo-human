@@ -43,6 +43,11 @@ func Info() (release, commit string) {
 	return Version, Commit
 }
 
+// Release is the release Info reports. RED stub: it returns Version unchanged.
+func Release() string {
+	return Version
+}
+
 // vcsCommit names the commit in bi, or "none" when bi records no revision.
 func vcsCommit(bi *debug.BuildInfo) string {
 	var rev string
