@@ -24,7 +24,7 @@ var clockHook func() time.Time
 
 // channelTypes is every channel type the binary knows. Only internal/channel/registry names them.
 func channelTypes() channel.Registry {
-	reg := registry.New(version.Version)
+	reg := registry.New(version.Release())
 	if registryHook != nil {
 		registryHook(reg)
 	}

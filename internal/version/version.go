@@ -43,6 +43,13 @@ func Info() (release, commit string) {
 	return Version, Commit
 }
 
+// Release is the release Info reports. It is what every surface other than the version commands
+// reports as the version (the MCP serverInfo, the channel user agent).
+func Release() string {
+	release, _ := Info()
+	return release
+}
+
 // vcsCommit names the commit in bi, or "none" when bi records no revision.
 func vcsCommit(bi *debug.BuildInfo) string {
 	var rev string
