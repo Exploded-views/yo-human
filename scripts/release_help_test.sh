@@ -37,6 +37,10 @@ printf "  thread --hosted (--id <id>)      read a crew thread\n"'
 fake good "$full"
 fake nothread '[ "$1" = help ] || exit 64
 printf "commands:\n  version  print the version\n  send --hosted  send\n  inbox --hosted  read\n"'
+fake nosend '[ "$1" = help ] || exit 64
+printf "commands:\n  version  print the version\n  inbox --hosted  read\n  thread --hosted  read\n"'
+fake noinbox '[ "$1" = help ] || exit 64
+printf "commands:\n  version  print the version\n  send --hosted  send\n  thread --hosted  read\n"'
 fake prose '[ "$1" = help ] || exit 64
 printf "commands:\n  post --hosted  post an item; to message another agent use send, then read the inbox and thread\n"'
 fake broken "$full
@@ -44,8 +48,12 @@ exit 3"
 fake empty 'exit 0'
 
 want "a help that lists all three" 0 sh "$root/scripts/release_help.sh" "$t/good/yo-human"
-want "thread is missing" 1 sh "$root/scripts/release_help.sh" "$t/nothread/yo-human"
-grep -q thread "$t/out" || { echo "FAIL the report does not name the missing command thread"; fails=$((fails + 1)); }
+# Each command missing alone fails, and the report names it after "does not list:" (the path
+# holds the word too, so a bare search for it would prove nothing).
+for cmd in send inbox thread; do
+  want "$cmd is missing" 1 sh "$root/scripts/release_help.sh" "$t/no$cmd/yo-human"
+  grep -q "does not list: $cmd\$" "$t/out" || { echo "FAIL the report does not name the missing command $cmd"; fails=$((fails + 1)); }
+done
 want "named only in prose" 1 sh "$root/scripts/release_help.sh" "$t/prose/yo-human"
 want "help exits non-zero" 2 sh "$root/scripts/release_help.sh" "$t/broken/yo-human"
 want "an empty help" 1 sh "$root/scripts/release_help.sh" "$t/empty/yo-human"
@@ -57,12 +65,17 @@ tar -czf "$t/good.tar.gz" -C "$t/good" yo-human
 tar -czf "$t/nothread.tar.gz" -C "$t/nothread" yo-human
 want "an archive whose binary lists all three" 0 sh "$root/scripts/release_help.sh" "$t/good.tar.gz"
 want "an archive whose binary lacks thread" 1 sh "$root/scripts/release_help.sh" "$t/nothread.tar.gz"
+printf 'not a tarball\n' >"$t/bad.tar.gz"
+want "an archive tar cannot unpack" 2 sh "$root/scripts/release_help.sh" "$t/bad.tar.gz"
 
-# The wiring: smoke checks the built binary and release-check the host's release archive.
+# The wiring: smoke checks the built binary and release-check the host's release archive; CI's
+# test job checks the built binary on every PR.
 for target in smoke release-check; do
   sed -n "/^$target:/,/^\$/p" "$root/Makefile" | grep -q 'scripts/release_help.sh' ||
     { echo "FAIL make $target does not run scripts/release_help.sh"; fails=$((fails + 1)); }
 done
+grep -q 'run: scripts/release_help.sh dist/yo-human$' "$root/.github/workflows/ci.yml" ||
+  { echo "FAIL ci.yml does not run scripts/release_help.sh on the built binary"; fails=$((fails + 1)); }
 
 [ "$fails" = 0 ] && { echo "release_help_test: all cases pass"; exit 0; }
 echo "release_help_test: $fails case(s) failed"; exit 1
