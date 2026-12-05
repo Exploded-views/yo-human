@@ -19,6 +19,7 @@ build:
 smoke: build
 	./dist/yo-human version
 	./dist/yo-human-hosted version
+	scripts/release_help.sh dist/yo-human
 
 test:
 	go test -race ./...
@@ -120,6 +121,7 @@ scripts-test:
 	sh scripts/check_workflows_test.sh
 	sh scripts/nodeps_test.sh
 	sh scripts/release_build_test.sh
+	sh scripts/release_help_test.sh
 	sh scripts/lint_touched_test.sh
 	sh scripts/floors_rise_test.sh
 	sh scripts/hosted_publish_check.sh
@@ -146,6 +148,7 @@ release-check:
 	done
 	cd dist && shasum -a 256 -c checksums.txt
 	scripts/nohooks.sh dist/yo-human_*.tar.gz
+	scripts/release_help.sh dist/yo-human_*_$$(go env GOOS)_$$(go env GOARCH).tar.gz
 	@echo "release-check: 4 archives match checksums.txt"
 
 # The example deploy (deploy/example/): hosted-image builds the image and pushes nothing;

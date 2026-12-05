@@ -48,6 +48,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Release check (#96): `make smoke`, CI's test job and `make release-check` fail if the binary's help
+  does not list the `send`, `inbox` and `thread` commands; `release-check` runs the host's release
+  archive.
 - `yo-human mcp` (#101) serves four tools, `notify`, `levels`, `resolve` and `status`, to any MCP
   client over stdio. It is a verb the client starts and that ends with it, with no daemon and no new
   runtime dependency. Each call runs the CLI's own command with `--json`, and the result carries that
