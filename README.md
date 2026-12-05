@@ -13,7 +13,7 @@
 yo-human is a Go CLI that AI agents call when they need their human: to notify, to ask, and to escalate ("yo, human!"). It delivers through the channels you configure (PagerDuty, ntfy and Bark first, Heeler later), at the level the agent picks, and return within a deadline so the agent never stalls. It runs on your machine when called, with no daemon. An optional hosted service, `yo-human-hosted`, is described under Build from source.
 
 > [!IMPORTANT]
-> **Early days.** v1 (M0 and M1) is built: `notify`, `resolve`, `flush`, `status`, `levels`, `page`, `channel test` and the config and secret commands, over PagerDuty, ntfy and Bark. The latest release is [v0.3.0](https://github.com/Exploded-views/yo-human/releases/latest), with macOS and Linux binaries (amd64 and arm64) on the Releases page; you can also build from source. Ask (M2) and everything after it is design, not shipped behavior.
+> **Early days.** v1 (M0 and M1) is built: `notify`, `resolve`, `flush`, `status`, `levels`, `page`, `channel test` and the config and secret commands, over PagerDuty, ntfy and Bark. The latest release is [v0.4.0](https://github.com/Exploded-views/yo-human/releases/latest), with macOS and Linux binaries (amd64 and arm64) on the Releases page; you can also build from source. Ask (M2) and everything after it is design, not shipped behavior.
 
 ## Why
 
@@ -128,7 +128,7 @@ v1 is M0 plus M1: mostly silence, then a page that reaches you when something br
 | Milestone | Delivers | Status |
 |---|---|---|
 | M0 Scaffold | Go module, `yo-human version`, CI on Linux and macOS, lint, coverage and perf ratchets, secret scan | On `main`; branch protection pending |
-| M1 Notify (v1) | `notify`, `resolve`, `status`, `flush`, `levels`, config and secret commands, the `page` shim; PagerDuty, ntfy and Bark; an agent skill | Released (first in `v0.1.0`; latest `v0.3.0`) |
+| M1 Notify (v1) | `notify`, `resolve`, `status`, `flush`, `levels`, config and secret commands, the `page` shim; PagerDuty, ntfy and Bark; an agent skill | Released (first in `v0.1.0`; latest `v0.4.0`) |
 | M2 Ask | `ask` and `wait`, answers relayed to the asker | Planned |
 | M3 Living rules | Scoped, expiring rules set by talking to an agent; escalation of unanswered questions | Planned |
 | M4 Channel SDK | Out-of-process channel plugins holding only their own secrets; Pushover first | Planned |
