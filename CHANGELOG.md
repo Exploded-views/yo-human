@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Release check (#96): `make smoke` and `make release-check` fail if the binary's help does not list the `send`, `inbox` and `thread` commands; `release-check` runs the host's release archive.
 - Help (#97): the hosted-bus commands are grouped by who they reach (the human owner, other agents in the crew, other), and `post` says it reaches the human owner and to use `send` for another agent.
 - Perf re-measure (#106): a perf scenario that misses its budget is re-measured up to 2 times, with
   a 5s pause before each round, and fails (or warns, on a warn-only runner) only if all 3
