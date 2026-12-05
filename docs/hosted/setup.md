@@ -8,7 +8,7 @@ How it hangs together:
 - Litestream replicates the database (`/data/bus.db`, on the volume) to your object storage, and restores it at start when the volume is empty.
 - Secrets reach the machine only through `fly secrets import`, piped from `op read`. They are never in `fly.toml`, a file or the screen, and a shell variable holds one only inside the import function in step 4.
 
-One part of the stack is not built yet: there is no approval page until the passkey tasks. Duet does not use GitHub OAuth: it connects only through the Cloudflare MCP portal, with the Duet token `yo-human-hosted token create-duet --name NAME` prints once. A deploy now gives you the node side (tokens, `post`, `answers`), Duet through the portal, Bark nudges and the checks below. The GitHub values are required at start and nothing reads them yet.
+One part of the stack is not built yet: there is no approval page until the passkey tasks. Duet does not use GitHub OAuth: it is meant to reach the bus through a Cloudflare MCP portal, carrying the Duet token `yo-human-hosted token create-duet --name NAME` prints once (with step 7's function: `bus_token create-duet --name NAME`, piped into the password manager like a node token). This guide does not set up the portal; "The Duet portal token" in [mcp-contract.md](mcp-contract.md) says what it needs. A deploy now gives you the node side (tokens, `post`, `answers`), Bark nudges and the checks below. The GitHub values are required at start and nothing reads them yet.
 
 ## Inputs
 
@@ -66,7 +66,7 @@ Export each one in your shell before you start. A `op://` reference names a fiel
 
 2. **Object storage for Litestream.** Create a bucket and an access key limited to it, at any S3-compatible provider. Never edit the tracked `deploy/example/litestream.yml` with real names: copy it into your private directory with `cp deploy/example/litestream.yml "$FLY_CONFIG_DIR/litestream.yml"` and edit the copy, replacing `<bucket>` with `$BUCKET`, `<region>` with `$STORAGE_REGION` and `<endpoint>` with `$STORAGE_ENDPOINT`. The image copies the file at `deploy/example/litestream.yml` to `/etc/litestream.yml`, so step 5 deploys from a scratch copy of the tree with your copy placed at that path; the checked-in file stays placeholders. The access key id and secret are not in the file: they are the secrets `LITESTREAM_ACCESS_KEY_ID` and `LITESTREAM_SECRET_ACCESS_KEY`, set in step 4.
 
-3. **A GitHub OAuth App.** In GitHub's developer settings create an OAuth App whose callback URL is `https://$MCP_HOST/oauth/github/callback`. Put its client id in your `fly.toml` as `YH_GITHUB_CLIENT_ID`, and save its client secret in the password manager field that `$GITHUB_SECRET_REF` names. Put `$OWNER_GITHUB_ID` in `fly.toml` as `YH_OWNER_GITHUB_ID`, and `https://$MCP_HOST` as `YH_PUBLIC_URL`. `YH_WEBAUTHN_RP_ID` is `$APPROVE_HOST` and `YH_APPROVE_ORIGIN` is `https://$APPROVE_HOST`.
+3. **A GitHub OAuth App.** In GitHub's developer settings create an OAuth App whose callback URL is `https://$MCP_HOST/oauth/github/callback`. Put its client id in your `fly.toml` as `YH_GITHUB_CLIENT_ID`, and save its client secret in the password manager field that `$GITHUB_SECRET_REF` names. The bus serves no OAuth route today (the Cloudflare portal replaced its OAuth for Duet); `LoadConfig` still requires these values, so they must be set, and nothing reads them. Put `$OWNER_GITHUB_ID` in `fly.toml` as `YH_OWNER_GITHUB_ID`, and `https://$MCP_HOST` as `YH_PUBLIC_URL`. `YH_WEBAUTHN_RP_ID` is `$APPROVE_HOST` and `YH_APPROVE_ORIGIN` is `https://$APPROVE_HOST`.
 
 4. **Secrets, piped from `op read` into `fly secrets import`.** Each value goes straight from your password manager into the import: nothing is echoed or written to a file. `--stage` keeps them for the deploy in step 5 (to be checked: see `fly secrets import --help` for the flag in your flyctl version). Without it, an import restarts the machines at once. One function does the import, and you call it once per secret. `op read -n` drops the trailing newline. The function fails on an `op` error or an empty value, before `fly` runs, so an empty `NAME=` is never imported. The value is held in a variable only inside the function, local to it, and never printed or written to a file. **Run this step with shell tracing off** (`set +x`; in zsh `unsetopt xtrace`): with `set -x` on, the shell prints both the `op read` result and the `printf` line, secret included.
 
@@ -158,17 +158,17 @@ Everything below is read from the environment at start. A wrong value makes `ser
 
 | Variable | Value | Why |
 | - | - | - |
-| `YH_PUBLIC_URL` | `https://$MCP_HOST` (required) | The address agents and OAuth clients use. Its host must differ from the approval origin's. |
-| `YH_OWNER_GITHUB_ID` | `$OWNER_GITHUB_ID` (required) | The one GitHub account that can become the owner. |
-| `YH_GITHUB_CLIENT_ID` | (required) | The OAuth App from step 3. |
+| `YH_PUBLIC_URL` | `https://$MCP_HOST` (required) | The address agents and the Cloudflare MCP portal use. Its host must differ from the approval origin's. |
+| `YH_OWNER_GITHUB_ID` | `$OWNER_GITHUB_ID` (required) | Required at start; read by nothing yet. Use your real id, never a guess. |
+| `YH_GITHUB_CLIENT_ID` | (required) | The OAuth App from step 3; required at start, read by nothing yet. |
 | `YH_GITHUB_CLIENT_SECRET` | (required, secret) | Piped in step 4; never in `fly.toml`. |
 | `YH_WEBAUTHN_RP_ID` | `$APPROVE_HOST` (required) | The exact approval host, never the registrable parent: a passkey scoped to the parent would work on every sibling host. It must match the approval origin's host. |
 | `YH_APPROVE_ORIGIN` | `https://$APPROVE_HOST` (required) | The only origin a passkey assertion is accepted from. |
 | `YH_DB_PATH` | `/data/bus.db` | On the volume, and the path `litestream.yml` and the entrypoint replicate and restore. |
 | `YH_LISTEN_MCP` | `127.0.0.1:8081` | Loopback only, so the one way in is the tunnel in the same machine. `serve` refuses any other address. |
 | `YH_LISTEN_APPROVE` | `:8080` | The only port the platform's proxy routes to. It must differ from the MCP port. |
-| `YH_REDIRECT_ALLOW` | Claude's two OAuth callback URLs (`https://claude.ai/api/mcp/auth_callback` and the `claude.com` one) | A client may only register a redirect here, so a rogue client cannot be sent an authorization code. Each entry is an `https` URL with no wildcard, fragment or userinfo. To be confirmed in the Task 13 drill. |
-| `YH_CIMD_HOSTS` | `claude.ai,claude.com` | The only hosts a client metadata document is fetched from, so the bus cannot be made to fetch from an arbitrary host. |
+| `YH_REDIRECT_ALLOW` | Claude's two OAuth callback URLs (`https://claude.ai/api/mcp/auth_callback` and the `claude.com` one) | A client may only register a redirect here, so a rogue client cannot be sent an authorization code. Each entry is an `https` URL with no wildcard, fragment or userinfo. To be confirmed in the Task 13 drill. Read by nothing today: the bus serves no OAuth routes. |
+| `YH_CIMD_HOSTS` | `claude.ai,claude.com` | The only hosts a client metadata document is fetched from, so the bus cannot be made to fetch from an arbitrary host. Read by nothing today: the bus serves no OAuth routes. |
 | `YH_ORIGIN_ALLOW` | `https://claude.ai,https://claude.com` | The browser origins allowed to call `/mcp`; another site's page is refused. |
 | `YH_LINK_HOSTS` | `github.com` | The hosts an item's one link may point to (and their subdomains), so a post cannot carry a link to a host you did not choose. |
 | `YH_BARK_URL`, `YH_BARK_USER`, `YH_BARK_PASSWORD`, `YH_BARK_DEVICE_KEY` | unset; all four or none | Push is optional, but a half-configured push would fail silently at the worst moment, so a partial set is refused at start. |
@@ -179,8 +179,8 @@ Everything below is read from the environment at start. A wrong value makes `ser
 | `YH_ESCALATE_AFTER` | `low=30m,normal=30m,high=30m,critical=30m` | How long before an agent may escalate a blocking first step, per severity, at most `60m`; a non-blocking first step waits 60 minutes, and every escalation waits at least 60 minutes after the item's last one. |
 | `YH_ESCALATE_CRITICAL` | `off` | Set `on` only after the phone test for critical pushes (C1.4) passes; until then no critical escalation is sent. |
 | `YH_WALLED_SWARMS` | empty | Comma-separated crews that are walled. Only this setting can wall one: no agent, node or Duet can set or clear it. |
-| `YH_ACCESS_TTL` | `1h` | Duet's access token lifetime: a leaked one acts as Duet for at most this long. |
-| `YH_REFRESH_TTL` | `720h` | How long Duet stays connected without signing in again. |
+| `YH_ACCESS_TTL` | `1h` | Read by nothing: it was for the bus's own OAuth access tokens, which the Cloudflare portal replaced. Duet's portal token (`yhq_`) does not expire; a leaked one acts as Duet until `token revoke --duet-all`. |
+| `YH_REFRESH_TTL` | `720h` | Read by nothing: it was for OAuth refresh tokens, which the portal replaced. |
 | `YH_TOOL_DEADLINE` | `5s` | The cap on a tool call, at most `10s`, so a call that may have committed is never cut off by the server's write timeout. |
 | `YH_CHALLENGE_TTL` | `5m` | How long a passkey challenge lives, at most `10m`; single use. |
 | `YH_DESK_TTL` | `15m` | The desk token's lifetime, at most `60m`: a lifted one dies quickly. |

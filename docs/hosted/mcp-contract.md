@@ -72,7 +72,7 @@ The transport is Streamable HTTP, stateless, with JSON responses. Middleware, ou
 
 | Principal | Credential | Tools | Count |
 | - | - | - | - |
-| Duet | the Duet portal token (`yhq_`, below) that the Cloudflare MCP portal presents, or the OAuth access token (`yha_`), still accepted while the portal replaces OAuth; always `actor_kind: agent` | `inbox_for_claude`, `item`, `swarm_status`, `record_answer`, `record_approval`, `post`, `ack` | 7 |
+| Duet | the Duet portal token (`yhq_`, below) that the Cloudflare MCP portal presents. The verifier keeps a path for the OAuth access token (`yha_`), but nothing mints one and its store is not built, so none verifies; always `actor_kind: agent` | `inbox_for_claude`, `item`, `swarm_status`, `record_answer`, `record_approval`, `post`, `ack` | 7 |
 | Node | node token (`yhn_`), scoped to its swarm | `post`, `answers`, `item`, `reply`, `status_push`, `relay`, and the crew message tools `send`, `inbox` and `thread` (M3.5 slice s1; listed only when `YH_CREW_TOOLS=on`, see "Crew messages"); `escalate` lands with Task 11b, which makes it ten (seven with the crew tools off) | 6, or 9 with `YH_CREW_TOOLS=on` |
 | Executor | `yhx_`, not swarm-scoped | `approval_status`, `report_executed` | 2 in H1 (owner's call; `request_change` lands with Task 10f if approved) |
 | Desk, only under desk Option A (owner's call; default not shipped under Option B) | desk token (`yhh_`) | `item`, `record_answer` | 2 |

@@ -7,8 +7,7 @@ the machine, and nothing outside it can reach the bus.
 ## What works today, and what does not
 
 - Node tokens, the MCP server for agents (post, answers, replies, status) and the health check work.
-- **Duet connects only through the Cloudflare MCP portal.** It does not use GitHub OAuth: it carries
-  the long-lived token `yo-human-hosted token create-duet --name NAME` prints once.
+- **Duet does not connect to this instance.** Duet is a cloud client and nothing outside the Mac reaches this bus. Duet does not use GitHub OAuth: it reaches a bus only through the Cloudflare MCP portal (see "Behind the homelab MCP portal" below and "The Duet portal token" in [mcp-contract.md](mcp-contract.md)), carrying the long-lived token `yo-human-hosted token create-duet --name NAME` prints once.
 - **Bark nudges need your Bark server.** With `YH_BARK_URL`, `YH_BARK_USER`, `YH_BARK_PASSWORD` and
   `YH_BARK_DEVICE_KEY` all set, `serve` sends quiet nudges and Duet's messages to your phone; with none
   set it says so and sends nothing; a page from a node still queues, and waits there. `yo-human-hosted
@@ -61,9 +60,7 @@ Nothing: this is a new instance. Run `make build` in a checkout first; it writes
 2. **Set the environment.** The MCP address stays on loopback: `serve` refuses anything else and exits 78.
    `YH_PUBLIC_URL` is the address agents use, so it names the loopback listener and its port. The
    next three groups are placeholders, and that is exactly what they are. `LoadConfig` requires the
-   GitHub, WebAuthn and approval-origin variables, but nothing reads their values yet: OAuth is
-   Task 10 and the approval page is Task 10c. Do not put a real GitHub secret here. When those
-   tasks land, replace these values:
+   GitHub, WebAuthn and approval-origin variables, but nothing reads their values: the bus runs no OAuth (the Cloudflare portal replaced Task 10's OAuth for Duet), and the approval page is Task 10c. Do not put a real GitHub secret here. When the approval page lands, replace the WebAuthn and approval-origin values:
 
    ```sh
    export YH_DB_PATH="$DATA_DIR/bus.db"
@@ -71,7 +68,7 @@ Nothing: this is a new instance. Run `make build` in a checkout first; it writes
    export YH_LISTEN_APPROVE="127.0.0.1:$APPROVE_PORT"
    export YH_PUBLIC_URL="http://127.0.0.1:$MCP_PORT"
 
-   # Placeholders until Tasks 10 and 10c: required by LoadConfig, not used yet.
+   # Required by LoadConfig, not read: no OAuth on the bus; the approval page is Task 10c.
    export YH_OWNER_GITHUB_ID="9223372036854775807"   # loads, and no GitHub account has it
    export YH_GITHUB_CLIENT_ID="local-placeholder"
    export YH_GITHUB_CLIENT_SECRET="GITHUB-SECRET-FAKE"
@@ -79,8 +76,7 @@ Nothing: this is a new instance. Run `make build` in a checkout first; it writes
    export YH_APPROVE_ORIGIN="https://$APPROVE_HOST"
    ```
 
-   Task 10 will need your real numeric GitHub user id in `YH_OWNER_GITHUB_ID`: whoever has that id
-   becomes the owner, so never leave a guessed one there once OAuth exists.
+   If a later change makes the bus read `YH_OWNER_GITHUB_ID`, it will need your real numeric GitHub user id: whoever has that id becomes the owner, so never leave a guessed one there then.
 
    Every other variable keeps its default (`YH_TOOL_DEADLINE` 5 s, `YH_NUDGE_*` and `YH_BARK_*`
    unset, and so on).
