@@ -2,8 +2,8 @@
 # Usage: scripts/release_help.sh <binary-or-.tar.gz>...
 # A release binary's help must list the send, inbox and thread commands. A command counts as listed
 # only on a line that starts with two spaces, the command and a space, so a mention in prose does
-# not count. An archive is unpacked first. Exit: 0 all listed, 1 a command is missing, 2 help
-# failed or grep failed, 64 no argument.
+# not count. An archive is unpacked first. Exit: 0 all listed, 1 a command is missing, 2 help,
+# grep or the unpacking failed, 64 no argument.
 set -eu
 
 test "$#" -gt 0 || { echo "usage: scripts/release_help.sh <binary-or-.tar.gz>..." >&2; exit 64; }
@@ -53,7 +53,7 @@ for f in "$@"; do
 	*.tar.gz)
 		n=$((n + 1))
 		mkdir "$tmp/$n"
-		tar -xzf "$f" -C "$tmp/$n" yo-human
+		tar -xzf "$f" -C "$tmp/$n" yo-human || { echo "release_help: $f: cannot unpack yo-human" >&2; exit 2; }
 		check "$tmp/$n/yo-human" "$f"
 		;;
 	*)
