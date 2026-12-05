@@ -7,44 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-
-- `yo-human --version` (#98) now works: as the first word it is `yo-human version`. A build without
-  link-time values (a source build, `go install`) names its commit from Go's build info (12 hex
-  digits, `-dirty` if modified) instead of `none`, and a `go install module@vX` build reports its
-  module version. Release builds are unchanged. `yo-human-hosted version` does the same.
-- The MCP serverInfo version (`yo-human mcp` and the hosted bus) and the channels' User-Agent now
-  report the same release as `yo-human version`, not the raw link-time value (#98 follow-up).
-
-### Changed
-
-- Help (#97): the hosted-bus commands are grouped by who they reach (the human owner, other agents in the crew, other), and `post` says it reaches the human owner and to use `send` for another agent.
-- Perf re-measure (#106): a perf scenario that misses its budget is re-measured up to 2 times, with
-  a 5s pause before each round, and fails (or warns, on a warn-only runner) only if all 3
-  measurements miss; one within budget passes it. The log and `$GITHUB_STEP_SUMMARY` list the first value and every re-measure.
-  Budgets are unchanged. The perf CI jobs no longer cancel each other (`fail-fast: false`), so the
-  ubuntu and macos jobs each report.
-- Redaction floor (#102): `notify`, `page` and `resolve --note` now redact only stored secret values
-  of 12 bytes or more; a shorter value (it was 4) is no longer replaced in messages. Every such call
-  warns once for each stored entry whose non-empty value is shorter than 12 bytes, on stderr or in the `--json`
-  `warnings` list. The warning names the entry, never its value or its length. A short entry that is
-  a real secret should be rotated to a long random value.
-- Hosted MCP contract (`docs/hosted/mcp-contract.md`): documents version 2 of the result shape, which
-  adds the error codes `too_many` and `no_allow` (`prefix_not_writer` and `reserved_by` already ship
-  at version 1 with the crew message tools). Results carry
-  `"v": 2` once the bus code that returns them lands; until then they stay `"v": 1`. Also: the MCP
-  listener's address row names the overlay forwarder behind the portal; and `escalate` stops a need
-  at time-sensitive (lands with Task 11b). Cloudflare Access replaces OAuth for Duet (through the Duet
-  portal token, prefix `yhq_`), and, with the b3 code, the
-  bus sets Duet's `untrusted` mark from the credential, and Duet's `post` allows `digest` only, tells
-  a need from aware by item kind and refuses an `approval`. The
-  hosted-mode spec records P2 A plus B, the P3-B ladder, the overlay exposure, Access and "duet push
-  no page", and the ratified containment text (the host trigger and the owner's zone, with B2
-  ciphertext-only).
-- Hosted MCP schema errors name the field: a call the input schema refuses now says which key is
-  unknown, missing or of the wrong type (`what: "arguments.<key>"`), lists the tool's properties with
-  the required ones marked in `valid`, and says what to do in `fix`. A key is echoed only when it
-  matches the property-name shape and a value never is. What is accepted does not change.
+## [v0.4.0] - 2026-12-05
 
 ### Added
 
@@ -83,6 +46,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   message tools, so a session answers on the bus with one Bash line. The session is `--as`, else
   `YH_BUS_SESSION`. They need a bus with `YH_CREW_TOOLS=on`. See `docs/hosted/cli.md`, "Crew
   messages".
+- `yo-human-hosted`, the optional hosted service: the crew bus and its registry, the MCP and
+  approval listeners, node tokens, Duet tokens and the push outbox. It is early, and it is not in
+  the release archives: build it from source (`make build` writes `dist/yo-human-hosted`).
+  `docs/hosted/setup.md` says which parts are built.
+
+### Changed
+
+- Help (#97): the hosted-bus commands are grouped by who they reach (the human owner, other agents in the crew, other), and `post` says it reaches the human owner and to use `send` for another agent.
+- Perf re-measure (#106): a perf scenario that misses its budget is re-measured up to 2 times, with
+  a 5s pause before each round, and fails (or warns, on a warn-only runner) only if all 3
+  measurements miss; one within budget passes it. The log and `$GITHUB_STEP_SUMMARY` list the first value and every re-measure.
+  Budgets are unchanged. The perf CI jobs no longer cancel each other (`fail-fast: false`), so the
+  ubuntu and macos jobs each report.
+- Redaction floor (#102): `notify`, `page` and `resolve --note` now redact only stored secret values
+  of 12 bytes or more; a shorter value (it was 4) is no longer replaced in messages. Every such call
+  warns once for each stored entry whose non-empty value is shorter than 12 bytes, on stderr or in the `--json`
+  `warnings` list. The warning names the entry, never its value or its length. A short entry that is
+  a real secret should be rotated to a long random value.
+- Hosted MCP contract (`docs/hosted/mcp-contract.md`): documents version 2 of the result shape, which
+  adds the error codes `too_many` and `no_allow` (`prefix_not_writer` and `reserved_by` already ship
+  at version 1 with the crew message tools). Results carry
+  `"v": 2` once the bus code that returns them lands; until then they stay `"v": 1`. Also: the MCP
+  listener's address row names the overlay forwarder behind the portal; and `escalate` stops a need
+  at time-sensitive (lands with Task 11b). Cloudflare Access replaces OAuth for Duet (through the Duet
+  portal token, prefix `yhq_`), and, with the b3 code, the
+  bus sets Duet's `untrusted` mark from the credential, and Duet's `post` allows `digest` only, tells
+  a need from aware by item kind and refuses an `approval`. The
+  hosted-mode spec records P2 A plus B, the P3-B ladder, the overlay exposure, Access and "duet push
+  no page", and the ratified containment text (the host trigger and the owner's zone, with B2
+  ciphertext-only).
+- Hosted MCP schema errors name the field: a call the input schema refuses now says which key is
+  unknown, missing or of the wrong type (`what: "arguments.<key>"`), lists the tool's properties with
+  the required ones marked in `valid`, and says what to do in `fix`. A key is echoed only when it
+  matches the property-name shape and a value never is. What is accepted does not change.
+
+### Fixed
+
+- `yo-human --version` (#98) now works: as the first word it is `yo-human version`. A build without
+  link-time values (a source build, `go install`) names its commit from Go's build info (12 hex
+  digits, `-dirty` if modified) instead of `none`, and a `go install module@vX` build reports its
+  module version. Release builds are unchanged. `yo-human-hosted version` does the same.
+- The MCP serverInfo version (`yo-human mcp` and the hosted bus) and the channels' User-Agent now
+  report the same release as `yo-human version`, not the raw link-time value (#98 follow-up).
+
+### Security
+
+- Release binaries are built with Go 1.27.4, which fixes the standard-library vulnerability
+  GO-2026-6859 (#52, #59). The v0.3.0 binaries were built with Go 1.27.3 and carry it; replace them.
 
 ## [v0.3.0] - 2026-11-04
 
@@ -227,7 +238,8 @@ the M0 scaffold.
   (marked as not shipped), a message-path diagram, build-from-source steps and
   the milestone roadmap. Theme-aware banner in `docs/assets/`.
 
-[Unreleased]: https://github.com/Exploded-views/yo-human/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Exploded-views/yo-human/compare/v0.4.0...HEAD
+[v0.4.0]: https://github.com/Exploded-views/yo-human/compare/v0.3.0...v0.4.0
 [v0.3.0]: https://github.com/Exploded-views/yo-human/compare/v0.2.0...v0.3.0
 [v0.2.0]: https://github.com/Exploded-views/yo-human/compare/v0.1.1...v0.2.0
 [v0.1.1]: https://github.com/Exploded-views/yo-human/compare/v0.1.0...v0.1.1
