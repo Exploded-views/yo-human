@@ -46,6 +46,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   message tools, so a session answers on the bus with one Bash line. The session is `--as`, else
   `YH_BUS_SESSION`. They need a bus with `YH_CREW_TOOLS=on`. See `docs/hosted/cli.md`, "Crew
   messages".
+- `yo-human-hosted`, the optional hosted service: the crew bus and its registry, the MCP and
+  approval listeners, node tokens, Duet tokens and the push outbox. It is early, and it is not in
+  the release archives: build it from source (`make build` writes `dist/yo-human-hosted`).
+  `docs/hosted/setup.md` says which parts are built.
 
 ### Changed
 
@@ -85,6 +89,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   module version. Release builds are unchanged. `yo-human-hosted version` does the same.
 - The MCP serverInfo version (`yo-human mcp` and the hosted bus) and the channels' User-Agent now
   report the same release as `yo-human version`, not the raw link-time value (#98 follow-up).
+
+### Security
+
+- Release binaries are built with Go 1.27.4, which fixes the standard-library vulnerability
+  GO-2026-6859 (#52, #59). The v0.3.0 binaries were built with Go 1.27.3 and carry it; replace them.
 
 ## [v0.3.0] - 2026-11-04
 
