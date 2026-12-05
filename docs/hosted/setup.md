@@ -8,7 +8,7 @@ How it hangs together:
 - Litestream replicates the database (`/data/bus.db`, on the volume) to your object storage, and restores it at start when the volume is empty.
 - Secrets reach the machine only through `fly secrets import`, piped from `op read`. They are never in `fly.toml`, a file or the screen, and a shell variable holds one only inside the import function in step 4.
 
-Two parts of the stack are not built yet: Duet cannot connect until the OAuth task, and there is no approval page until the passkey tasks. A deploy now gives you the node side (tokens, `post`, `answers`), Bark nudges and the checks below. The GitHub values are required at start and nothing reads them yet.
+One part of the stack is not built yet: there is no approval page until the passkey tasks. Duet does not use GitHub OAuth: it connects only through the Cloudflare MCP portal, with the Duet token `yo-human-hosted token create-duet --name NAME` prints once. A deploy now gives you the node side (tokens, `post`, `answers`), Duet through the portal, Bark nudges and the checks below. The GitHub values are required at start and nothing reads them yet.
 
 ## Inputs
 
