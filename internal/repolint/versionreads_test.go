@@ -13,7 +13,7 @@ func TestVersionReadsFixtures(t *testing.T) {
 	if err != nil {
 		t.Fatalf("VersionReads: %v", err)
 	}
-	want := []TagFinding{{"internal/cli/bad.go", "reads version.Version: use version.Release() or version.Info()"}}
+	want := []TagFinding{{"internal/cli/bad.go", "uses version.Version: call version.Release() or version.Info()"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("VersionReads = %v, want %v", got, want)
 	}
