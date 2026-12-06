@@ -5,9 +5,9 @@ import (
 	"time"
 )
 
-// realTimer is otherwise reached only when a long-poll test (TestAnswersLongPollWakesOnCommit and
-// its neighbours in answers_poll_test.go and answers_wake_test.go) reads before its writer commits,
-// which depends on scheduling; this test reaches it every run (#114).
+// realTimer is otherwise reached only by TestAnswersLongPollSeesACommitBetweenReadAndWait
+// (answers_poll_test.go), and only when its read runs before its writer commits, which depends on
+// scheduling; this test reaches it every run (#114).
 func TestRealTimerFiresAndStops(t *testing.T) {
 	fired, stop := realTimer(time.Millisecond)
 	select {
