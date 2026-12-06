@@ -63,3 +63,36 @@ func TestVersionReadsAMissingRootIsAnError(t *testing.T) {
 		t.Error("VersionReads on a missing root returned no error")
 	}
 }
+
+// A dot-import of internal/version is reported whether or not the file then names Version: a bare
+// Version is a read the selector check cannot see, so the import itself is the finding.
+func TestVersionReadsADotImport(t *testing.T) {
+	root := t.TempDir()
+	writeGo(t, root, "internal/d/d.go", "package d\n\nimport . \"example.com/m/internal/version\"\n\nvar V = Version\n")
+	writeGo(t, root, "internal/e/e.go", "package e\n\nimport . \"example.com/m/internal/version\"\n\nvar R = Release()\n")
+	writeGo(t, root, "internal/f/f.go", "package f\n\nimport . \"example.com/m/internal/other\"\n\nvar V = Version\n")
+	got, err := VersionReads(root)
+	if err != nil {
+		t.Fatalf("VersionReads: %v", err)
+	}
+	const msg = "dot-imports internal/version: import it by name and call version.Release() or version.Info()"
+	want := []TagFinding{{"internal/d/d.go", msg}, {"internal/e/e.go", msg}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("VersionReads = %v, want %v", got, want)
+	}
+}
+
+// A file that both dot-imports the package and selects Version through a named import of it is
+// reported once, with the dot-import message.
+func TestVersionReadsOneFindingPerFile(t *testing.T) {
+	root := t.TempDir()
+	writeGo(t, root, "internal/g/g.go", "package g\n\nimport (\n\t. \"example.com/m/internal/version\"\n\tv \"example.com/m/internal/version\"\n)\n\nvar A, B = Version, v.Version\n")
+	got, err := VersionReads(root)
+	if err != nil {
+		t.Fatalf("VersionReads: %v", err)
+	}
+	want := []TagFinding{{"internal/g/g.go", "dot-imports internal/version: import it by name and call version.Release() or version.Info()"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("VersionReads = %v, want %v", got, want)
+	}
+}
