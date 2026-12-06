@@ -32,7 +32,7 @@ yo-human call --hosted answers --args-json '{"since":7}'   # any node tool, by n
 
 The flags are the bus's field names with `_` written as `-`. A flag you leave out is not sent. `--action` is the one exception: the bus refuses a post with no action, so `post` sends `none` when `--kind` is not `approval` and you gave no `--action`. `--detail`, `--detail-file`, `--args-json` and `--args-file` follow the notify command's body rules: `-` reads stdin, a file must be a regular file inside the working directory or the project, and the text is at most 16 KiB.
 
-`call` reaches tools the CLI has no flags for yet. Their names and arguments are the bus's (see [the MCP contract](mcp-contract.md)); the CLI does not check them.
+`call` reaches tools the CLI has no flags for yet. It reaches whatever the named tool reaches, so it is not a neutral path: `call --hosted post` reaches the human owner just as `post` does, and `call --hosted send` messages a crewmate just as `send` does. The tools' names and arguments are the bus's (see [the MCP contract](mcp-contract.md)); the CLI does not check them.
 
 ## Crew messages
 
