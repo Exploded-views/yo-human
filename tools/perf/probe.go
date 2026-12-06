@@ -11,11 +11,12 @@ import (
 var probe = diskProbe
 
 // diskProbe creates a file in dir, writes 4096 bytes, syncs it and removes it. It returns the time
-// from just before the write to just after the sync. The file is removed on every path.
+// from just before the write to just after the sync. Removal is attempted on every path; its error
+// is dropped.
 func diskProbe(dir string) (time.Duration, error) {
 	f, err := os.CreateTemp(dir, "perf-probe-*")
 	if err != nil {
-		return 0, fmt.Errorf("disk probe: %w", err)
+		return 0, fmt.Errorf("create: %w", err)
 	}
 	defer func() { _ = os.Remove(f.Name()) }()
 	start := time.Now()
@@ -28,7 +29,7 @@ func diskProbe(dir string) (time.Duration, error) {
 		werr = cerr
 	}
 	if werr != nil {
-		return 0, fmt.Errorf("disk probe: %w", werr)
+		return 0, fmt.Errorf("write: %w", werr)
 	}
 	return d, nil
 }
@@ -51,5 +52,13 @@ func probeLine(name string, samples []time.Duration) (line, result string) {
 	if err != nil {
 		return head + "disk probe failed: " + err.Error(), "failed"
 	}
-	return head + "disk probe (4 KiB write+fsync) " + ms(d), ms(d)
+	return head + "disk probe (4 KiB write+fsync) " + probeMs(d), probeMs(d)
+}
+
+// probeMs formats a probe time: microseconds under 100µs, else milliseconds as ms does.
+func probeMs(d time.Duration) string {
+	if d < 100*time.Microsecond {
+		return fmt.Sprintf("%dµs", d.Microseconds())
+	}
+	return ms(d)
 }
