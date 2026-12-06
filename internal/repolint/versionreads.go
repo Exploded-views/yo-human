@@ -14,16 +14,20 @@ import (
 // versionPkgSuffix ends the import path of the package that owns Version.
 const versionPkgSuffix = "/internal/version"
 
-// versionReadMsg is the finding's message.
-const versionReadMsg = "reads version.Version: use version.Release() or version.Info()"
+// versionReadMsg is the finding's message for a file that reads Version.
+const versionReadMsg = "uses version.Version: call version.Release() or version.Info()"
+
+// versionDotImportMsg is the finding's message for a file that dot-imports the version package.
+const versionDotImportMsg = "dot-imports internal/version: import it by name and call version.Release() or version.Info()"
 
 // VersionReads returns the Go files outside internal/version whose code reads version.Version,
 // sorted by path. Version is the raw link-time value: on a build from a checkout or go install it
-// is "dev" while Info and Release resolve the real release, so only the version commands and
-// Release itself may read it. It skips _test.go files (a test may set it), testdata/, .cache/ and
-// dist/ directories and nested modules. A file counts when its code selects Version from an
-// identifier that names an import of a path ending in /internal/version, under that import's local
-// name (version by default, or its alias). Comments never count.
+// is "dev" while Info and Release resolve the real release, so only internal/version itself may
+// read it (the version commands call Info). A dot-import of that package is reported on its own,
+// since a bare Version cannot be told from a local name. It skips _test.go files (a test may set
+// it), testdata/, .cache/ and dist/ directories and nested modules. A file counts when its code
+// selects Version from an identifier that names an import of a path ending in /internal/version,
+// under that import's local name (version by default, or its alias). Comments never count.
 func VersionReads(root string) ([]TagFinding, error) {
 	fsys := os.DirFS(root)
 	var found []TagFinding
@@ -37,9 +41,9 @@ func VersionReads(root string) ([]TagFinding, error) {
 		if !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") || strings.HasPrefix(p, "internal/version/") {
 			return nil
 		}
-		reads, err := readsVersion(fsys, p)
-		if reads {
-			found = append(found, TagFinding{p, versionReadMsg})
+		msg, err := readsVersion(fsys, p)
+		if msg != "" {
+			found = append(found, TagFinding{p, msg})
 		}
 		return err
 	})
@@ -50,20 +54,32 @@ func VersionReads(root string) ([]TagFinding, error) {
 	return found, nil
 }
 
-// readsVersion reports whether the file at p selects Version from the version package.
-func readsVersion(fsys fs.FS, p string) (bool, error) {
+// readsVersion returns the finding message for the file at p: versionDotImportMsg when it
+// dot-imports the version package, versionReadMsg when it selects Version from it, else "".
+func readsVersion(fsys fs.FS, p string) (string, error) {
 	data, err := fs.ReadFile(fsys, p)
 	if err != nil {
-		return false, err
+		return "", err
 	}
 	file, err := parser.ParseFile(token.NewFileSet(), p, data, 0)
 	if err != nil {
-		return false, err
+		return "", err
 	}
-	names := versionImportNames(file)
+	names, dot := versionImportNames(file)
+	if dot {
+		return versionDotImportMsg, nil
+	}
 	if len(names) == 0 {
-		return false, nil
+		return "", nil
 	}
+	if selectsVersion(file, names) {
+		return versionReadMsg, nil
+	}
+	return "", nil
+}
+
+// selectsVersion reports whether file selects Version from an identifier in names.
+func selectsVersion(file *ast.File, names map[string]bool) bool {
 	reads := false
 	ast.Inspect(file, func(n ast.Node) bool {
 		sel, ok := n.(*ast.SelectorExpr)
@@ -75,12 +91,13 @@ func readsVersion(fsys fs.FS, p string) (bool, error) {
 		}
 		return !reads
 	})
-	return reads, nil
+	return reads
 }
 
-// versionImportNames returns the local names under which file imports the version package.
-func versionImportNames(file *ast.File) map[string]bool {
-	names := map[string]bool{}
+// versionImportNames returns the local names under which file imports the version package, and
+// whether it dot-imports it.
+func versionImportNames(file *ast.File) (names map[string]bool, dot bool) {
+	names = map[string]bool{}
 	for _, imp := range file.Imports {
 		ip, err := strconv.Unquote(imp.Path.Value)
 		if err != nil || !strings.HasSuffix(ip, versionPkgSuffix) {
@@ -90,9 +107,13 @@ func versionImportNames(file *ast.File) map[string]bool {
 		if imp.Name != nil {
 			name = imp.Name.Name
 		}
-		if name != "_" && name != "." {
+		switch name {
+		case ".":
+			dot = true
+		case "_":
+		default:
 			names[name] = true
 		}
 	}
-	return names
+	return names, dot
 }
