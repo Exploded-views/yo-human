@@ -18,6 +18,11 @@
 // appended to $GITHUB_STEP_SUMMARY when it is set. The budgets are the same: this is more evidence
 // before a fail, not a looser limit.
 //
+// Each over-budget measurement is followed by a line with its 3 slowest samples and a disk probe: a
+// 4 KiB write and fsync in the temp dir, so a runner's disk stall can be told from a slow code path.
+// On macOS Go's Sync is a full flush (F_FULLFSYNC), so darwin probe values run higher than Linux's;
+// read them separately.
+//
 // Exit codes: 0 within budget, 1 over budget, 2 usage or a scenario that could not run.
 package main
 
