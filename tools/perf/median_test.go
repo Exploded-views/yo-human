@@ -240,8 +240,9 @@ func TestPassingMedianScenarioPrintsNoSamples(t *testing.T) {
 	}
 }
 
-// A p95 scenario that fails prints no median samples line; each miss adds only the probe line.
-func TestP95ScenarioFailureIsUnchanged(t *testing.T) {
+// A p95 scenario that fails prints no median samples line; each miss adds only the probe line. The
+// verdict and exit code are unchanged (the probe line is new).
+func TestP95ScenarioFailureKeepsItsVerdict(t *testing.T) {
 	stubProbe(t, probeResult{d: ms100(5)}, probeResult{d: ms100(5)}, probeResult{d: ms100(5)})
 	m := &medianPlan{samples: []time.Duration{ms100(31), ms100(31), ms100(31)}}
 	code, out := runMedian(t, heldBudgets, m, false)

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -277,6 +278,65 @@ func TestDiskProbeTimesAWriteAndLeavesTheDirEmpty(t *testing.T) {
 	}
 	if ents, _ := os.ReadDir(dir); len(ents) != 0 {
 		t.Errorf("diskProbe left %d entries in the dir", len(ents))
+	}
+}
+
+func TestSlowestLeavesTheCallerSliceInOrder(t *testing.T) {
+	in := []time.Duration{ms100(3), ms100(9), ms100(1), ms100(7)}
+	orig := append([]time.Duration(nil), in...)
+	got := slowest(in)
+	if !reflect.DeepEqual(in, orig) {
+		t.Errorf("slowest reordered its input: %v; want %v", in, orig)
+	}
+	if want := []time.Duration{ms100(9), ms100(7), ms100(3)}; !reflect.DeepEqual(got, want) {
+		t.Errorf("slowest = %v; want %v", got, want)
+	}
+}
+
+func TestARealProbeErrorNamesTheProbeOnce(t *testing.T) {
+	old := probe
+	probe = diskProbe
+	t.Cleanup(func() { probe = old })
+	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
+	line, res := probeLine("x", []time.Duration{ms100(5)})
+	if res != "failed" {
+		t.Errorf("result %q; want \"failed\"", res)
+	}
+	if !strings.HasPrefix(line, "x: slowest samples 5.0ms; disk probe failed: ") {
+		t.Errorf("line %q; want the prefix \"x: slowest samples 5.0ms; disk probe failed: \"", line)
+	}
+	if n := strings.Count(line, "disk probe"); n != 1 {
+		t.Errorf("line %q names the probe %d times; want once", line, n)
+	}
+}
+
+func TestASubTenthMillisecondProbePrintsMicroseconds(t *testing.T) {
+	for name, c := range map[string]struct {
+		d       time.Duration
+		printed string
+	}{
+		"42us":  {42 * time.Microsecond, "42µs"},
+		"100us": {100 * time.Microsecond, "0.1ms"},
+	} {
+		stubProbe(t, probeResult{d: c.d})
+		code, out, summary, _ := runSampled(t, [][]int{{10, 215, 30}, {7, 8, 9}})
+		if code != 0 {
+			t.Fatalf("%s: exit %d, output %q; want 0", name, code, out)
+		}
+		want := "x: slowest samples 215.0ms, 30.0ms, 10.0ms; disk probe (4 KiB write+fsync) " + c.printed
+		if got := lineAfter(t, out, "x: p95 215.0ms, budget"); got != want {
+			t.Errorf("%s: line %q; want %q", name, got, want)
+		}
+		if !strings.Contains(summary, "; disk probes "+c.printed) {
+			t.Errorf("%s: summary %q; want \"; disk probes %s\"", name, summary, c.printed)
+		}
+	}
+}
+
+func TestTheProbeIsStubbedByDefault(t *testing.T) {
+	d, err := probe(filepath.Join(t.TempDir(), "missing"))
+	if err != nil || d <= 0 {
+		t.Errorf("probe = %v, %v; want a duration > 0 and no error (the real probe must not run in tests)", d, err)
 	}
 }
 
