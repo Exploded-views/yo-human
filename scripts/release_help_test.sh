@@ -67,6 +67,10 @@ want "an archive whose binary lists all three" 0 sh "$root/scripts/release_help.
 want "an archive whose binary lacks thread" 1 sh "$root/scripts/release_help.sh" "$t/nothread.tar.gz"
 printf 'not a tarball\n' >"$t/bad.tar.gz"
 want "an archive tar cannot unpack" 2 sh "$root/scripts/release_help.sh" "$t/bad.tar.gz"
+# GNU tar exits 2 on its own, so the exit code alone would pass without the script's guard: the
+# script's own message must be there too.
+grep -q "release_help: $t/bad.tar.gz: cannot unpack yo-human" "$t/out" ||
+  { echo "FAIL a bad archive is not reported as one the script cannot unpack"; fails=$((fails + 1)); }
 
 # The wiring: smoke checks the built binary and release-check the host's release archive; CI's
 # test job checks the built binary on every PR.
