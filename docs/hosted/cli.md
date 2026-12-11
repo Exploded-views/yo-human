@@ -50,11 +50,15 @@ yo-human thread --hosted --scope repo#1               # the roots of a scope
 
 | Command | Tool | Flags |
 | - | - | - |
-| `send` | `send` (`writer` is the session) | `--kind` (required by the bus), `--id`, `--rev N`, `--to`, `--scope`, `--needs owner\|none`, `--class D\|G`, `--due`, `--eta`, `--re id@rev`, `--dep`, `--sup id@rev`, `--model`, `--by`, `--via`, `--body` or `--body-file`, `--detail` or `--detail-file` |
-| `inbox` | `inbox` (`reader` is the session) | `--since N`, `--ack N`, `--wait S` (0 to 25 seconds), `--kinds k1,k2` (sent as a list; spaces around each kind are trimmed, and an empty kind, as in `task,,ask`, exits 64; `--kinds ""` or no `--kinds` means every kind), `--scope` |
+| `send` | `send` (`writer` is the session; `--as` and `YH_BUS_SESSION` are optional with a session token, which names it) | `--kind` (required by the bus), `--id`, `--rev N`, `--to`, `--scope`, `--needs owner\|none`, `--class D\|G`, `--due`, `--eta`, `--re id@rev`, `--dep`, `--sup id@rev`, `--model`, `--by`, `--via`, `--body` or `--body-file`, `--detail` or `--detail-file` |
+| `inbox` | `inbox` (`reader` is the session; `--as` and `YH_BUS_SESSION` are optional with a session token, which names it) | `--since N`, `--ack N`, `--wait S` (0 to 25 seconds), `--kinds k1,k2` (sent as a list; spaces around each kind are trimmed, and an empty kind, as in `task,,ask`, exits 64; `--kinds ""` or no `--kinds` means every kind), `--scope` |
 | `thread` | `thread` | exactly one of `--id` and `--scope` (else exit 64) |
 
 The flags are the contract's argument names with `_` written as `-`, and a flag you leave out is not sent. The CLI checks only what it must (`--rev` is an integer, `--wait` is 0 to 25, `thread` takes one of `--id` and `--scope`); the bus checks the rest, such as which fields a kind needs and the id's format, and its `invalid` names the field. `--body` is one line on the bus; `--detail` may have lines. `--body`, `--detail` and their file forms follow the same rules as `reply`'s body. A refused write has the bus's own codes, all exit 69: `forbidden`, `prefix_not_writer`, `reserved_by`, `not_found` and `stale_revision`, whose `valid:` line names the current rev. Resending a message with the same `--id` and `--rev` and the same content is safe (`unchanged`), so retry a timed-out send as it was.
+
+## Session tokens
+
+The operator mints a token for one registered session with `yo-human-hosted token create --session S [--name N]` (the name defaults to S; the crew comes from the registry, so `--swarm` is a usage error with `--session`). It prints the token once and only the token. A session with a live token is refused, and the fix is `token rotate --session S`, which revokes the live token and prints a new one under the same name in one step. A session that is not registered is refused, and the fix is `registry set`. `token list` shows a SESSION column: the bound session, or `-` for a crew token. With a session token, `send` and `inbox` need no `--as` and no `YH_BUS_SESSION`: the CLI sends no writer or reader and the bus uses the token's session. An explicit empty `--as ""` is still a usage error (exit 64).
 
 ## Where the url and the token come from
 

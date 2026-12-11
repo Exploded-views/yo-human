@@ -35,9 +35,10 @@ func cmdSend(e *env, args []string) int   { return e.hostedRun(args, (*env).pars
 func cmdInbox(e *env, args []string) int  { return e.hostedRun(args, (*env).parseInbox) }
 func cmdThread(e *env, args []string) int { return e.hostedRun(args, (*env).parseThread) }
 
-// sessionOf is the session a crew call speaks as: --as, else YH_BUS_SESSION. It is a name, not a
-// secret, so it is printed freely.
-func sessionOf(valid, as string, asSet bool) (string, error) {
+// sessionOf is the session a crew call speaks as: --as, else YH_BUS_SESSION, else none (empty),
+// and then the call names no writer or reader and the bus decides: a session token already names
+// the session. It is a name, not a secret, so it is printed freely.
+func sessionOf(as string, asSet bool) (string, error) {
 	from := "--as"
 	if asSet && as == "" {
 		return "", problem.Usagef("--as is empty", "a registered session name",
@@ -46,11 +47,15 @@ func sessionOf(valid, as string, asSet bool) (string, error) {
 	if as == "" {
 		as, from = os.Getenv(sessionEnv), sessionEnv
 	}
-	if as == "" {
-		return "", problem.Usagef("no session is named: a crew call speaks as one of the crew's registered sessions", valid,
-			"pass --as <session>, or export "+sessionEnv+"=<session>")
-	}
 	return as, utf8Check(from, as)
+}
+
+// withSession sets args[key] to session when one was named.
+func withSession(args map[string]any, key, session string) map[string]any {
+	if session != "" {
+		args[key] = session
+	}
+	return args
 }
 
 // textArg adds the body or detail to args when one of its flags was given and says something.
@@ -83,11 +88,11 @@ func (e *env) parseSend(args []string) (hostedCall, error) {
 		return hostedCall{}, err
 	}
 	set := setFlags(hp.fs)
-	session, err := sessionOf(sendUsage, *as, set["as"])
+	session, err := sessionOf(*as, set["as"])
 	if err != nil {
 		return hostedCall{}, err
 	}
-	call := hostedCall{tool: "send", args: map[string]any{"writer": session}, base: hp.timeout}
+	call := hostedCall{tool: "send", args: withSession(map[string]any{}, "writer", session), base: hp.timeout}
 	if err := optional(call.args, vals, crewSendKeys); err != nil {
 		return hostedCall{}, err
 	}
@@ -112,11 +117,11 @@ func (e *env) parseInbox(args []string) (hostedCall, error) {
 		return hostedCall{}, err
 	}
 	set := setFlags(hp.fs)
-	session, err := sessionOf(inboxUsage, *as, set["as"])
+	session, err := sessionOf(*as, set["as"])
 	if err != nil {
 		return hostedCall{}, err
 	}
-	call := hostedCall{tool: "inbox", args: map[string]any{"reader": session}, base: hp.timeout}
+	call := hostedCall{tool: "inbox", args: withSession(map[string]any{}, "reader", session), base: hp.timeout}
 	if err := optional(call.args, map[string]*string{"scope": scope}, map[string]string{"scope": "scope"}); err != nil {
 		return hostedCall{}, err
 	}

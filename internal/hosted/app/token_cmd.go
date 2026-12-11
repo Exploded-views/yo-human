@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"time"
@@ -36,18 +37,67 @@ func runToken(args []string, env func(string) string, stdout, stderr io.Writer) 
 	return a.usageErr(verbUsage)
 }
 
-// rotate is `token rotate --session S`: not implemented yet.
-func (a admin) rotate(_ []string) int {
-	return a.usageErr(verbUsage)
+// rotate is `token rotate --session S`: in one step it revokes the session's live token and prints
+// a new one under the same name, and only the new token.
+func (a admin) rotate(args []string) int {
+	fs, path := a.flags()
+	session := fs.String("session", "", "the registered `session` whose token is rotated")
+	if code, stop := a.parse(fs, args); stop {
+		return code
+	}
+	if !bus.ValidName(*session) {
+		return a.usageErr("--session is required: the name of a registered session")
+	}
+	return a.withDB(dbPath(a.env, *path), true, func(d *db.DB) error {
+		token, hash, _ := auth.Mint(auth.PrefixNode) // a fixed, valid prefix: Mint cannot fail
+		if _, err := d.RotateSessionNode(*session, token[:8], hash, now()); err != nil {
+			if errors.Is(err, bus.ErrNotFound) {
+				return refusal("no live token for session " + *session + ": create one with token create --session " + *session)
+			}
+			return err
+		}
+		_, _ = fmt.Fprintln(a.stdout, token)
+		return nil
+	})
 }
 
-// create is `token create --name N --swarm S`: it prints the token, and only the token.
+// createSession is `token create --session S [--name N]`: it mints the one live token for the
+// registered session S, in S's crew.
+func (a admin) createSession(session, name string, path *string) int {
+	if name == "" {
+		name = session
+	}
+	return a.withDB(dbPath(a.env, *path), false, func(d *db.DB) error {
+		token, hash, _ := auth.Mint(auth.PrefixNode) // a fixed, valid prefix: Mint cannot fail
+		err := d.InsertSessionNode(name, session, token[:8], hash, now())
+		switch {
+		case errors.Is(err, bus.ErrNotFound):
+			return refusal("session " + session + " is not registered: register it first with registry set")
+		case errors.Is(err, bus.ErrConflict):
+			return refusal("session " + session + " already has a live token (or the name is taken): rotate it with token rotate --session " + session)
+		case err != nil:
+			return err
+		}
+		_, _ = fmt.Fprintln(a.stdout, token)
+		return nil
+	})
+}
+
+// create is `token create --name N --swarm S` (or `--session S [--name N]`): it prints the token,
+// and only the token.
 func (a admin) create(args []string) int {
 	fs, path := a.flags()
 	name, swarm := fs.String("name", "", "the node's `name`"), fs.String("swarm", "", "the swarm the node speaks for")
-	_ = fs.String("session", "", "bind the token to this registered `session`")
+	session := fs.String("session", "", "bind the token to this registered `session`")
 	if code, stop := a.parse(fs, args); stop {
 		return code
+	}
+	if *session != "" {
+		if *swarm != "" || (*name != "" && !bus.ValidName(*name)) || !bus.ValidName(*session) {
+			return a.usageErr("--session takes its crew from the registry, so it cannot be combined with --swarm; " +
+				"--session and --name must be valid names")
+		}
+		return a.createSession(*session, *name, path)
 	}
 	if !bus.ValidName(*name) || !bus.ValidSwarm(*swarm) {
 		return a.usageErr("--name and --swarm are required: lowercase letters, digits and hyphens, at most 63 characters, and the swarm not duet or human")
@@ -111,7 +161,7 @@ func (a admin) createDuet(args []string) int {
 	})
 }
 
-// list is `token list`: name, kind, swarm, the first 8 characters, created, last used and
+// list is `token list`: name, kind, swarm, session, the first 8 characters, created, last used and
 // revoked, tab-separated. Never a hash or a token.
 func (a admin) list(args []string) int {
 	fs, path := a.flags()
@@ -123,10 +173,10 @@ func (a admin) list(args []string) int {
 		if err != nil {
 			return err
 		}
-		_, _ = fmt.Fprintln(a.stdout, "NAME\tKIND\tSWARM\tPREFIX\tCREATED\tLAST_USED\tREVOKED")
+		_, _ = fmt.Fprintln(a.stdout, "NAME\tKIND\tSWARM\tSESSION\tPREFIX\tCREATED\tLAST_USED\tREVOKED")
 		for _, r := range rows {
-			_, _ = fmt.Fprintf(a.stdout, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
-				r.Name, r.Kind, orDash(r.Swarm), r.Shown, stamp(r.Created), stamp(r.LastUsed), stamp(r.Revoked))
+			_, _ = fmt.Fprintf(a.stdout, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+				r.Name, r.Kind, orDash(r.Swarm), orDash(r.Session), r.Shown, stamp(r.Created), stamp(r.LastUsed), stamp(r.Revoked))
 		}
 		return nil
 	})

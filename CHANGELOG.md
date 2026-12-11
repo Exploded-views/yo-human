@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Session tokens: `yo-human-hosted token create --session S [--name N]` mints a node token bound to
+  the registered session S, in S's crew; `token rotate --session S` revokes the live one and prints
+  a new one in one step; `token list` gains a SESSION column. With a session token, `send` and
+  `inbox` need no `--as` and no `YH_BUS_SESSION`: the CLI names no writer or reader and the bus
+  uses the token's session. An explicit empty `--as ""` is still refused.
+
 ## [v0.4.0] - 2026-12-05
 
 ### Added

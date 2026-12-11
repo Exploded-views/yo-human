@@ -75,8 +75,45 @@ func (d *DB) InsertSessionNode(name, session, shown, hash string, at time.Time) 
 // RotateSessionNode is, in one transaction, the revocation of session's live token (its name is
 // revoked) and the insertion of a new session token for the session under the same name. A session
 // with no live token is bus.ErrNotFound and nothing changes.
-func (d *DB) RotateSessionNode(_, _, _ string, _ time.Time) (revoked string, err error) {
-	return "", errors.New("db: rotate: not implemented")
+func (d *DB) RotateSessionNode(session, shown, hash string, at time.Time) (revoked string, err error) {
+	ctx := context.Background()
+	tx, err := d.sql.BeginTx(ctx, nil)
+	if err != nil {
+		return "", fmt.Errorf("db: rotate session token: %w", err)
+	}
+	revoked, err = rotateIn(ctx, tx, session, shown, hash, at)
+	if err != nil {
+		_ = tx.Rollback()
+		return "", err
+	}
+	if err := tx.Commit(); err != nil {
+		return "", fmt.Errorf("db: rotate session token: %w", err)
+	}
+	return revoked, nil
+}
+
+// rotateIn does RotateSessionNode's work inside tx: it finds the live token, revokes it and
+// inserts its replacement under the same name and swarm.
+func rotateIn(ctx context.Context, tx *sql.Tx, session, shown, hash string, at time.Time) (string, error) {
+	var name, swarm string
+	err := tx.QueryRowContext(ctx,
+		`SELECT name, swarm FROM tokens WHERE session = ? AND kind = 'node' AND revoked = ''`, session).Scan(&name, &swarm)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", fmt.Errorf("db: rotate session token: no live token: %w", bus.ErrNotFound)
+	}
+	if err == nil {
+		_, err = tx.ExecContext(ctx,
+			`UPDATE tokens SET revoked = ? WHERE name = ? AND kind = 'node' AND revoked = ''`, fmtTime(at), name)
+	}
+	if err == nil {
+		_, err = tx.ExecContext(ctx,
+			`INSERT INTO tokens (name, kind, swarm, shown, hash, created, session) VALUES (?, 'node', ?, ?, ?, ?, ?)`,
+			name, swarm, shown, hash, fmtTime(at), session)
+	}
+	if err != nil {
+		return "", fmt.Errorf("db: rotate session token: %w", err)
+	}
+	return name, nil
 }
 
 // StarterByHash returns the desk starter with hash h.
@@ -196,7 +233,7 @@ func (d *DB) InsertDesk(hash string, at time.Time) error {
 // characters of its token and never its hash.
 func (d *DB) ListTokens() ([]bus.TokenRow, error) {
 	rows, err := d.sql.QueryContext(context.Background(),
-		`SELECT kind, name, swarm, shown, created, last_used, revoked FROM tokens ORDER BY created, name`)
+		`SELECT kind, name, swarm, session, shown, created, last_used, revoked FROM tokens ORDER BY created, name`)
 	if err != nil {
 		return nil, fmt.Errorf("db: list tokens: %w", err)
 	}
@@ -205,7 +242,7 @@ func (d *DB) ListTokens() ([]bus.TokenRow, error) {
 	for rows.Next() {
 		var r bus.TokenRow
 		var kind, created, used, revoked string
-		if err := rows.Scan(&kind, &r.Name, &r.Swarm, &r.Shown, &created, &used, &revoked); err != nil {
+		if err := rows.Scan(&kind, &r.Name, &r.Swarm, &r.Session, &r.Shown, &created, &used, &revoked); err != nil {
 			return nil, fmt.Errorf("db: list tokens: %w", err)
 		}
 		r.Kind = bus.TokenKind(kind)

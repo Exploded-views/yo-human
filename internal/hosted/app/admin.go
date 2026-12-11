@@ -24,6 +24,12 @@ type admin struct {
 // errNoLiveToken is what `token revoke --name` finds when no live token has the name.
 var errNoLiveToken = errors.New("no live token has that name")
 
+// refusal is an error whose message is printed as it stands and exits ExitFailed: the command
+// understood the request and the state of the database says no.
+type refusal string
+
+func (r refusal) Error() string { return string(r) }
+
 // errDamaged is what `check` returns when SQLite's integrity check reports problems; the counts
 // are still printed first.
 var errDamaged = errors.New("the database failed its integrity check")
@@ -85,9 +91,13 @@ func (a admin) withDB(path string, mustExist bool, op func(*db.DB) error) int {
 }
 
 func (a admin) result(err error) int {
+	var ref refusal
 	switch {
 	case err == nil:
 		return ExitOK
+	case errors.As(err, &ref):
+		a.say("%v", ref)
+		return ExitFailed
 	case errors.Is(err, db.ErrStarterCap):
 		a.say("%d desk starters are already live; revoke one first (token revoke --name N)", maxLiveStarters)
 		return ExitFailed

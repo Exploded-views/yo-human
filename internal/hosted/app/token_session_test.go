@@ -177,6 +177,33 @@ func TestTokenRotateNeedsSession(t *testing.T) {
 	}
 }
 
+func TestTokenRotateBadFlagIsUsage(t *testing.T) {
+	a := registered(t, "s1")
+	code, out, _ := a.run("token", "rotate", "--bogus")
+	if code != ExitUsage || out != "" {
+		t.Fatalf("code=%d out=%q, want usage error 64 and nothing on stdout", code, out)
+	}
+}
+
+func TestTokenRotateStoreFailureExitsStore(t *testing.T) {
+	a := registered(t, "s1")
+	a.create("token", "create", "--session", "s1")
+	a.breakTable("tokens")
+	code, out, errs := a.run("token", "rotate", "--session", "s1")
+	if code != ExitStore || out != "" || tokenRE.MatchString(errs) || !strings.Contains(errs, "no such table") {
+		t.Fatalf("code=%d out=%q err=%q, want exit store, no token and a no such table error", code, out, errs)
+	}
+}
+
+func TestTokenCreateSessionStoreFailureExitsStore(t *testing.T) {
+	a := registered(t, "s1")
+	a.breakTable("tokens")
+	code, out, errs := a.run("token", "create", "--session", "s1")
+	if code != ExitStore || out != "" || tokenRE.MatchString(errs) || !strings.Contains(errs, "no such table") {
+		t.Fatalf("code=%d out=%q err=%q, want exit store, no token and a no such table error", code, out, errs)
+	}
+}
+
 func TestTokenListShowsSession(t *testing.T) {
 	a := registered(t, "s1")
 	a.create("token", "create", "--session", "s1")
