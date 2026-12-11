@@ -51,15 +51,15 @@ func v7Database(t *testing.T) string {
 }
 
 // TestMigration0008KeepsEveryTokenRow: upgrading a live schema-7 database keeps each row with its
-// kind, swarm, hash and revoked state, recreates the indexes and lands on schema 8.
+// kind, swarm, hash and revoked state, recreates the indexes and lands on schema 9.
 func TestMigration0008KeepsEveryTokenRow(t *testing.T) {
 	path := v7Database(t)
 	d, err := db.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v := userVersion(t, path); v != 8 {
-		t.Fatalf("user_version = %d, want 8", v)
+	if v := userVersion(t, path); v != 9 {
+		t.Fatalf("user_version = %d, want 9", v)
 	}
 	checkUpgradedRows(t, d)
 	_ = d.Close()
@@ -155,7 +155,7 @@ func v8Database(t *testing.T) string {
 }
 
 // TestMigration0009KeepsTokens: upgrading a live schema-8 database keeps the node, the desk starter
-// and the Duet portal row, each with session = ”, and lands on schema 9.
+// and the Duet portal row, each with an empty session, and lands on schema 9.
 func TestMigration0009KeepsTokens(t *testing.T) {
 	path := v8Database(t)
 	d, err := db.Open(path)
@@ -165,10 +165,26 @@ func TestMigration0009KeepsTokens(t *testing.T) {
 	if v := userVersion(t, path); v != 9 {
 		t.Fatalf("user_version = %d, want 9", v)
 	}
+	checkV9Rows(t, d)
+	_ = d.Close()
+	checkAllSessionsEmpty(t, path)
+}
+
+// checkV9Node checks the live node after the 8 to 9 upgrade: its fields, an empty session and
+// its last-used time.
+func checkV9Node(t *testing.T, d *db.DB) {
+	t.Helper()
 	n, ok, _ := d.NodeByHash("hash-live")
 	if !ok || n.Name != "ci-1" || n.Swarm != "crew" || n.Session != "" || n.LastUsed.IsZero() {
 		t.Errorf("the node after the upgrade: %+v ok=%v", n, ok)
 	}
+}
+
+// checkV9Rows checks the node, the desk starter, the Duet portal row and the row count after
+// the 8 to 9 upgrade.
+func checkV9Rows(t *testing.T, d *db.DB) {
+	t.Helper()
+	checkV9Node(t, d)
 	if s, ok, _ := d.StarterByHash("hash-starter"); !ok || s.Name != "mac" {
 		t.Errorf("the desk starter after the upgrade: %+v ok=%v", s, ok)
 	}
@@ -178,8 +194,11 @@ func TestMigration0009KeepsTokens(t *testing.T) {
 	if rows, _ := d.ListTokens(); len(rows) != 3 {
 		t.Errorf("%d token rows after the upgrade, want 3", len(rows))
 	}
-	_ = d.Close()
+}
 
+// checkAllSessionsEmpty reads the file directly: every token row has an empty session.
+func checkAllSessionsEmpty(t *testing.T, path string) {
+	t.Helper()
 	raw, err := sql.Open("sqlite", path)
 	if err != nil {
 		t.Fatal(err)

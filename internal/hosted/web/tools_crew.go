@@ -12,9 +12,9 @@ import (
 // the node's only: the crew is the token's swarm, never an argument, and a message of another crew
 // is never returned. The registry is set by the local `registry set` command, never over MCP.
 func (s *service) crewTools(srv *mcp.Server, b *bus.Bus) {
-	addTool(s, srv, "send", "Send an envelope message to a session of your own crew: kinds task, ask, answer, info (with an id and a rev) and ack, done, nack, revoke, blocked (with re, and no id). writer is the sending session, registered in your crew, and an id's prefix must be its own. A higher rev supersedes; the same rev with the same content changes nothing.",
+	addTool(s, srv, "send", "Send an envelope message to a session of your own crew: kinds task, ask, answer, info (with an id and a rev) and ack, done, nack, revoke, blocked (with re, and no id). writer is the sending session, registered in your crew, and an id's prefix must be its own. A higher rev supersedes; the same rev with the same content changes nothing. With a session token the writer is the token's session.",
 		false, nil, func(ctx context.Context, p bus.Principal, in sendIn) (any, error) { return crewSend(ctx, b, p, in) })
-	addTool(s, srv, "inbox", "Read the direct lane of one session of your crew: messages addressed to reader, and replies in threads it wrote, after since (or after its stored cursor). Reading moves nothing; ack moves the reader's stored cursor to that seq, never lower. One call looks at a bounded number of messages and may return none: pass resume as since to carry on (next is the safe point to ack). With wait_seconds it waits for news.",
+	addTool(s, srv, "inbox", "Read the direct lane of one session of your crew: messages addressed to reader, and replies in threads it wrote, after since (or after its stored cursor). Reading moves nothing; ack moves the reader's stored cursor to that seq, never lower. One call looks at a bounded number of messages and may return none: pass resume as since to carry on (next is the safe point to ack). With wait_seconds it waits for news. With a session token the reader is the token's session.",
 		true, inboxWait, func(ctx context.Context, p bus.Principal, in inboxIn) (any, error) { return crewInbox(ctx, b, p, in) })
 	addTool(s, srv, "thread", "Read the thread of one message id, or the threads of one scope, in your crew: the root at its latest rev, the messages naming it in re, and its derived state (open, acked, done, revoked or superseded).",
 		true, nil, func(ctx context.Context, p bus.Principal, in threadIn) (any, error) {
@@ -23,7 +23,7 @@ func (s *service) crewTools(srv *mcp.Server, b *bus.Bus) {
 }
 
 type sendIn struct {
-	Writer string `json:"writer" jsonschema:"the sending session, registered in your crew"`
+	Writer string `json:"writer,omitempty" jsonschema:"the sending session; leave it out with a session token, which is the writer; required with a crew token"`
 	ID     string `json:"id,omitempty" jsonschema:"a long kind's id: your prefix, a hyphen and a counter, such as aa-31"`
 	Rev    int    `json:"rev,omitempty" jsonschema:"a long kind's rev, 1 or more; a higher rev supersedes"`
 	Kind   string `json:"kind" jsonschema:"task, ask, answer, info, ack, done, nack, revoke or blocked"`
@@ -52,28 +52,29 @@ func (in sendIn) message(due, eta time.Time) bus.CrewMessage {
 }
 
 type crewMsgWire struct {
-	Seq     int64  `json:"seq"`
-	Crew    string `json:"crew"`
-	Created string `json:"created"`
-	State   string `json:"state"`
-	Writer  string `json:"writer"`
-	ID      string `json:"id"`
-	Rev     int    `json:"rev"`
-	Kind    string `json:"kind"`
-	To      string `json:"to"`
-	Scope   string `json:"scope"`
-	Needs   string `json:"needs"`
-	Class   string `json:"class"`
-	Due     string `json:"due"`
-	Eta     string `json:"eta"`
-	Re      string `json:"re"`
-	Dep     string `json:"dep"`
-	Sup     string `json:"sup"`
-	Model   string `json:"model"`
-	By      string `json:"by"`
-	Via     string `json:"via"`
-	Body    string `json:"body"`
-	Detail  string `json:"detail"`
+	Seq            int64  `json:"seq"`
+	Crew           string `json:"crew"`
+	Created        string `json:"created"`
+	State          string `json:"state"`
+	Writer         string `json:"writer"`
+	WriterVerified bool   `json:"writer_verified"`
+	ID             string `json:"id"`
+	Rev            int    `json:"rev"`
+	Kind           string `json:"kind"`
+	To             string `json:"to"`
+	Scope          string `json:"scope"`
+	Needs          string `json:"needs"`
+	Class          string `json:"class"`
+	Due            string `json:"due"`
+	Eta            string `json:"eta"`
+	Re             string `json:"re"`
+	Dep            string `json:"dep"`
+	Sup            string `json:"sup"`
+	Model          string `json:"model"`
+	By             string `json:"by"`
+	Via            string `json:"via"`
+	Body           string `json:"body"`
+	Detail         string `json:"detail"`
 }
 
 // optTS is a time as RFC 3339, or "" for a time that was never set.
@@ -93,8 +94,8 @@ func parseOptTS(field, s string) (time.Time, error) {
 }
 
 func crewMsgOf(m bus.CrewMessage) crewMsgWire {
-	return crewMsgWire{Seq: m.Seq, Crew: m.Crew, Created: ts(m.Created), State: string(m.State), Writer: m.Writer, ID: m.ID, Rev: m.Rev,
-		Kind: string(m.Kind), To: m.To, Scope: m.Scope, Needs: m.Needs, Class: m.Class, Due: optTS(m.Due), Eta: optTS(m.Eta), Re: m.Re,
+	return crewMsgWire{Seq: m.Seq, Crew: m.Crew, Created: ts(m.Created), State: string(m.State), Writer: m.Writer,
+		WriterVerified: m.WriterVerified, ID: m.ID, Rev: m.Rev, Kind: string(m.Kind), To: m.To, Scope: m.Scope, Needs: m.Needs, Class: m.Class, Due: optTS(m.Due), Eta: optTS(m.Eta), Re: m.Re,
 		Dep: m.Dep, Sup: m.Sup, Model: m.Model, By: m.By, Via: m.Via, Body: m.Body, Detail: m.Detail}
 }
 
@@ -129,7 +130,7 @@ func crewSend(ctx context.Context, b *bus.Bus, p bus.Principal, in sendIn) (any,
 }
 
 type inboxIn struct {
-	Reader      string   `json:"reader" jsonschema:"a session registered in your crew"`
+	Reader      string   `json:"reader,omitempty" jsonschema:"the session whose lane to read; leave it out with a session token; required with a crew token"`
 	Since       *int64   `json:"since,omitempty" jsonschema:"read after this seq, instead of after the reader's stored cursor; 0 or more, such as the resume of a previous result"`
 	Ack         *int64   `json:"ack,omitempty" jsonschema:"move the reader's stored cursor to this seq (never lower, never past the newest in your crew); 0 or more"`
 	WaitSeconds int      `json:"wait_seconds,omitempty" jsonschema:"0 to 25: how long to wait for news when there is none"`

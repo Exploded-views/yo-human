@@ -21,8 +21,8 @@ func (d *DB) NodeByHash(h string) (bus.Node, bool, error) {
 	var n bus.Node
 	var created, used, revoked string
 	err := d.sql.QueryRowContext(context.Background(),
-		`SELECT name, swarm, created, last_used, revoked FROM tokens WHERE hash = ? AND kind = 'node'`, h).
-		Scan(&n.Name, &n.Swarm, &created, &used, &revoked)
+		`SELECT name, swarm, session, created, last_used, revoked FROM tokens WHERE hash = ? AND kind = 'node'`, h).
+		Scan(&n.Name, &n.Swarm, &n.Session, &created, &used, &revoked)
 	if errors.Is(err, sql.ErrNoRows) {
 		return bus.Node{}, false, nil
 	}
@@ -36,17 +36,40 @@ func (d *DB) NodeByHash(h string) (bus.Node, bool, error) {
 }
 
 // RegisteredSession is the registry row a session token is bound to.
-// (RED stub: GREEN reads crew_registry by session.)
 func (d *DB) RegisteredSession(session string) (bus.Registered, bool, error) {
-	return bus.Registered{}, false, nil
+	return registeredBy(context.Background(), d.sql, bySession, session)
 }
 
 // InsertSessionNode inserts a node token bound to session, its swarm being the session's crew read
 // from crew_registry in the same transaction. An unregistered session is bus.ErrNotFound; a second
 // live token for the session, or a live name taken, is bus.ErrConflict (wrapped).
-// (RED stub.)
 func (d *DB) InsertSessionNode(name, session, shown, hash string, at time.Time) error {
-	return errors.New("db: session tokens: not implemented")
+	ctx := context.Background()
+	tx, err := d.sql.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("db: insert session token: %w", err)
+	}
+	row, found, err := registeredBy(ctx, tx, bySession, session)
+	if err == nil && !found {
+		err = fmt.Errorf("db: insert session token: session is not registered: %w", bus.ErrNotFound)
+	}
+	if err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO tokens (name, kind, swarm, shown, hash, created, session) VALUES (?, 'node', ?, ?, ?, ?, ?)`,
+		name, row.Crew, shown, hash, fmtTime(at), session); err != nil {
+		_ = tx.Rollback()
+		if IsConflict(err) {
+			return fmt.Errorf("db: insert session token: %w: %w", bus.ErrConflict, err)
+		}
+		return fmt.Errorf("db: insert session token: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("db: insert session token: %w", err)
+	}
+	return nil
 }
 
 // StarterByHash returns the desk starter with hash h.

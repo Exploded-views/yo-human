@@ -40,26 +40,26 @@ func mustNotContain(t *testing.T, what, got string, banned ...string) {
 // TestSchemaErrorNamesAnExtraKey: an extra safe-looking key is named, and valid lists the tool's
 // properties with the required one marked.
 func TestSchemaErrorNamesAnExtraKey(t *testing.T) {
-	e, _ := schemaFail(t, "inbox", obj{"reader": "b", "crew": "crew"})
+	e, _ := schemaFail(t, "send", obj{"kind": "task", "crew": "crew"})
 	eq(t, "what", e["what"], "arguments.crew")
-	mustContain(t, "valid", e["valid"].(string), "reader (required)", "since", "ack", "wait_seconds", "kinds", "scope")
+	mustContain(t, "valid", e["valid"].(string), "kind (required)", "writer", "id", "rev", "to", "scope")
 	mustNotContain(t, "valid", e["valid"].(string), "crew")
 	mustContain(t, "fix", e["fix"].(string), "crew", "drop")
 }
 
 // TestSchemaErrorNamesAMissingKey: a missing required key is named.
 func TestSchemaErrorNamesAMissingKey(t *testing.T) {
-	e, _ := schemaFail(t, "inbox", obj{"since": 0})
-	eq(t, "what", e["what"], "arguments.reader")
-	mustContain(t, "valid", e["valid"].(string), "reader (required)")
-	mustContain(t, "fix", e["fix"].(string), "reader", "add")
+	e, _ := schemaFail(t, "send", obj{"writer": "a"})
+	eq(t, "what", e["what"], "arguments.kind")
+	mustContain(t, "valid", e["valid"].(string), "kind (required)")
+	mustContain(t, "fix", e["fix"].(string), "kind", "add")
 }
 
 // TestSchemaErrorNamesAMissingKeyWithNoArguments: a call with no arguments at all names the key.
 func TestSchemaErrorNamesAMissingKeyWithNoArguments(t *testing.T) {
 	h := newHarness(t).registerCrews()
-	e := mustFail(t, h.session(h.node), "inbox", nil, "invalid")
-	eq(t, "what", e["what"], "arguments.reader")
+	e := mustFail(t, h.session(h.node), "send", nil, "invalid")
+	eq(t, "what", e["what"], "arguments.kind")
 }
 
 // TestSchemaErrorNamesAWrongType: a wrong type on a known key is named, and the value never
@@ -117,7 +117,8 @@ func TestSchemaErrorOnAnotherTool(t *testing.T) {
 	mustContain(t, "valid", e["valid"].(string), "id", "scope")
 	mustNotContain(t, "valid", e["valid"].(string), "(required)", "bogus")
 	e, _ = schemaFail(t, "send", obj{"kind": "task", "bogus": true})
-	mustContain(t, "valid", e["valid"].(string), "writer (required)", "kind (required)")
+	mustContain(t, "valid", e["valid"].(string), "writer", "kind (required)")
+	mustNotContain(t, "valid", e["valid"].(string), "writer (required)")
 }
 
 // TestSchemaErrorTypes: each wrong type is named by its kind, a whole number passes for an integer

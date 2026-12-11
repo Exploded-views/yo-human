@@ -23,6 +23,10 @@ func (b *Bus) CrewInbox(ctx context.Context, p Principal, q InboxQuery) (InboxRe
 	if e := b.crewNode(p, "read your crew's inbox"); e != nil {
 		return InboxResult{}, e
 	}
+	var e *Error
+	if q.Reader, _, e = b.bindSession(p, q.Reader, "reader"); e != nil {
+		return InboxResult{}, e
+	}
 	if e := checkInbox(q); e != nil {
 		return InboxResult{}, e
 	}

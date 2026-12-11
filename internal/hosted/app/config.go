@@ -102,6 +102,7 @@ func LoadConfig(env func(string) string) (Config, error) {
 		DeskTTL:            l.dur("YH_DESK_TTL", "15m", maxDeskTTL),
 		DuetReplyPush:      l.oneOf("YH_DUET_REPLY_PUSH", "on", "on", "off") == "on",
 		CrewTools:          l.oneOf("YH_CREW_TOOLS", "off", "off", "on") == "on",
+		CrewSessionTokens:  l.oneOf("YH_CREW_SESSION_TOKENS", "optional", "optional", "required") == "required",
 	}
 	c.WalledSwarms = l.walled()
 	c.ListenMCP, c.ListenApprove = l.listeners()
