@@ -12,6 +12,20 @@ description = "fake values used by tests and docs: upper-case or digit words joi
 regexTarget = "secret"
 regexes = ['''^([A-Z0-9]+-)*FAKE(-[A-Z0-9]+)*$''']
 
+# An AWS access key ID (AKIA or ASIA plus 16 characters of A-Z and 2-7) with no entropy floor.
+# The default rule aws-access-token requires entropy 3, so a repetitive key ID (about 1 random
+# key in 2900) is skipped. This rule only adds detection: a high-entropy key now reports twice,
+# under aws-access-token and under aws-access-key-id. It needs its own id, because overriding the
+# default rule by its id does not take effect. Keys ending in EXAMPLE (AWS's documented samples)
+# are allowlisted.
+[[rules]]
+id = "aws-access-key-id"
+description = "an AWS access key ID, whatever its entropy"
+regex = '''\b((?:AKIA|ASIA)[A-Z2-7]{16})\b'''
+keywords = ["akia", "asia"]
+[[rules.allowlists]]
+regexes = ['''.+EXAMPLE$''']
+
 # The tokens yo-human-hosted mints: node (yhn_), OAuth access (yha_), refresh (yhr_), desk
 # starter (yhd_), desk human (yhh_), executor (yhx_) and Duet portal (yhq_), each 52 lowercase
 # base32 characters.
