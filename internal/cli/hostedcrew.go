@@ -92,7 +92,7 @@ func (e *env) parseSend(args []string) (hostedCall, error) {
 	if err != nil {
 		return hostedCall{}, err
 	}
-	call := hostedCall{tool: "send", args: withSession(map[string]any{}, "writer", session), base: hp.timeout}
+	call := hostedCall{tool: "send", args: withSession(map[string]any{}, "writer", session), base: hp.timeout, sessionFlags: true}
 	if err := optional(call.args, vals, crewSendKeys); err != nil {
 		return hostedCall{}, err
 	}
@@ -121,7 +121,7 @@ func (e *env) parseInbox(args []string) (hostedCall, error) {
 	if err != nil {
 		return hostedCall{}, err
 	}
-	call := hostedCall{tool: "inbox", args: withSession(map[string]any{}, "reader", session), base: hp.timeout}
+	call := hostedCall{tool: "inbox", args: withSession(map[string]any{}, "reader", session), base: hp.timeout, sessionFlags: true}
 	if err := optional(call.args, map[string]*string{"scope": scope}, map[string]string{"scope": "scope"}); err != nil {
 		return hostedCall{}, err
 	}

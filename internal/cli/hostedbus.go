@@ -98,9 +98,10 @@ func busProblem(err error, call hostedCall, token string) error {
 }
 
 // sessionHint is the sentence that tells a user of send or inbox how to name a session, added when
-// none was named and the bus refused: the bus names the wire field (writer or reader), which the
-// user never typed. An invalid is the bus naming that field; a forbidden may be the bus requiring a
-// session token.
+// none was named and the bus refused. An invalid whose what is exactly the wire field (writer or
+// reader, which the user never typed) gets --as, YH_BUS_SESSION and a session token, but only for the
+// send and inbox verbs, which read them. A forbidden whose what is exactly token is the bus requiring
+// a session token, so only that is advised, whichever verb made the call. Any other refusal gets none.
 func sessionHint(be *busclient.Error, call hostedCall) string {
 	field := map[string]string{"send": "writer", "inbox": "reader"}[call.tool]
 	if field == "" {
@@ -109,7 +110,10 @@ func sessionHint(be *busclient.Error, call hostedCall) string {
 	if _, named := call.args[field]; named {
 		return ""
 	}
-	if be.Code == "forbidden" || (be.Code == "invalid" && strings.Contains(be.What, field)) {
+	switch {
+	case be.Code == "forbidden" && be.What == "token":
+		return "; no session was named: use a session token (token create --session <name>)"
+	case be.Code == "invalid" && be.What == field && call.sessionFlags:
 		return "; no session was named: pass --as <session> or export YH_BUS_SESSION, or use a session token"
 	}
 	return ""
