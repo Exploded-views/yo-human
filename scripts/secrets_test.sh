@@ -62,8 +62,22 @@ newrepo leak
 printf 'aws_access_key_id = AKIA%s\n' "$(rnd 16)" >leak.env
 git add leak.env && git commit -q -m leak
 check leak 1 && {
-  expect leak "secrets: 1 findings"; expect leak "aws-access-token leak.env "
+  expect leak "secrets: 2 findings"; expect leak "aws-access-token leak.env "
+  expect leak "aws-access-key-id leak.env "
   noleak leak
+}
+
+# rep CHAR N: CHAR repeated N times.
+rep() { printf "%${2}s" '' | tr ' ' "$1"; }
+
+# A key whose entropy is below 3 on purpose: the default rule's floor skips it, aws-access-key-id
+# does not. Built from pieces, so no 20-character key appears in this file.
+newrepo leak-low-entropy
+printf 'aws_access_key_id = AKIA%s%s\n' "$(rep A 8)" "$(rep B 8)" >leak.env
+git add leak.env && git commit -q -m leak
+check leak-low-entropy 1 && {
+  expect leak-low-entropy "secrets: 1 findings"; expect leak-low-entropy "aws-access-key-id leak.env "
+  noleak leak-low-entropy
 }
 
 # the same repo with an unrelated blob gone: gitleaks logs an error and scans nothing.
