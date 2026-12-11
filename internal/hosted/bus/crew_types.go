@@ -55,6 +55,7 @@ type Registered struct {
 type CrewMessage struct {
 	Seq     int64
 	Crew    string
+	ToCrew  string // the recipient's crew when it is not Crew (a cross-crew message); empty otherwise
 	Created time.Time
 	State   RootState // a long kind's derived state; empty on a short kind
 
