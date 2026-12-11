@@ -31,8 +31,9 @@ type tokenStore struct {
 	access   map[string]bus.Access
 	starters map[string]bus.Starter
 	desks    map[string]bus.Desk
-	portal   *bus.DuetPortal // the live portal token's row
-	err      error           // when set, every credential lookup fails with it
+	portal   *bus.DuetPortal           // the live portal token's row
+	err      error                     // when set, every credential lookup fails with it
+	sessions map[string]bus.Registered // the registry rows RegisteredSession reads
 }
 
 func (s *tokenStore) LiveDuetPortal() (bus.DuetPortal, bool, error) {
@@ -60,6 +61,12 @@ func (s *tokenStore) StarterByHash(h string) (bus.Starter, bool, error) {
 	return st, ok, nil
 }
 func (s *tokenStore) TouchNode(string, time.Time) error { return nil }
+
+// RegisteredSession reads the registry rows a test put in s.sessions.
+func (s *tokenStore) RegisteredSession(session string) (bus.Registered, bool, error) {
+	r, ok := s.sessions[session]
+	return r, ok, nil
+}
 
 // harness is a bus over a real database, its verifier, the handlers and fake credentials.
 type harness struct {
@@ -108,7 +115,7 @@ func newHarnessOver(t *testing.T, wrap func(*db.DB) bus.Store, edit ...func(*web
 		{Action: "merge", Repo: "o/r", Ref: "main", Mode: policy.Passkey},
 	}}})
 	h := &harness{t: t, d: d, b: b}
-	ts := &tokenStore{nodes: map[string]bus.Node{}, access: map[string]bus.Access{}, starters: map[string]bus.Starter{}, desks: map[string]bus.Desk{}}
+	ts := &tokenStore{nodes: map[string]bus.Node{}, access: map[string]bus.Access{}, starters: map[string]bus.Starter{}, desks: map[string]bus.Desk{}, sessions: map[string]bus.Registered{}}
 	var hash string
 	h.node, hash = mint(t, auth.PrefixNode)
 	ts.nodes[hash] = bus.Node{Name: "ci-1", Swarm: "crew"}

@@ -24,6 +24,8 @@ type TokenStore interface {
 	// LiveDuetPortal is the one live Duet portal token, hash included (there is at most one).
 	LiveDuetPortal() (bus.DuetPortal, bool, error)
 	TouchDuetPortal(name string, at time.Time) error
+	// RegisteredSession is the registry row a session token is bound to.
+	RegisteredSession(session string) (bus.Registered, bool, error)
 }
 
 // touchEvery is how stale a node's last-used time may be before Verify writes a new one, so a
@@ -86,12 +88,23 @@ func (v *Verifier) node(h string) (bus.Principal, error) {
 	if !ok || !n.Revoked.IsZero() {
 		return bus.Principal{}, ErrInvalid
 	}
+	if n.Session != "" {
+		// A session token is good only while its session is registered in the token's crew, so
+		// removing the row, or moving the session to another crew, ends the token.
+		row, found, err := v.store.RegisteredSession(n.Session)
+		if err != nil {
+			return bus.Principal{}, fmt.Errorf("auth: session lookup: %w", err)
+		}
+		if !found || row.Crew != n.Swarm {
+			return bus.Principal{}, ErrInvalid
+		}
+	}
 	if at := v.now(); at.Sub(n.LastUsed) >= touchEvery {
 		// The last-used time is a convenience for `token list`: failing to write it must not
 		// fail a request that is otherwise good.
 		_ = v.store.TouchNode(n.Name, at)
 	}
-	return bus.Principal{Kind: bus.PrincipalNode, Name: n.Name, Swarm: n.Swarm}, nil
+	return bus.Principal{Kind: bus.PrincipalNode, Name: n.Name, Swarm: n.Swarm, Session: n.Session}, nil
 }
 
 func (v *Verifier) access(h string) (bus.Principal, time.Time, error) {
