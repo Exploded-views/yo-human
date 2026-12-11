@@ -51,5 +51,6 @@ const (
 type TokenRow struct {
 	Kind                       TokenKind
 	Name, Swarm, Shown         string
+	Session                    string // the registered session a session token is bound to; empty for a crew token
 	Created, LastUsed, Revoked time.Time
 }

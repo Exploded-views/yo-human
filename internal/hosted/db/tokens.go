@@ -72,6 +72,13 @@ func (d *DB) InsertSessionNode(name, session, shown, hash string, at time.Time) 
 	return nil
 }
 
+// RotateSessionNode is, in one transaction, the revocation of session's live token (its name is
+// revoked) and the insertion of a new session token for the session under the same name. A session
+// with no live token is bus.ErrNotFound and nothing changes.
+func (d *DB) RotateSessionNode(_, _, _ string, _ time.Time) (revoked string, err error) {
+	return "", errors.New("db: rotate: not implemented")
+}
+
 // StarterByHash returns the desk starter with hash h.
 func (d *DB) StarterByHash(h string) (bus.Starter, bool, error) {
 	var s bus.Starter

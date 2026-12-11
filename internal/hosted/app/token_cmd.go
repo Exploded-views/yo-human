@@ -10,7 +10,7 @@ import (
 	"github.com/Exploded-views/yo-human/internal/hosted/db"
 )
 
-const verbUsage = "usage: yo-human-hosted token <create|create-desk-starter|create-duet|list|revoke> [flags]"
+const verbUsage = "usage: yo-human-hosted token <create|create-desk-starter|create-duet|list|revoke|rotate> [flags]"
 
 // runToken runs `token <verb>`.
 func runToken(args []string, env func(string) string, stdout, stderr io.Writer) int {
@@ -30,7 +30,14 @@ func runToken(args []string, env func(string) string, stdout, stderr io.Writer) 
 		return a.list(args[1:])
 	case "revoke":
 		return a.revoke(args[1:])
+	case "rotate":
+		return a.rotate(args[1:])
 	}
+	return a.usageErr(verbUsage)
+}
+
+// rotate is `token rotate --session S`: not implemented yet.
+func (a admin) rotate(_ []string) int {
 	return a.usageErr(verbUsage)
 }
 
@@ -38,6 +45,7 @@ func runToken(args []string, env func(string) string, stdout, stderr io.Writer) 
 func (a admin) create(args []string) int {
 	fs, path := a.flags()
 	name, swarm := fs.String("name", "", "the node's `name`"), fs.String("swarm", "", "the swarm the node speaks for")
+	_ = fs.String("session", "", "bind the token to this registered `session`")
 	if code, stop := a.parse(fs, args); stop {
 		return code
 	}
