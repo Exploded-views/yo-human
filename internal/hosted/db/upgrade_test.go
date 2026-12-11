@@ -58,8 +58,8 @@ func TestMigration0008KeepsEveryTokenRow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v := userVersion(t, path); v != 8 {
-		t.Fatalf("user_version = %d, want 8", v)
+	if v := userVersion(t, path); v != 9 {
+		t.Fatalf("user_version = %d, want 9", v)
 	}
 	checkUpgradedRows(t, d)
 	_ = d.Close()

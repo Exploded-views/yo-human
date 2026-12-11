@@ -1,0 +1,30 @@
+# cross-crew messages in the db layer (to_crew, schema 9): RED, against the code before the fix (commit <sha>)
+$ go test -count=1 ./internal/hosted/db/
+--- FAIL: TestCrewCrossRowRoundTrip (0.01s)
+    crew_cross_test.go:42: CrewAt from other = [{Seq:1 Crew:other ToCrew: Created:2026-10-28 09:30:15.123456 +0000 UTC State:open Writer:x ID:xx-2 Rev:1 Kind:ask To:b Scope:cross-scope Needs:none Class: Due:2026-10-28 10:3 (trimmed to 200 characters)
+--- FAIL: TestCrewCrossInbox (0.01s)
+    crew_cross_test.go:79: b in its crew: the task and the cross ask = [aa-1atask], want [aa-1atask xx-2xask]
+--- FAIL: TestCrewCrossThreadReads (0.01s)
+    crew_cross_test.go:96: CrewReplyCount from other = [0 <nil>], want [1 <nil>]
+--- FAIL: TestCrewCrossSetState (0.01s)
+    crew_cross_test.go:118: CrewSetState from the recipient's crew = db: set crew state: bus: not found, want <nil>
+--- FAIL: TestCrewCrossLastSeq (0.01s)
+    crew_cross_test.go:133: CrewLastSeq of the recipient's crew = [3 <nil>], want [5 <nil>]
+--- FAIL: TestCrewCrossInboxScanCountsCrossRows (0.01s)
+    crew_cross_test.go:152: a capped scan over cross rows = [0 0 false <nil>], want [0 2 true <nil>]
+--- FAIL: TestCrewToCrewIsAppendOnly (0.01s)
+    crew_cross_test.go:184: an update of to_crew: SQL logic error: no such column: to_crew (1), want the append-only refusal
+--- FAIL: TestCrewInboxQueryPlanUsesToCrewIndex (0.01s)
+    crew_cross_test.go:197: inbox query plan:
+--- FAIL: TestMigration0009KeepsCrewRows (0.01s)
+    upgrade_cross_test.go:69: user_version = 8, want 9
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	0.916s
+FAIL
+
+# Nine tests fail, each on an assertion. Where a test logs more than one failure the record keeps the
+# first (the long struct dumps are cut to 200 characters). The recipient's crew could not find a
+# cross-crew row, count its replies, move its state, count it in the scan window or the ack ceiling,
+# or read it in its inbox, since there was no to_crew column, no index on it and no schema 9.
+# The other cross-crew tests (a third crew sees nothing, the short-kind key staying in the writer's
+# crew) passed at once, vacuously, since nothing crossed yet.
