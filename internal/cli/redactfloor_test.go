@@ -129,6 +129,7 @@ func TestTheFloorIsTwelveBytes(t *testing.T) {
 // A resolve with a note redacts too, so it warns of a short entry, once, whatever the note says.
 func TestAResolveNoteWarnsOfAShortValueOnce(t *testing.T) {
 	s, fk := notifySandbox(t)
+	s.scaleDeadline()
 	s.do("tide\n", "secret", "set", "short-one").succeeds(t, "set a short value")
 	open := s.do("", "notify", "--level", "page", "--title", "t", "--ask", "a", "--dedup-key", "k1")
 	expect(t, open.code == ExitOK && strings.HasPrefix(open.out, "RESULT delivered"),
@@ -166,6 +167,7 @@ func TestARefusedConfirmGivesNoShortValueWarning(t *testing.T) {
 // Short entries are warned of in name order, whatever order the file or the map gives.
 func TestShortValueWarningsAreInNameOrder(t *testing.T) {
 	s, _ := notifySandbox(t)
+	s.scaleDeadline()
 	for _, name := range []string{"y-short", "c-short", "a-short", "z-short", "b-short", "x-short"} {
 		s.do("abc1\n", "secret", "set", name).succeeds(t, "set "+name)
 	}
@@ -192,6 +194,7 @@ func TestShortValueWarningsAreInNameOrder(t *testing.T) {
 // changes nothing about that; the warnings name neither the long entry nor its value.
 func TestALongRealSecretIsStillRedactedEverywhere(t *testing.T) {
 	s, fk := notifySandbox(t)
+	s.scaleDeadline()
 	v := "FAKE-ABCDEFGHIJKLMNOPQRSTUVWXYZ012345678" // 5 + 35 bytes
 	expect(t, len(v) == 40, "test value is %d bytes", len(v))
 	s.do(v+"\n", "secret", "set", "long-token").succeeds(t, "set a long value")

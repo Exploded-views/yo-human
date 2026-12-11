@@ -12,18 +12,32 @@
 // Only _test.go files import this package.
 package testtime
 
-import "time"
+import (
+	"fmt"
+	"os"
+	"strconv"
+	"time"
+)
 
 // EnvVar names the environment variable that sets the factor, a whole number
 // from 1 to 50. Unset, the build default applies: 1, or 4 under -race.
 const EnvVar = "YH_TEST_TIME_SCALE"
 
 // Scale returns the factor to multiply real-time windows by.
+// A set but invalid value panics, so a typo is never silently ignored.
 func Scale() int {
-	return 1
+	v, ok := os.LookupEnv(EnvVar)
+	if !ok {
+		return defaultScale
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 1 || n > 50 {
+		panic(fmt.Sprintf("%s=%q: want a whole number from 1 to 50", EnvVar, v))
+	}
+	return n
 }
 
 // D returns d multiplied by Scale.
 func D(d time.Duration) time.Duration {
-	return d
+	return d * time.Duration(Scale())
 }

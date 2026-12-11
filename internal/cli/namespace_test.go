@@ -13,6 +13,7 @@ import (
 // key: incidents are namespaced by YO_HUMAN_PROJECT, which the harness sets and an agent cannot.
 func TestResolveOnlySeesTheCallersProject(t *testing.T) {
 	s, fk := notifySandbox(t)
+	s.scaleDeadline()
 	t.Setenv("YO_HUMAN_PROJECT", "alpha")
 	s.notify("page", "--dedup-key", "disk-7").succeeds2(t, "alpha's page")
 	t.Setenv("YO_HUMAN_PROJECT", "beta")
@@ -33,6 +34,7 @@ func TestResolveOnlySeesTheCallersProject(t *testing.T) {
 // incident or cancel the human's queued page for it.
 func TestAnotherProjectIsOutOfReachWhenTheProjectIsSet(t *testing.T) {
 	s, fk := notifySandbox(t)
+	s.scaleDeadline()
 	failing(fk["phone"], channel.Transient)
 	failing(fk["pager"], channel.Transient)
 	t.Setenv("YO_HUMAN_PROJECT", "victim")
