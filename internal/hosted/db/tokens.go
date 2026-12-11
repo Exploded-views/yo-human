@@ -35,6 +35,20 @@ func (d *DB) NodeByHash(h string) (bus.Node, bool, error) {
 	return n, true, nil
 }
 
+// RegisteredSession is the registry row a session token is bound to.
+// (RED stub: GREEN reads crew_registry by session.)
+func (d *DB) RegisteredSession(session string) (bus.Registered, bool, error) {
+	return bus.Registered{}, false, nil
+}
+
+// InsertSessionNode inserts a node token bound to session, its swarm being the session's crew read
+// from crew_registry in the same transaction. An unregistered session is bus.ErrNotFound; a second
+// live token for the session, or a live name taken, is bus.ErrConflict (wrapped).
+// (RED stub.)
+func (d *DB) InsertSessionNode(name, session, shown, hash string, at time.Time) error {
+	return errors.New("db: session tokens: not implemented")
+}
+
 // StarterByHash returns the desk starter with hash h.
 func (d *DB) StarterByHash(h string) (bus.Starter, bool, error) {
 	var s bus.Starter

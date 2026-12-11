@@ -115,6 +115,82 @@ func checkUpgradedIndexes(t *testing.T, path string) {
 	}
 }
 
+// v8Database builds a database at schema 8 from the shipped migrations 0001 to 0008, holding a
+// live node, a desk starter and a Duet portal row.
+func v8Database(t *testing.T) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "data")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "bus.db")
+	raw, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = raw.Close() }()
+	for _, f := range []string{"0001_init", "0002_urgency", "0003_tokens", "0004_outbox", "0005_stuck", "0006_crew", "0007_channel", "0008_duet_portal"} {
+		body, err := os.ReadFile(filepath.Join("migrations", f+".sql"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := raw.Exec(string(body)); err != nil {
+			t.Fatalf("%s: %v", f, err)
+		}
+	}
+	for _, s := range []string{
+		"INSERT INTO tokens (name, kind, swarm, shown, hash, created, last_used) VALUES ('ci-1', 'node', 'crew', 'yhn_aaaa', 'hash-live', '2026-10-01T00:00:00.000000000Z', '2026-10-02T00:00:00.000000000Z')",
+		"INSERT INTO tokens (name, kind, swarm, shown, hash, created) VALUES ('mac', 'desk-starter', '', 'yhd_cccc', 'hash-starter', '2026-10-03T00:00:00.000000000Z')",
+		"INSERT INTO tokens (name, kind, swarm, shown, hash, created) VALUES ('portal', 'duet-portal', '', 'yhq_dddd', 'hash-portal', '2026-10-04T00:00:00.000000000Z')",
+		"PRAGMA user_version = 8",
+	} {
+		if _, err := raw.Exec(s); err != nil {
+			t.Fatalf("%s: %v", s, err)
+		}
+	}
+	if err := os.Chmod(path, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// TestMigration0009KeepsTokens: upgrading a live schema-8 database keeps the node, the desk starter
+// and the Duet portal row, each with session = ”, and lands on schema 9.
+func TestMigration0009KeepsTokens(t *testing.T) {
+	path := v8Database(t)
+	d, err := db.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v := userVersion(t, path); v != 9 {
+		t.Fatalf("user_version = %d, want 9", v)
+	}
+	n, ok, _ := d.NodeByHash("hash-live")
+	if !ok || n.Name != "ci-1" || n.Swarm != "crew" || n.Session != "" || n.LastUsed.IsZero() {
+		t.Errorf("the node after the upgrade: %+v ok=%v", n, ok)
+	}
+	if s, ok, _ := d.StarterByHash("hash-starter"); !ok || s.Name != "mac" {
+		t.Errorf("the desk starter after the upgrade: %+v ok=%v", s, ok)
+	}
+	if p, ok, _ := d.LiveDuetPortal(); !ok || p.Hash != "hash-portal" {
+		t.Errorf("the Duet portal row after the upgrade: %+v ok=%v", p, ok)
+	}
+	if rows, _ := d.ListTokens(); len(rows) != 3 {
+		t.Errorf("%d token rows after the upgrade, want 3", len(rows))
+	}
+	_ = d.Close()
+
+	raw, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = raw.Close() }()
+	var bound int
+	if err := raw.QueryRow("SELECT count(*) FROM tokens WHERE session = ''").Scan(&bound); err != nil || bound != 3 {
+		t.Errorf("rows with session = '': %d err=%v, want all 3", bound, err)
+	}
+}
+
 // TestNoOtherMigrationReferencesTokens: the table rebuild in 0008 drops and renames `tokens`, so
 // no earlier table, view or trigger may name it (a foreign key or trigger would break or dangle).
 func TestNoOtherMigrationReferencesTokens(t *testing.T) {

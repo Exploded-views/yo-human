@@ -24,6 +24,8 @@ type TokenStore interface {
 	// LiveDuetPortal is the one live Duet portal token, hash included (there is at most one).
 	LiveDuetPortal() (bus.DuetPortal, bool, error)
 	TouchDuetPortal(name string, at time.Time) error
+	// RegisteredSession is the registry row a session token is bound to.
+	RegisteredSession(session string) (bus.Registered, bool, error)
 }
 
 // touchEvery is how stale a node's last-used time may be before Verify writes a new one, so a
