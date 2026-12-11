@@ -75,6 +75,9 @@
   "github.com/Exploded-views/yo-human/internal/problem": {
     "statements": 100.0
   },
+  "github.com/Exploded-views/yo-human/internal/testtime": {
+    "statements": 100.0
+  },
   "github.com/Exploded-views/yo-human/internal/repolint": {
     "statements": 96.7
   },
