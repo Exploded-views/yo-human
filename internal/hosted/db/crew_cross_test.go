@@ -302,7 +302,7 @@ func TestCrewToCrewNeverEqualsCrew(t *testing.T) {
 }
 
 // TestCrewInboxQueryPlanUsesToCrewIndex: the inbox read finds the rows addressed into a crew by
-// the (to_crew, to_session, seq) index, still has no correlated subquery, and still finds the
+// the (to_crew, seq) index, still has no correlated subquery, and still finds the
 // reader's roots by the (crew, writer) index.
 func TestCrewInboxQueryPlanUsesToCrewIndex(t *testing.T) {
 	d, _ := openTemp(t)
