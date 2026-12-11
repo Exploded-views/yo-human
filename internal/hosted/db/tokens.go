@@ -13,6 +13,10 @@ import (
 // ErrStarterCap is returned when a desk starter is asked for and the cap of live ones is reached.
 var ErrStarterCap = errors.New("db: the desk starter cap is reached")
 
+// ErrSessionHasToken marks a bus.ErrConflict from InsertSessionNode whose cause is that the session
+// already has a live session token, as against the token name being taken.
+var ErrSessionHasToken = errors.New("db: the session already has a live token")
+
 // The credential lookups below are by hash only, and they return revoked rows too: whether a
 // row still counts is the verifier's call. None takes a token.
 
@@ -60,10 +64,19 @@ func (d *DB) InsertSessionNode(name, session, shown, hash string, at time.Time) 
 	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO tokens (name, kind, swarm, shown, hash, created, session) VALUES (?, 'node', ?, ?, ?, ?, ?)`,
 		name, row.Crew, shown, hash, fmtTime(at), session); err != nil {
-		_ = tx.Rollback()
 		if IsConflict(err) {
+			// Which index refused? A live token for the session, or the name. A failed lookup
+			// leaves live at 0, which reads as the name being taken.
+			var live int
+			_ = tx.QueryRowContext(ctx,
+				`SELECT count(*) FROM tokens WHERE session = ? AND kind = 'node' AND revoked = ''`, session).Scan(&live)
+			_ = tx.Rollback()
+			if live > 0 {
+				return fmt.Errorf("db: insert session token: %w: %w: %w", ErrSessionHasToken, bus.ErrConflict, err)
+			}
 			return fmt.Errorf("db: insert session token: %w: %w", bus.ErrConflict, err)
 		}
+		_ = tx.Rollback()
 		return fmt.Errorf("db: insert session token: %w", err)
 	}
 	if err := tx.Commit(); err != nil {

@@ -114,6 +114,37 @@ func TestTokenCreateSessionSecondLive(t *testing.T) {
 	}
 }
 
+// A crew token that holds the name refuses a session token under it, and the fix is another
+// --name, not a rotate (there is no session token to rotate).
+func TestTokenCreateSessionNameTaken(t *testing.T) {
+	a := registered(t, "s1")
+	a.create("token", "create", "--name", "s1", "--swarm", "c1")
+	code, out, errs := a.run("token", "create", "--session", "s1")
+	if code == ExitOK || out != "" || !strings.Contains(errs, "--name") || strings.Contains(errs, "token rotate") {
+		t.Fatalf("code=%d out=%q err=%q, want a refusal that says the name is taken and to pass --name", code, out, errs)
+	}
+	if rows := a.listRows(); len(rows) != 1 {
+		t.Fatalf("%d rows after a refused create, want 1", len(rows))
+	}
+	a.create("token", "create", "--session", "s1", "--name", "s1-pro")
+}
+
+func TestTokenCreateSessionBadFlagsEachNamed(t *testing.T) {
+	a := registered(t, "s1")
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--session", "s1", "--name", "Bad Name"}, "--name must be"},
+		{[]string{"--session", "Bad Session"}, "--session must be"},
+	} {
+		code, out, errs := a.run(append([]string{"token", "create"}, c.args...)...)
+		if code != ExitUsage || out != "" || !strings.Contains(errs, c.want) || strings.Contains(errs, "--swarm") {
+			t.Fatalf("%v: code=%d out=%q err=%q, want usage error 64 saying %q and not naming --swarm", c.args, code, out, errs, c.want)
+		}
+	}
+}
+
 // rotateOnce runs `token rotate --session s1`, fails unless it printed exactly one token line,
 // and returns that token.
 func (a adminEnv) rotateOnce() string {
@@ -139,7 +170,7 @@ func (a adminEnv) wantS1LiveRevoked(wantLive, wantRevoked int) {
 		}
 	}
 	if live != wantLive || revoked != wantRevoked {
-		a.t.Fatalf("token list shows %d live and %d revoked rows for s1, want 1 and 1", live, revoked)
+		a.t.Fatalf("token list shows %d live and %d revoked rows for s1, want %d and %d", live, revoked, wantLive, wantRevoked)
 	}
 }
 

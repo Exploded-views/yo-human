@@ -1,6 +1,9 @@
 package cli
 
 import (
+	"io"
+	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -47,5 +50,50 @@ func TestSendWithoutSessionBusRefusalExit(t *testing.T) {
 	mustContain(t, "stderr", r.err, "error: ", "fix: what to do")
 	if n := len(b.seen()); n != 1 {
 		t.Errorf("the bus saw %d calls, want 1", n)
+	}
+	mustContain(t, "stderr", r.err, "--as <session>", "YH_BUS_SESSION", "session token")
+}
+
+// invalidField answers with an invalid that names field, as the bus does for a missing writer or
+// reader.
+func invalidField(field string) func(busCall, http.ResponseWriter) {
+	return func(_ busCall, w http.ResponseWriter) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"jsonrpc":"2.0","id":1,"result":{"isError":true,"structuredContent":{"v":1,"error":{"code":"invalid","what":"`+field+` is missing","valid":"a session name","fix":"correct `+field+` and call again"}}}}`)
+	}
+}
+
+// When no session was named and the bus refuses on writer or reader, the fix still tells the user
+// how to name one, and the exit code is the bus's invalid, 64.
+func TestNoSessionInvalidFieldFixNamesHowToNameOne(t *testing.T) {
+	for _, c := range []struct{ verb, field string }{{"send", "writer"}, {"inbox", "reader"}} {
+		args := []string{c.verb, "--hosted"}
+		if c.verb == "send" {
+			args = append(args, "--kind", "info")
+		}
+		s := crewSandbox(t, newFakeBus(t, invalidField(c.field)))
+		r := s.do("", args...)
+		r.fails(t, c.verb+" with no session, bus invalid on "+c.field, ExitUsage, "invalid")
+		mustContain(t, "stderr", r.err, "--as <session>", "YH_BUS_SESSION", "session token")
+	}
+}
+
+// The hint is only for a call that named no session and was refused on that field.
+func TestSessionHintOnlyWhenNoSessionNamed(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		reply func(busCall, http.ResponseWriter)
+		args  []string
+	}{
+		{"session named", busError("forbidden"), []string{"send", "--hosted", "--as", "me", "--kind", "info"}},
+		{"unrelated invalid", busError("invalid"), []string{"send", "--hosted", "--kind", "info"}},
+		{"unrelated code", busError("not_found"), []string{"inbox", "--hosted"}},
+		{"other tool", busError("forbidden"), []string{"post", "--hosted", "--handle", "h1", "--severity", "low", "--urgency", "digest", "--title", "T", "--summary", ""}},
+	} {
+		s := crewSandbox(t, newFakeBus(t, c.reply))
+		r := s.do("", c.args...)
+		if strings.Contains(r.err, "YH_BUS_SESSION") {
+			t.Errorf("%s: stderr %q carries the session hint, want none", c.name, r.err)
+		}
 	}
 }

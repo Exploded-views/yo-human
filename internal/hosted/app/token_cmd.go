@@ -73,14 +73,30 @@ func (a admin) createSession(session, name string, path *string) int {
 		switch {
 		case errors.Is(err, bus.ErrNotFound):
 			return refusal("session " + session + " is not registered: register it first with registry set")
+		case errors.Is(err, db.ErrSessionHasToken):
+			return refusal("session " + session + " already has a live token: rotate it with token rotate --session " + session)
 		case errors.Is(err, bus.ErrConflict):
-			return refusal("session " + session + " already has a live token (or the name is taken): rotate it with token rotate --session " + session)
+			return refusal("the token name " + name + " is taken by a live token: pass a different --name")
 		case err != nil:
 			return err
 		}
 		_, _ = fmt.Fprintln(a.stdout, token)
 		return nil
 	})
+}
+
+// createSessionChecked refuses a bad flag combination, each cause in its own message, then
+// creates the session token.
+func (a admin) createSessionChecked(session, name, swarm string, path *string) int {
+	switch {
+	case swarm != "":
+		return a.usageErr("--session takes its crew from the registry, so it cannot be combined with --swarm")
+	case !bus.ValidName(session):
+		return a.usageErr("--session must be a valid name: lowercase letters, digits and hyphens, at most 63 characters")
+	case name != "" && !bus.ValidName(name):
+		return a.usageErr("--name must be a valid name: lowercase letters, digits and hyphens, at most 63 characters")
+	}
+	return a.createSession(session, name, path)
 }
 
 // create is `token create --name N --swarm S` (or `--session S [--name N]`): it prints the token,
@@ -93,11 +109,7 @@ func (a admin) create(args []string) int {
 		return code
 	}
 	if *session != "" {
-		if *swarm != "" || (*name != "" && !bus.ValidName(*name)) || !bus.ValidName(*session) {
-			return a.usageErr("--session takes its crew from the registry, so it cannot be combined with --swarm; " +
-				"--session and --name must be valid names")
-		}
-		return a.createSession(*session, *name, path)
+		return a.createSessionChecked(*session, *name, *swarm, path)
 	}
 	if !bus.ValidName(*name) || !bus.ValidSwarm(*swarm) {
 		return a.usageErr("--name and --swarm are required: lowercase letters, digits and hyphens, at most 63 characters, and the swarm not duet or human")

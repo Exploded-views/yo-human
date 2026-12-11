@@ -92,8 +92,27 @@ func busProblem(err error, call hostedCall, token string) error {
 	case be.Code == busclient.CodeUnreachable && onUnreachable:
 		p.Fix += note
 	}
+	p.Fix += sessionHint(be, call)
 	p.What, p.Valid, p.Fix = scrub(p.What, token), scrub(p.Valid, token), scrub(p.Fix, token)
 	return p
+}
+
+// sessionHint is the sentence that tells a user of send or inbox how to name a session, added when
+// none was named and the bus refused: the bus names the wire field (writer or reader), which the
+// user never typed. An invalid is the bus naming that field; a forbidden may be the bus requiring a
+// session token.
+func sessionHint(be *busclient.Error, call hostedCall) string {
+	field := map[string]string{"send": "writer", "inbox": "reader"}[call.tool]
+	if field == "" {
+		return ""
+	}
+	if _, named := call.args[field]; named {
+		return ""
+	}
+	if be.Code == "forbidden" || (be.Code == "invalid" && strings.Contains(be.What, field)) {
+		return "; no session was named: pass --as <session> or export YH_BUS_SESSION, or use a session token"
+	}
+	return ""
 }
 
 // retryNoteFor is the note a failure that may have left a write committed carries, and whether an
