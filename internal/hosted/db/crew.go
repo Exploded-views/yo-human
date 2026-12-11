@@ -74,14 +74,30 @@ func (x *txn) manyCrew(query string, args ...any) ([]bus.CrewMessage, error) {
 	return out, rows.Err()
 }
 
-// CrewLatest is the highest rev of the root id visible to crew.
+// Every read below that finds a root by id adds `id <> ''`, so that SQLite may use the partial
+// crew_messages_root index (id, rev), and then filters on visibility; a read by re_id or by scope is
+// two index ranges merged (one keyed on crew, one on to_crew), never an OR on the two columns, which
+// would scan the table.
+
+// crewLatestQuery is the highest rev of the root overall, kept only if it is visible to the crew:
+// args id, crew, crew.
+const crewLatestQuery = `SELECT ` + crewCols + ` FROM (
+	SELECT * FROM crew_messages WHERE id = ? AND id <> '' ORDER BY rev DESC LIMIT 1)
+	WHERE crew = ? OR to_crew = ?`
+
+// CrewLatest is the highest rev of the root id overall, if it is visible to crew (crew wrote it, or
+// it was sent into crew). A root re-addressed elsewhere in a later rev is not current for a crew
+// that cannot see that rev. CrewByScope follows the same rule.
 func (x *txn) CrewLatest(crew, id string) (bus.CrewMessage, bool, error) {
-	return x.oneCrew(selCrew+"WHERE (crew = ? OR to_crew = ?) AND id = ? ORDER BY rev DESC LIMIT 1", crew, crew, id)
+	return x.oneCrew(crewLatestQuery, id, crew, crew)
 }
+
+// crewAtQuery is one rev of the root, if visible to the crew: args id, rev, crew, crew.
+const crewAtQuery = selCrew + `WHERE id = ? AND id <> '' AND rev = ? AND (crew = ? OR to_crew = ?)`
 
 // CrewAt is one rev of the root id visible to crew.
 func (x *txn) CrewAt(crew, id string, rev int) (bus.CrewMessage, bool, error) {
-	return x.oneCrew(selCrew+"WHERE (crew = ? OR to_crew = ?) AND id = ? AND rev = ?", crew, crew, id, rev)
+	return x.oneCrew(crewAtQuery, id, rev, crew, crew)
 }
 
 // CrewLatestShort is the newest short message keyed (writer, kind, re) in crew.
@@ -90,10 +106,12 @@ func (x *txn) CrewLatestShort(crew, writer string, kind bus.MsgKind, re string) 
 		crew, writer, kind, re)
 }
 
+// crewSetStateQuery: args state, id, rev, crew, crew.
+const crewSetStateQuery = `UPDATE crew_messages SET state = ? WHERE id = ? AND id <> '' AND rev = ? AND (crew = ? OR to_crew = ?)`
+
 // CrewSetState rewrites one root rev's derived state, and nothing else of it.
 func (x *txn) CrewSetState(crew, id string, rev int, s bus.RootState) error {
-	res, err := x.tx.ExecContext(x.ctx, `UPDATE crew_messages SET state = ? WHERE (crew = ? OR to_crew = ?) AND id = ? AND rev = ?`,
-		s, crew, crew, id, rev)
+	res, err := x.tx.ExecContext(x.ctx, crewSetStateQuery, s, id, rev, crew, crew)
 	if err != nil {
 		return fmt.Errorf("db: set crew state: %w", err)
 	}
@@ -176,37 +194,63 @@ func (x *txn) CrewInbox(q bus.InboxRead) (bus.InboxPage, error) {
 	return page, nil
 }
 
+// crewReplyCountQuery: args crew, id, crew, id.
+const crewReplyCountQuery = `SELECT COALESCE(SUM(n), 0) FROM (
+	SELECT COUNT(*) AS n FROM crew_messages WHERE crew = ? AND re_id = ?
+	UNION ALL
+	SELECT COUNT(*) FROM crew_messages WHERE to_crew = ? AND to_crew <> '' AND re_id = ?)`
+
 // CrewReplyCount counts the messages naming the root id in re, at any rev.
 func (x *txn) CrewReplyCount(crew, id string) (int, error) {
 	var n int
-	err := x.tx.QueryRowContext(x.ctx, `SELECT COUNT(*) FROM crew_messages WHERE (crew = ? OR to_crew = ?) AND re_id = ?`,
-		crew, crew, id).Scan(&n)
+	err := x.tx.QueryRowContext(x.ctx, crewReplyCountQuery, crew, id, crew, id).Scan(&n)
 	if err != nil {
 		return 0, fmt.Errorf("db: count crew replies: %w", err)
 	}
 	return n, nil
 }
 
+// crewRepliesQuery: args crew, id, limit, crew, id, limit, limit.
+const crewRepliesQuery = `SELECT ` + crewCols + ` FROM (
+	SELECT * FROM (` + selCrew + `WHERE crew = ? AND re_id = ? ORDER BY seq LIMIT ?)
+	UNION ALL
+	SELECT * FROM (` + selCrew + `WHERE to_crew = ? AND to_crew <> '' AND re_id = ? ORDER BY seq LIMIT ?))
+	ORDER BY seq LIMIT ?`
+
 // CrewReplies lists the messages naming the root id in re, at any rev, oldest first.
 func (x *txn) CrewReplies(crew, id string, limit int) ([]bus.CrewMessage, error) {
-	return x.manyCrew(selCrew+"WHERE (crew = ? OR to_crew = ?) AND re_id = ? ORDER BY seq LIMIT ?", crew, crew, id, limit)
+	return x.manyCrew(crewRepliesQuery, crew, id, limit, crew, id, limit, limit)
 }
 
-// CrewByScope lists the latest rev of each root with the scope, newest first.
+// crewLatestOverall keeps a root row only if it is the highest rev of its id overall.
+const crewLatestOverall = `rev = (SELECT MAX(r.rev) FROM crew_messages r WHERE r.id = crew_messages.id AND r.id <> '')`
+
+// crewByScopeQuery: args crew, scope, limit, crew, scope, limit, limit.
+const crewByScopeQuery = `SELECT ` + crewCols + ` FROM (
+	SELECT * FROM (` + selCrew + `WHERE crew = ? AND scope = ? AND id <> '' AND ` + crewLatestOverall + `
+		ORDER BY seq DESC LIMIT ?)
+	UNION ALL
+	SELECT * FROM (` + selCrew + `WHERE to_crew = ? AND to_crew <> '' AND scope = ? AND id <> '' AND ` + crewLatestOverall + `
+		ORDER BY seq DESC LIMIT ?))
+	ORDER BY seq DESC LIMIT ?`
+
+// CrewByScope lists the roots with the scope whose highest rev overall is visible to crew, newest
+// first (the same rule as CrewLatest).
 func (x *txn) CrewByScope(crew, scope string, limit int) ([]bus.CrewMessage, error) {
-	return x.manyCrew(selCrew+`WHERE (crew = ? OR to_crew = ?) AND scope = ? AND id <> '' AND rev =
-		(SELECT MAX(r.rev) FROM crew_messages r WHERE r.crew = crew_messages.crew AND r.id = crew_messages.id)
-		ORDER BY seq DESC LIMIT ?`, crew, crew, scope, limit)
+	return x.manyCrew(crewByScopeQuery, crew, scope, limit, crew, scope, limit, limit)
 }
+
+// crewLastSeqQuery: args crew, crew.
+const crewLastSeqQuery = `SELECT COALESCE(MAX(seq), 0) FROM (
+	SELECT MAX(seq) AS seq FROM crew_messages WHERE crew = ?
+	UNION ALL
+	SELECT MAX(seq) FROM crew_messages WHERE to_crew = ? AND to_crew <> '')`
 
 // CrewLastSeq is the newest seq visible to crew, 0 for none. It takes the newest of each of the two
 // index ranges (the crew's own rows, and the rows sent into it), not an OR that would scan.
 func (x *txn) CrewLastSeq(crew string) (int64, error) {
 	var n int64
-	err := x.tx.QueryRowContext(x.ctx, `SELECT COALESCE(MAX(seq), 0) FROM (
-		SELECT MAX(seq) AS seq FROM crew_messages WHERE crew = ?
-		UNION ALL
-		SELECT MAX(seq) FROM crew_messages WHERE to_crew = ? AND to_crew <> '')`, crew, crew).Scan(&n)
+	err := x.tx.QueryRowContext(x.ctx, crewLastSeqQuery, crew, crew).Scan(&n)
 	if err != nil {
 		return 0, fmt.Errorf("db: crew last seq: %w", err)
 	}
