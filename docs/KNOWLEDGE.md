@@ -2,6 +2,8 @@
 
 Written 2026-10-26 by the session that ran the original design conversation, for a fresh session on the owner's laptop. Non-sensitive by design: no keys, hosts, vault IDs, emails or client details. If something here conflicts with the design doc or OPEN-QUESTIONS.md, those win.
 
+> Superseded in part (2026-12-11): this page is a dated snapshot and is not rewritten. crewkit's `plugins/` now holds agent-practice, crew-lanes, crew-nodes, crew-orchestrator, memory-notices and statusline-bridge; there is no crew-watch. Heeler was dropped from v1 (OPEN-QUESTIONS.md, question 5, update of 2026-10-27), so the "planned fork of Heeler" below is not current.
+
 ## How the owner works (apply to everything)
 
 - **Strict test-first.** The failing test is committed first with its RED proof recorded, then the fix, then a mutation check on the key line. Reviews check the RED proof.

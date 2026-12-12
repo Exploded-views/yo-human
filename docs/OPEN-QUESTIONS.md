@@ -2,6 +2,8 @@
 
 **None open.** The first eight were answered by the owner on 2026-10-25; the M1 questions below them on 2026-10-26.
 
+> Later (2026-12-11): this page records decisions as they were. One is superseded: question 8 says no MCP server in v1, and `yo-human mcp` now exists (an MCP stdio server over the same commands).
+
 Each question keeps its original suggestion for the record; the owner's answer follows it as **Decided**.
 
 From an independent "builder check" of the design (2026-10-26): places where a builder would have to guess and a wrong guess changes the plan. Most important first. Each has a suggested answer that is ONLY a suggestion; the owner decides. Record the answer here and in the design doc's "Decided by the owner" section.
