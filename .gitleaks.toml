@@ -12,11 +12,12 @@ description = "fake values used by tests and docs: upper-case or digit words joi
 regexTarget = "secret"
 regexes = ['''^([A-Z0-9]+-)*FAKE(-[A-Z0-9]+)*$''']
 
-# The default rule aws-access-token skips a match whose entropy is below 3, so a repetitive AWS
-# key ID goes unreported (about 1 random key in 2900). This override lowers the floor to 0.01.
-# gitleaks merges only a non-zero entropy from an override, so 0 would change nothing. Any
-# 20-character match has entropy of at least about 0.29, so 0.01 never skips a real key. The
-# regex, keywords and the EXAMPLE allowlist stay the default's.
+# The default rule aws-access-token skips a match whose entropy is at or below 3, so a repetitive
+# AWS key ID goes unreported (about 1 random key in 2900). This override lowers the floor to 0.01.
+# gitleaks merges only a non-zero entropy from an override, so 0 would change nothing. Every
+# match the regex allows has at least two distinct characters (each prefix does), so its entropy
+# is at least about 0.29 (the weakest real match, ACCA plus 16 A, is about 0.47) and 0.01 never
+# skips a real key. The regex, keywords and the EXAMPLE allowlist stay the default's.
 [[rules]]
 id = "aws-access-token"
 entropy = 0.01
