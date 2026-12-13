@@ -62,22 +62,42 @@ newrepo leak
 printf 'aws_access_key_id = AKIA%s\n' "$(rnd 16)" >leak.env
 git add leak.env && git commit -q -m leak
 check leak 1 && {
-  expect leak "secrets: 2 findings"; expect leak "aws-access-token leak.env "
-  expect leak "aws-access-key-id leak.env "
+  expect leak "secrets: 1 findings"; expect leak "aws-access-token leak.env "
   noleak leak
+}
+
+# noleak_text NAME TEXT: assert the last output holds no TEXT. grep's own failure (exit 2) fails
+# the case too, rather than passing as no match.
+noleak_text() {
+  grep -q -- "$2" "$t/out"
+  case $? in
+  1) ;;
+  0) echo "FAIL $1: $2 appears in output"; fails=$((fails + 1)) ;;
+  *) echo "FAIL $1: grep could not read the output"; fails=$((fails + 1)) ;;
+  esac
 }
 
 # rep CHAR N: CHAR repeated N times.
 rep() { printf "%${2}s" '' | tr ' ' "$1"; }
 
-# A key whose entropy is below 3 on purpose: the default rule's floor skips it, aws-access-key-id
-# does not. Built from pieces, so no 20-character key appears in this file.
+# A key whose entropy is below 3 on purpose: the default rule's floor would skip it, the override
+# in .gitleaks.toml does not. Built from pieces, so no 20-character key appears in this file.
 newrepo leak-low-entropy
 printf 'aws_access_key_id = AKIA%s%s\n' "$(rep A 8)" "$(rep B 8)" >leak.env
 git add leak.env && git commit -q -m leak
 check leak-low-entropy 1 && {
-  expect leak-low-entropy "secrets: 1 findings"; expect leak-low-entropy "aws-access-key-id leak.env "
+  expect leak-low-entropy "secrets: 1 findings"; expect leak-low-entropy "aws-access-token leak.env "
   noleak leak-low-entropy
+}
+
+# The same with an A3T prefix (A3T, one character of A-Z0-9, 16 of A-Z2-7), entropy below 3 on
+# purpose, built from pieces.
+newrepo leak-low-entropy-a3t
+printf 'aws_access_key_id = A3T%s%s%s\n' "$(rep A 1)" "$(rep A 8)" "$(rep B 8)" >leak.env
+git add leak.env && git commit -q -m leak
+check leak-low-entropy-a3t 1 && {
+  expect leak-low-entropy-a3t "secrets: 1 findings"; expect leak-low-entropy-a3t "aws-access-token leak.env "
+  noleak leak-low-entropy-a3t; noleak_text leak-low-entropy-a3t A3T
 }
 
 # the same repo with an unrelated blob gone: gitleaks logs an error and scans nothing.
