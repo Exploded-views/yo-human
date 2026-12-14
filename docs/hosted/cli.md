@@ -78,6 +78,8 @@ A project file cannot have a `hosted` block at all, trusted or not, and neither 
 
 Problems go to stderr in the usual `error:`, `valid:`, `fix:` lines, or as the one JSON object on stdout with `--json`. A bus error code other than `invalid` and `internal` is printed by name (`bus stale_revision: ...`), so a code the bus adds later needs no CLI change.
 
+A script that pipes a hosted command into another (for example `| jq` or `| tee`) gets the last command's exit status, so a refused send can look like success. In bash, use `set -o pipefail`, or capture the output first and check the CLI's own exit code before parsing it (for example `out=$(yo-human call --hosted send --args-json "$js"); rc=$?`).
+
 ## Timeout
 
 Every hosted command takes `--timeout <duration>`, from `1s` to `60s` (anything else exits 64), default `8s`. `answers --wait` and `inbox --wait` (or a `call` that sets `wait_seconds`) add their wait on top. For hooks, set `--timeout` below the hook's own timeout: a hook that is killed first never sees the `timeout` problem and its retry advice. The default of 8 seconds fits inside Claude Code's 10 second hook timeout for a plain call; an `answers --wait` does not, so do not wait in a hook.
