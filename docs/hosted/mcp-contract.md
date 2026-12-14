@@ -10,7 +10,7 @@ The platform's public port reaches the app from anywhere, with any `Host`. So th
 
 | | MCP listener | Approve listener |
 | - | - | - |
-| Address | `YH_LISTEN_MCP`, a literal loopback IP and port, reached only through the tunnel or, on the self-hosted bus, through the in-image forwarder on the internal overlay behind the portal (owner, mc-453 / ev-2304: "bus overlay ok"); `serve`'s loopback rule is unchanged | `YH_LISTEN_APPROVE`, the platform's public port |
+| Address | `YH_LISTEN_MCP`, a literal loopback IP and port, reached only through the tunnel or, on the self-hosted bus, through the in-image forwarder on the internal overlay behind the portal (owner, mc-453 / ev-2304: "bus overlay ok"); `serve`'s loopback rule is unchanged | `YH_LISTEN_APPROVE`, the platform's public port; the default is loopback, `127.0.0.1:8082`, so a deployment behind a proxy sets it |
 | Host served | the host of `YH_PUBLIC_URL`, e.g. `bus.example.com` | the host of `YH_APPROVE_ORIGIN`, e.g. `approve.example.com` |
 | Serves | `POST /mcp` only. Cloudflare Access replaces Task 10's OAuth (owner, mc-468 / ev-2343: "portal replaces oauth"), so the bus serves no OAuth routes or metadata documents; `extra` stays for any other route Task 10 adds | `/approve*` and `/passkey/*`, with their static files (Tasks 10c, 10d) |
 | 404 | every other host; `/approve*` and `/passkey/*` under any host | every other host; everything else, including `/mcp`, any `extra` route and the MCP host's name; `extra` is never mounted |

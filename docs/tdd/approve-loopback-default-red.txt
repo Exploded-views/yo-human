@@ -1,0 +1,15 @@
+# RED for the approval listener default moving from :8080 to 127.0.0.1:8082, RED commit 56cf6e8
+# Run against main d59ccb0 plus the tests only. Lines below are verbatim from the run.
+# Left out: kill-fwd, off and off-kill-fwd. They also fail on clean main d59ccb0 on this host, so
+# they predate this change. The package summary lines (with the module path) are left out too.
+# The inner (busybox) cases first run in CI: scripts/hosted_entrypoint_inner.sh runs only in the
+# pinned image under Docker, so no RED is recorded for them.
+== go: TestConfigDefaults
+--- FAIL: TestConfigDefaults (0.00s)
+    config_test.go:83: ListenApprove = :8080, want 127.0.0.1:8082
+FAIL
+== entrypoint host test
+FAIL default-approve: the children did not start
+FAIL refused: the default approval port (8082): want exit 78, got 137 (timed out: 1)
+FAIL refused: the default approval port (8082): a child started
+FAIL refused: the default approval port: the message does not name YH_OVERLAY_FORWARD and YH_LISTEN_APPROVE

@@ -4,7 +4,7 @@ This sets up one `yo-human-hosted` instance on Fly.io for your own agents and yo
 
 How it hangs together:
 
-- Two listeners run in one machine. The approval listener (`:8080`) is the only port the platform routes to. The MCP listener (`127.0.0.1:8081`) is loopback only, and a Cloudflare Tunnel connector (`cloudflared`) in the same machine is the only way to it.
+- Two listeners run in one machine. The approval listener is the only port the platform routes to; the example `fly.toml` sets it to `:8080` (its default is loopback, `127.0.0.1:8082`). The MCP listener (`127.0.0.1:8081`) is loopback only, and a Cloudflare Tunnel connector (`cloudflared`) in the same machine is the only way to it.
 - Litestream replicates the database (`/data/bus.db`, on the volume) to your object storage, and restores it at start when the volume is empty.
 - Secrets reach the machine only through `fly secrets import`, piped from `op read`. They are never in `fly.toml`, a file or the screen, and a shell variable holds one only inside the import function in step 4.
 
@@ -166,7 +166,7 @@ Everything below is read from the environment at start. A wrong value makes `ser
 | `YH_APPROVE_ORIGIN` | `https://$APPROVE_HOST` (required) | The only origin a passkey assertion is accepted from. |
 | `YH_DB_PATH` | `/data/bus.db` | On the volume, and the path `litestream.yml` and the entrypoint replicate and restore. |
 | `YH_LISTEN_MCP` | `127.0.0.1:8081` | Loopback only, so the one way in is the tunnel in the same machine. `serve` refuses any other address. |
-| `YH_LISTEN_APPROVE` | `:8080` | The only port the platform's proxy routes to. It must differ from the MCP port. |
+| `YH_LISTEN_APPROVE` | `127.0.0.1:8082` | The only port the platform's proxy routes to. The default is loopback, so a deployment behind a proxy must set it (the example `fly.toml` sets `:8080`). It must differ from the MCP port. |
 | `YH_REDIRECT_ALLOW` | Claude's two OAuth callback URLs (`https://claude.ai/api/mcp/auth_callback` and the `claude.com` one) | A client may only register a redirect here, so a rogue client cannot be sent an authorization code. Each entry is an `https` URL with no wildcard, fragment or userinfo. To be confirmed in the Task 13 drill. |
 | `YH_CIMD_HOSTS` | `claude.ai,claude.com` | The only hosts a client metadata document is fetched from, so the bus cannot be made to fetch from an arbitrary host. |
 | `YH_ORIGIN_ALLOW` | `https://claude.ai,https://claude.com` | The browser origins allowed to call `/mcp`; another site's page is refused. |
