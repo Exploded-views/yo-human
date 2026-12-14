@@ -94,7 +94,7 @@ func TestConfigDefaults(t *testing.T) {
 		{"ChallengeTTL", c.ChallengeTTL, 5 * time.Minute}, {"DeskTTL", c.DeskTTL, 15 * time.Minute},
 		{"EscalateAfter", c.EscalateAfter, map[string]time.Duration{"low": thirty, "normal": thirty, "high": thirty, "critical": thirty}},
 		{"NudgeMinSeverity", c.NudgeMinSeverity, "normal"}, {"NudgeLevel", c.NudgeLevel, "active"},
-		{"EscalateCritical", c.EscalateCritical, false}, {"ListenMCP", c.ListenMCP, "127.0.0.1:8081"}, {"ListenApprove", c.ListenApprove, ":8080"},
+		{"EscalateCritical", c.EscalateCritical, false}, {"ListenMCP", c.ListenMCP, "127.0.0.1:8081"}, {"ListenApprove", c.ListenApprove, "127.0.0.1:8082"},
 	})
 }
 
