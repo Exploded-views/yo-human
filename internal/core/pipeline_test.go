@@ -12,6 +12,7 @@ import (
 	"github.com/Exploded-views/yo-human/internal/channel"
 	"github.com/Exploded-views/yo-human/internal/core"
 	"github.com/Exploded-views/yo-human/internal/problem"
+	"github.com/Exploded-views/yo-human/internal/testtime"
 )
 
 func TestEnqueueBeforeSend(t *testing.T) {
@@ -170,10 +171,10 @@ func TestDeadlineBoundsTheCall(t *testing.T) {
 // slow store work on a slow runner) must still end up queued, and the check
 // must not depend on how long that takes.
 func TestDeadlineBoundsTheCallEvenWhenWorkAfterItIsSlow(t *testing.T) {
-	checkDeadlineBoundsTheCall(t, 150*time.Millisecond)
+	checkDeadlineBoundsTheCall(t, testtime.D(150*time.Millisecond))
 }
 
-// slowChannel is a fake channel that hangs for 5s unless its context ends first,
+// slowChannel is a fake channel that hangs for 5s (scaled by the test time scale) unless its context ends first,
 // recording what it saw on entry.
 type slowChannel struct {
 	cancelled chan bool
@@ -200,7 +201,7 @@ func (c *slowChannel) send(afterDeadline time.Duration) func(context.Context, ch
 			c.report(true)
 			time.Sleep(afterDeadline)
 			return channel.Receipt{}, ctx.Err()
-		case <-time.After(5 * time.Second):
+		case <-time.After(testtime.D(5 * time.Second)):
 			c.report(false)
 			return channel.Receipt{}, nil
 		}
@@ -216,17 +217,18 @@ func (c *slowChannel) report(cancelled bool) {
 
 func checkDeadlineBoundsTheCall(t *testing.T, afterDeadline time.Duration) {
 	t.Helper()
-	const deadline = 200 * time.Millisecond
+	// Every real-time window here is scaled by the test time scale, so their ratios hold.
+	deadline := testtime.D(200 * time.Millisecond)
 	e := newEnv(t, levelsCfg(deadline, page(retry5, "slow")), map[string]channel.Capabilities{"slow": human})
 	sc := &slowChannel{cancelled: make(chan bool, 1), deadlines: make(chan seenDeadline, 1)}
 	e.fakes["slow"].SendFunc = sc.send(afterDeadline)
 	start := time.Now()
 	r := e.notify("page")
 	// A loose bound: it only catches a call that ignores its deadline (the
-	// fake hangs for 5s). The deadline itself is checked below, absolutely,
+	// fake hangs for a scaled 5s). The deadline itself is checked below, absolutely,
 	// so a slow runner cannot flake it.
-	if el := time.Since(start); el > 3*time.Second {
-		t.Errorf("Notify took %v; want it bounded by the %v deadline, not the fake's 5s hang", el, deadline)
+	if el := time.Since(start); el > testtime.D(3*time.Second) {
+		t.Errorf("Notify took %v; want it bounded by the %v deadline, not the fake's scaled 5s hang", el, deadline)
 	}
 	checkChannelCalledOnce(t, sc)
 	checkChannelDeadline(t, sc, start, deadline)

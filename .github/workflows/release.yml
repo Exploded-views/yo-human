@@ -30,6 +30,7 @@ jobs:
       # The checks a release must pass before goreleaser publishes it: a plain build holds no e2e
       # test hook, and a snapshot's every archive matches checksums.txt and holds no hook either.
       - run: make nohooks
+      - run: make notestmain
       - run: make release-check
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:

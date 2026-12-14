@@ -41,7 +41,7 @@ func writeTemp(dir, base string, data []byte, perm fs.FileMode) (name string, er
 	if _, err = f.Write(data); err != nil {
 		return "", err
 	}
-	if err = f.Sync(); err != nil {
+	if err = syncFile(f); err != nil {
 		return "", err
 	}
 	if err = f.Chmod(perm); err != nil {
@@ -58,7 +58,7 @@ func syncDir(dir string) error {
 	if err != nil {
 		return err
 	}
-	if err := d.Sync(); err != nil {
+	if err := syncFile(d); err != nil {
 		_ = d.Close()
 		return err
 	}
@@ -102,7 +102,7 @@ func createExclusive(path string, data []byte, perm fs.FileMode) error {
 	}
 	_, werr := f.Write(data)
 	if werr == nil {
-		werr = f.Sync()
+		werr = syncFile(f)
 	}
 	if cerr := f.Close(); werr == nil {
 		werr = cerr
