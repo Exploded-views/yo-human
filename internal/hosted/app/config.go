@@ -331,7 +331,8 @@ func isOrigin(raw string) bool {
 
 // listeners reads the two listen addresses. The MCP one must be a literal loopback IP and a
 // port, because the tunnel connector reaches it from the same machine; the approval one is a
-// port, with or without an IP. They must not share a port.
+// port, with or without an IP, and defaults to loopback (127.0.0.1:8082): a deployment behind a
+// proxy sets it to the address the proxy reaches. They must not share a port.
 func (l *loader) listeners() (mcp, approve string) {
 	mcp = l.str("YH_LISTEN_MCP", "127.0.0.1:8081")
 	ap, err := netip.ParseAddrPort(mcp)
@@ -339,7 +340,7 @@ func (l *loader) listeners() (mcp, approve string) {
 	if err != nil || ap.Port() == 0 || !a.IsLoopback() || a.Is4In6() || a.Zone() != "" {
 		l.fail("YH_LISTEN_MCP", "must be a literal loopback IP address and a port, such as 127.0.0.1:8081")
 	}
-	approve = l.str("YH_LISTEN_APPROVE", ":8080")
+	approve = l.str("YH_LISTEN_APPROVE", "127.0.0.1:8082")
 	port, ok := listenPort(approve)
 	if !ok {
 		l.fail("YH_LISTEN_APPROVE", "must be a port, optionally after a literal IP address")

@@ -325,6 +325,15 @@ if running set TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_APP
   if alive "$(cat "$O/fwd.pid")"; then fail "set: the forwarder outlived SIGTERM"; else ok "set: SIGTERM stops the forwarder"; fi
 fi
 
+# --- set, YH_LISTEN_APPROVE unset: the default (127.0.0.1:8082) does not collide with 0.0.0.0:8080 ---
+if running default-approve TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_MCP=127.0.0.1:9100 "$FWD"; then
+  waitfor "$O/fwd.pid" || fail "default-approve: the forwarder did not start"
+  [ "$(cat "$O/fwd.args")" = "$WANT_ARGS" ] && ok "default-approve: 0.0.0.0:8080 is accepted with the approval listener unset" || fail "default-approve: the forwarder's argv is '$(cat "$O/fwd.args")', want '$WANT_ARGS'"
+  kill -TERM "$ep"
+  finish 10
+  [ "$timed" = 0 ] && [ "$rc" = 0 ] && ok "default-approve: SIGTERM exits 0" || fail "default-approve: want exit 0 after SIGTERM, got $rc (timed out: $timed)"
+fi
+
 # --- set, YH_LISTEN_MCP unset: the target is serve's default listener ---
 if running default-target TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_APPROVE=:8082 "$FWD"; then
   waitfor "$O/fwd.pid" || fail "default-target: the forwarder did not start"
@@ -400,8 +409,8 @@ approval_named() {
 refused "the MCP port (8081)" 0.0.0.0:8081
 refused "the MCP port, another host" 10.0.0.5:8081
 refused "the port of YH_LISTEN_MCP" 0.0.0.0:9100 YH_LISTEN_MCP=127.0.0.1:9100
-# the approval listener's port (YH_LISTEN_APPROVE, default :8080) is taken: both settings are named
-refused "the default approval port (8080)" 0.0.0.0:8080
+# the approval listener's port (YH_LISTEN_APPROVE, default 127.0.0.1:8082) is taken: both settings are named
+refused "the default approval port (8082)" 0.0.0.0:8082
 approval_named "the default approval port"
 refused "the approval port, set" 0.0.0.0:9000 YH_LISTEN_APPROVE=127.0.0.1:9000
 approval_named "the approval port, set"
@@ -415,7 +424,7 @@ refused "two colons" a:b:8080
 refused "a space" '0.0.0.0 :8080'
 # a leading zero is a different string for the same port, so it would slip past the port comparisons
 refused "the MCP port with a leading zero" 0.0.0.0:08081
-refused "the approval port with a leading zero" 0.0.0.0:08080
+refused "the approval port with a leading zero" 0.0.0.0:08082
 # YH_LISTEN_MCP reaches socat's address: it is checked before it does
 refused "a comma in YH_LISTEN_MCP" 0.0.0.0:8080 YH_LISTEN_APPROVE=:8082 YH_LISTEN_MCP=127.0.0.1:9100,fork
 refused "'!!' in YH_LISTEN_MCP" 0.0.0.0:8080 YH_LISTEN_APPROVE=:8082 'YH_LISTEN_MCP=127.0.0.1:9100!!TCP:x:1'

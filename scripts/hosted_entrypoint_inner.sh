@@ -370,7 +370,15 @@ if running fwd-kill-serve TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 YH
   [ "$timed" = 0 ] && [ "$rc" != 0 ] && ok "ash: killing serve exits non-zero ($rc)" || fail "fwd-kill-serve: want a non-zero exit, got $rc"
   if alive "$fw"; then fail "fwd-kill-serve: the forwarder kept running"; else ok "ash: killing serve stops the forwarder"; fi
 fi
-for v in 0.0.0.0:8081 0.0.0.0:8080 0.0.0.0:08081 0.0.0.0:08080 0.0.0.0:80x a:b:8080; do
+if running fwd-default-approve TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=0.0.0.0:8080 YH_LISTEN_MCP=127.0.0.1:9100 FORWARD_BIN=/fakebin/fwd; then
+  waitfor /out/fwd.pid || fail "fwd-default-approve: the forwarder did not start"
+  want='-t 60 TCP-LISTEN:8080,bind=0.0.0.0,fork,reuseaddr,max-children=64 TCP:127.0.0.1:9100'
+  [ "$(cat /out/fwd.args)" = "$want" ] && ok "ash: the default approval port (8082) leaves 0.0.0.0:8080 to the forwarder" || fail "fwd-default-approve: argv is '$(cat /out/fwd.args)'"
+  kill -TERM "$ep"
+  finish 10
+  [ "$timed" = 0 ] && [ "$rc" = 0 ] && ok "ash: fwd-default-approve exits 0 after SIGTERM" || fail "fwd-default-approve: want exit 0 after SIGTERM, got $rc (timed out: $timed)"
+fi
+for v in 0.0.0.0:8081 0.0.0.0:8082 0.0.0.0:08081 0.0.0.0:08082 0.0.0.0:80x a:b:8080; do
   start TUNNEL_TOKEN=$TOKEN YH_OVERLAY_FORWARD=$v FORWARD_BIN=/fakebin/fwd
   finish 10
   [ "$timed" = 0 ] && [ "$rc" = 78 ] && ok "ash: YH_OVERLAY_FORWARD=$v exits 78" || fail "fwd-refused $v: want exit 78, got $rc"

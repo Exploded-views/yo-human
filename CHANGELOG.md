@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The hosted server's approval listener (`YH_LISTEN_APPROVE`) now defaults to loopback, `127.0.0.1:8082`, not `:8080` on all interfaces. A deployment behind a proxy must set `YH_LISTEN_APPROVE` to the address the proxy reaches (the Fly example already sets `:8080`). This breaks a deployment that relied on the old default without setting it; the way back is `YH_LISTEN_APPROVE=:8080`. A deployment with `YH_LISTEN_MCP` on port 8082 and `YH_LISTEN_APPROVE` unset now fails at start, because the two share a port. The entrypoint's forwarder collision check uses the new default.
+
 ## [v0.4.0] - 2026-12-05
 
 ### Added
