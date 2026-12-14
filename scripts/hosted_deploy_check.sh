@@ -38,7 +38,7 @@ if [ -f "$d" ]; then
     fail digest "a FROM is not pinned by a full 64-hex digest"
   fi
   patch=$(printf '%s\n' "$froms" | sed -n 's/^FROM golang:1\.27\.\([0-9][0-9]*\)@.*/\1/p' | head -n 1)
-  { [ -n "$patch" ] && [ "$patch" -ge 4 ]; } || fail go-version "the build stage is not golang 1.27.4 or a later 1.27 patch"
+  { [ -n "$patch" ] && [ "$patch" -ge 5 ]; } || fail go-version "the build stage is not golang 1.27.5 or a later 1.27 patch"
   need "$d" litestream-version '^FROM litestream/litestream:0\.5\.17@' "Litestream is not 0.5.17 from its release image"
   need "$d" cloudflared '^FROM cloudflare/cloudflared:[0-9]' "cloudflared is not copied from its release image by a versioned tag"
   last_from=$(grep -n '^FROM ' "$d" | tail -n 1)
