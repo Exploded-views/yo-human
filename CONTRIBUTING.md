@@ -80,11 +80,11 @@ What `make ci-base` cannot reproduce:
   `make hosted-image` need
   Docker and are local only: they are in neither `make ci` nor CI. Run them before changing
   `deploy/example/`.
-- The toolchain. CI pins Go 1.27.4 with `GOTOOLCHAIN=local` and installs the
+- The toolchain. CI pins Go 1.27.5 with `GOTOOLCHAIN=local` and installs the
   pinned linters fresh; locally you get whatever `make tools` installed.
-  `go.mod` names `toolchain go1.27.4`, so a local Go older than that (with the
-  default `GOTOOLCHAIN=auto`) downloads and uses 1.27.4. 1.27.3 has
-  GO-2026-6859, which `make vuln` reports.
+  `go.mod` names `toolchain go1.27.5`, so a local Go older than that (with the
+  default `GOTOOLCHAIN=auto`) downloads and uses 1.27.5. 1.27.4 has
+  GO-2026-7049, GO-2026-7051 and GO-2026-7052, which `make vuln` reports.
 
 ## Work from an issue
 
