@@ -57,6 +57,7 @@ jobs:
       - run: make build test
       - run: ./dist/yo-human version
       - run: scripts/release_help.sh dist/yo-human
+      - run: make notestmain
       - run: go test -tags e2e ./test/e2e/ -count=1
 
   perf:

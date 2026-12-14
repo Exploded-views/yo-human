@@ -17,7 +17,9 @@ import (
 // .cache/ and dist/ directories and nested modules. The check is syntactic: it follows a
 // declaration (a parameter, result, var or field of type testing.M or *testing.M) by name within
 // the same file, not an alias import, a composite literal or a value that reaches the call
-// through another function.
+// through another function. Names are collected per file, not per scope: a name declared as
+// testing.M anywhere in a file makes X.Run on any identifier of that name in the file a finding.
+// A call through a field (s.m.Run()) is not caught: only an identifier before .Run is checked.
 func TestingCalls(root string) ([]TagFinding, error) {
 	fsys := os.DirFS(root)
 	var found []TagFinding

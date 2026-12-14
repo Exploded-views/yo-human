@@ -8,6 +8,7 @@
 # must hold main.main. The check is meant for the linux CI build; make notestmain builds unstripped
 # copies for it.
 set -u
+set -f # testing.(*M).Run holds glob characters; no word is ever expanded
 [ "$#" -ge 1 ] || { echo "usage: scripts/notestmain.sh <binary>..." >&2; exit 64; }
 for f in "$@"; do
   [ -f "$f" ] || { echo "notestmain: $f: no such file" >&2; exit 64; }
