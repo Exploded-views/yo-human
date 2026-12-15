@@ -7,15 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Security
-
-- CI and release binaries, and the example hosted image (`deploy/example/Dockerfile`), are built
-  with Go 1.27.5, which fixes the standard-library vulnerabilities GO-2026-7049, GO-2026-7051 and
-  GO-2026-7052. The v0.4.0 binaries, and any image built from an earlier
-  `deploy/example/Dockerfile`, were built with Go 1.27.4 and carry them; replace the binaries and
-  rebuild such images after the next release.
-
-## [v0.4.0] - 2026-12-05
+## [v0.4.0] - 2026-12-15
 
 ### Added
 
@@ -100,8 +92,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-- Release binaries are built with Go 1.27.4, which fixes the standard-library vulnerability
-  GO-2026-6859 (#52, #59). The v0.3.0 binaries were built with Go 1.27.3 and carry it; replace them.
+- Release binaries, CI and the example hosted image (`deploy/example/Dockerfile`) are built with Go
+  1.27.5. It fixes the standard-library vulnerabilities GO-2026-6859 (#52, #59), GO-2026-7038,
+  GO-2026-7049, GO-2026-7051 and GO-2026-7052 (#136). The v0.3.0 binaries were built with Go 1.27.3
+  and carry them; replace them, and rebuild any image built from an earlier
+  `deploy/example/Dockerfile`.
 
 ## [v0.3.0] - 2026-11-04
 
