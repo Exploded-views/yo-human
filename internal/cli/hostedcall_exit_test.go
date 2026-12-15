@@ -8,7 +8,7 @@ import (
 )
 
 // callExitCase is one way yo-human call --hosted send can fail: how the bus answers (or that it is
-// gone), the exit code busProblem maps it to, and a word the error line must carry.
+// gone, or the args are bad), the exit code the CLI gives it, and a word the error line must carry.
 type callExitCase struct {
 	name  string
 	reply func(busCall, http.ResponseWriter)
@@ -30,16 +30,17 @@ func callExitCases() []callExitCase {
 		{"not_approvable", busError("not_approvable"), false, ok, ExitFailed, "not_approvable", true},
 		{"not_found", busError("not_found"), false, ok, ExitFailed, "not_found", true},
 		{"stale_revision", busError("stale_revision"), false, ok, ExitFailed, "stale_revision", true},
-		{"conflict", busError("conflict"), false, ok, ExitFailed, "conflict", true},
+		{"prefix_not_writer", busError("prefix_not_writer"), false, ok, ExitFailed, "prefix_not_writer", true},
+		{"reserved_by", busError("reserved_by"), false, ok, ExitFailed, "reserved_by", true},
 		{"code from the future", busError("a_code_from_the_future"), false, ok, ExitFailed, "a_code_from_the_future", true},
 		{"unknown tool", rpcUnknownTool, false, ok, ExitFailed, "unknown_tool", true},
 		{"http 401", httpStatus(401), false, ok, ExitConfig, "unauthorized", true},
 		{"http 403", httpStatus(403), false, ok, ExitConfig, "unauthorized", true},
-		{"http 500", httpStatus(500), false, ok, ExitFailed, "unreachable", true},
+		{"http 500", httpStatus(500), false, ok, ExitFailed, "bus unreachable", true},
 		{"garbage answer", garbageReply, false, ok, ExitInternal, "protocol", true},
 		{"empty answer", func(busCall, http.ResponseWriter) {}, false, ok, ExitInternal, "protocol", true},
 		{"no result", noResultReply, false, ok, ExitInternal, "protocol", true},
-		{"bus closed", structured(`{"v":1}`), true, ok, ExitFailed, "unreachable", false},
+		{"bus closed", structured(`{"v":1}`), true, ok, ExitFailed, "bus unreachable", false},
 		{"args are a list", structured(`{"v":1}`), false, `[1]`, ExitUsage, "JSON object", false},
 		{"args are text", structured(`{"v":1}`), false, `nope`, ExitUsage, "JSON object", false},
 	}
