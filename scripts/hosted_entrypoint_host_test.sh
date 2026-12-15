@@ -80,7 +80,8 @@ replicate)
   [ "\$2" = -exec ] || exit 64
   echo \$\$ >$O/litestream.pid
   # the entrypoint names /app/yo-human-hosted, which only exists in the image
-  sh -c "$T/serve \${3#/app/yo-human-hosted }" &
+  # exec: dash does not exec the last command of sh -c, so without it the child pid would be a wrapper, not serve
+  sh -c "exec $T/serve \${3#/app/yo-human-hosted }" &
   c=\$!
   trap 'kill -TERM \$c; wait \$c; exit 0' TERM
   wait \$c
