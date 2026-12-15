@@ -74,9 +74,11 @@ func runServe(args []string, env func(string) string, stdout, stderr io.Writer) 
 	context.AfterFunc(ctx, stop)
 	wctx, cancel := context.WithCancel(ctx)
 	wait := a.startWorker(wctx, cfg, ch, b, d, &k, stderr)
+	waitDue := a.startDueWatcher(wctx, cfg, b, stderr)
 	code := a.served(serveFn(ctx, h, web.ServeConfig{MCPAddr: cfg.ListenMCP, ApproveAddr: cfg.ListenApprove, Grace: serveGrace}))
 	cancel() // the worker stops before the database closes
 	wait()
+	waitDue()
 	return code
 }
 

@@ -1,0 +1,144 @@
+package db_test
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/Exploded-views/yo-human/internal/hosted/bus"
+)
+
+// dueRoot is a task root in crew from writer a to b, due at t0+1h (so overdue for dueCutoff).
+func dueRoot(crew, writer, id string, rev int, change func(*bus.CrewMessage)) bus.CrewMessage {
+	m := cmsg(crew, writer, id, rev, bus.MsgTask)
+	if change != nil {
+		change(&m)
+	}
+	return m
+}
+
+var dueCutoff = t0.Add(2 * time.Hour)
+
+func TestCrewOverdueListsOnlyOpenOverdueTasksAndAsks(t *testing.T) {
+	d, _ := openTemp(t)
+	put(t, d, dueRoot("crew", "a", "aa-1", 1, nil))                                                        // overdue task
+	put(t, d, dueRoot("other", "x", "xx-1", 1, func(m *bus.CrewMessage) { m.Kind = bus.MsgAsk }))          // overdue ask, another crew
+	put(t, d, dueRoot("crew", "a", "aa-2", 1, func(m *bus.CrewMessage) { m.Due = t0.Add(3 * time.Hour) })) // not yet due
+	put(t, d, dueRoot("crew", "a", "aa-3", 1, func(m *bus.CrewMessage) { m.Due = time.Time{} }))           // no due
+	put(t, d, dueRoot("crew", "a", "aa-4", 1, func(m *bus.CrewMessage) { m.Kind = bus.MsgAnswer }))        // answer
+	put(t, d, dueRoot("crew", "a", "aa-5", 1, func(m *bus.CrewMessage) { m.Kind = bus.MsgInfo }))          // info
+	put(t, d, dueRoot("crew", "a", "aa-6", 1, func(m *bus.CrewMessage) { m.Needs = "owner" }))             // needs owner
+	put(t, d, dueRoot("crew", "a", "aa-7", 1, func(m *bus.CrewMessage) { m.To = "a" }))                    // to its own writer
+	put(t, d, dueRoot("crew", "a", "aa-8", 1, nil))                                                        // an older rev, still open
+	put(t, d, dueRoot("crew", "a", "aa-8", 2, func(m *bus.CrewMessage) { m.Due = t0.Add(3 * time.Hour) })) // its newer rev is not due
+	put(t, d, dueRoot("crew", "a", "aa-9", 1, func(m *bus.CrewMessage) { m.State = bus.StateRootDone }))   // not open
+	tx(t, d, func(x bus.Tx) error {
+		got, err := x.CrewOverdue(dueCutoff)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ids []string
+		for _, m := range got {
+			ids = append(ids, m.Crew+"/"+m.ID)
+		}
+		eqs(t, "overdue roots, oldest seq first, across crews", ids, []string{"crew/aa-1", "other/xx-1"})
+		if len(got) == 2 {
+			eqs(t, "the root's fields", []any{got[0].Seq, got[0].Rev, got[0].To, got[0].Writer, got[0].State},
+				[]any{int64(1), 1, "b", "a", bus.StateRootOpen})
+		}
+		none, err := x.CrewOverdue(t0)
+		eqs(t, "overdue before any due", []any{len(none), err}, []any{0, nil})
+		return nil
+	})
+}
+
+func TestCrewRepliedByNeedsALaterMessageFromTheWriterNamingTheRoot(t *testing.T) {
+	d, _ := openTemp(t)
+	put(t, d, dueRoot("crew", "a", "aa-1", 1, nil)) // seq 1
+	reply := func(writer, re string) {
+		m := cmsg("crew", writer, "", 0, bus.MsgAck)
+		m.Re = re
+		put(t, d, m)
+	}
+	reply("b", "aa-1@1") // seq 2: b replies
+	reply("c", "aa-1@1") // seq 3: c replies
+	reply("b", "aa-2@1") // seq 4: b replies to another root
+	tx(t, d, func(x bus.Tx) error {
+		for _, c := range []struct {
+			name, crew, id, writer string
+			after                  int64
+			want                   bool
+		}{
+			{"a reply after the root", "crew", "aa-1", "b", 1, true},
+			{"another writer's reply", "crew", "aa-1", "c", 1, true},
+			{"a reply at afterSeq", "crew", "aa-1", "b", 2, false},
+			{"a reply before afterSeq", "crew", "aa-1", "b", 3, false},
+			{"a writer that never replied", "crew", "aa-1", "z", 0, false},
+			{"a reply to another root", "crew", "aa-3", "b", 0, false},
+			{"another crew", "other", "aa-1", "b", 0, false},
+		} {
+			got, err := x.CrewRepliedBy(c.crew, c.id, c.writer, c.after)
+			eqs(t, c.name, []any{got, err}, []any{c.want, nil})
+		}
+		return nil
+	})
+}
+
+func TestCrewLeadsListsOnlyLeadsSorted(t *testing.T) {
+	d, _ := openTemp(t)
+	seedRegistry(t, d)
+	for _, r := range []bus.Registered{reg("m", "crew", "mm", bus.RoleLead), reg("c", "crew", "cc", bus.RoleMember)} {
+		if err := d.SetRegistry(r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tx(t, d, func(x bus.Tx) error {
+		got, err := x.CrewLeads("crew")
+		eqs(t, "leads of crew", []any{got, err}, []any{[]string{"a", "m"}, nil})
+		got, err = x.CrewLeads("other")
+		eqs(t, "leads of other", []any{got, err}, []any{[]string{"x"}, nil})
+		got, err = x.CrewLeads("nobody")
+		eqs(t, "leads of an unknown crew", []any{len(got), err}, []any{0, nil})
+		return nil
+	})
+}
+
+func TestCrewDueNudgeIsOncePerRootRevAndRecipient(t *testing.T) {
+	d, _ := openTemp(t)
+	tx(t, d, func(x bus.Tx) error {
+		n1, fresh, err := x.CrewDueNudge("crew", "aa-1", 1, "b", t0)
+		eqs(t, "the first nudge", []any{n1 > 0, fresh, err}, []any{true, true, nil})
+		n, fresh, err := x.CrewDueNudge("crew", "aa-1", 1, "b", t0.Add(time.Hour))
+		eqs(t, "the same nudge again", []any{n, fresh, err}, []any{int64(0), false, nil})
+		for _, c := range []struct {
+			name, crew, id string
+			rev            int
+			to             string
+		}{
+			{"another recipient", "crew", "aa-1", 1, "a"},
+			{"another rev", "crew", "aa-1", 2, "b"},
+			{"another id", "crew", "aa-2", 1, "b"},
+			{"another crew", "other", "aa-1", 1, "b"},
+		} {
+			n, fresh, err := x.CrewDueNudge(c.crew, c.id, c.rev, c.to, t0)
+			eqs(t, c.name, []any{n > 0 && n != n1, fresh, err}, []any{true, true, nil})
+		}
+		return nil
+	})
+}
+
+func TestCrewDueQueriesReportStoreFailures(t *testing.T) {
+	d, path := openTemp(t)
+	rawExec(t, path, "DROP TABLE crew_due_nudges", "DROP TABLE crew_registry", "DROP TABLE crew_messages")
+	calls := map[string]func(x bus.Tx) error{
+		"CrewOverdue":   func(x bus.Tx) error { _, err := x.CrewOverdue(dueCutoff); return err },
+		"CrewRepliedBy": func(x bus.Tx) error { _, err := x.CrewRepliedBy("crew", "aa-1", "b", 0); return err },
+		"CrewLeads":     func(x bus.Tx) error { _, err := x.CrewLeads("crew"); return err },
+		"CrewDueNudge":  func(x bus.Tx) error { _, _, err := x.CrewDueNudge("crew", "aa-1", 1, "b", t0); return err },
+	}
+	for name, call := range calls {
+		if err := d.Tx(context.Background(), call); err == nil {
+			t.Errorf("%s on a missing table: no error", name)
+		}
+	}
+}
