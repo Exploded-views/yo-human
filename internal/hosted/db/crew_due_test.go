@@ -33,7 +33,7 @@ func TestCrewOverdueListsOnlyOpenOverdueTasksAndAsks(t *testing.T) {
 	put(t, d, dueRoot("crew", "a", "aa-8", 2, func(m *bus.CrewMessage) { m.Due = t0.Add(3 * time.Hour) })) // its newer rev is not due
 	put(t, d, dueRoot("crew", "a", "aa-9", 1, func(m *bus.CrewMessage) { m.State = bus.StateRootDone }))   // not open
 	tx(t, d, func(x bus.Tx) error {
-		got, err := x.CrewOverdue(dueCutoff)
+		got, err := x.CrewOverdue(dueCutoff, time.Time{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -46,7 +46,7 @@ func TestCrewOverdueListsOnlyOpenOverdueTasksAndAsks(t *testing.T) {
 			eqs(t, "the root's fields", []any{got[0].Seq, got[0].Rev, got[0].To, got[0].Writer, got[0].State},
 				[]any{int64(1), 1, "b", "a", bus.StateRootOpen})
 		}
-		none, err := x.CrewOverdue(t0)
+		none, err := x.CrewOverdue(t0, time.Time{})
 		eqs(t, "overdue before any due", []any{len(none), err}, []any{0, nil})
 		return nil
 	})
@@ -78,6 +78,62 @@ func TestCrewRepliedByNeedsALaterMessageFromTheWriterNamingTheRoot(t *testing.T)
 			{"another crew", "other", "aa-1", "b", 0, false},
 		} {
 			got, err := x.CrewRepliedBy(c.crew, c.id, c.writer, c.after)
+			eqs(t, c.name, []any{got, err}, []any{c.want, nil})
+		}
+		return nil
+	})
+}
+
+func TestCrewOverdueKeepsDueFromNotBeforeUpToBeforeExclusive(t *testing.T) {
+	d, _ := openTemp(t)
+	for i, due := range []time.Duration{1, 2, 3, 4} {
+		put(t, d, dueRoot("crew", "a", []string{"aa-1", "aa-2", "aa-3", "aa-4"}[i], 1,
+			func(m *bus.CrewMessage) { m.Due = t0.Add(due * time.Hour) }))
+	}
+	tx(t, d, func(x bus.Tx) error {
+		for _, c := range []struct {
+			name              string
+			before, notBefore time.Time
+			want              []string
+		}{
+			{"due == notBefore is kept, due == before is not", t0.Add(4 * time.Hour), t0.Add(2 * time.Hour), []string{"crew/aa-2", "crew/aa-3"}},
+			{"due just under notBefore is dropped", t0.Add(4 * time.Hour), t0.Add(2*time.Hour + time.Nanosecond), []string{"crew/aa-3"}},
+			{"due just under before is kept", t0.Add(3*time.Hour + time.Nanosecond), t0.Add(3 * time.Hour), []string{"crew/aa-3"}},
+			{"an empty window", t0.Add(2 * time.Hour), t0.Add(2 * time.Hour), nil},
+		} {
+			got, err := x.CrewOverdue(c.before, c.notBefore)
+			var ids []string
+			for _, m := range got {
+				ids = append(ids, m.Crew+"/"+m.ID)
+			}
+			eqs(t, c.name, []any{ids, err}, []any{c.want, nil})
+		}
+		return nil
+	})
+}
+
+func TestCrewRepliedByMatchesTheAuthorNotTheRelayingWriter(t *testing.T) {
+	d, _ := openTemp(t)
+	put(t, d, dueRoot("crew", "a", "aa-1", 1, nil)) // seq 1
+	put(t, d, dueRoot("crew", "a", "aa-2", 1, nil)) // seq 2
+	relay := func(writer, by, re string) {
+		m := cmsg("crew", writer, "", 0, bus.MsgAck)
+		m.Re, m.By, m.Via = re, by, writer
+		put(t, d, m)
+	}
+	relay("r", "c", "aa-1@1") // r relays c's reply
+	relay("c", "x", "aa-2@1") // c relays x's reply
+	tx(t, d, func(x bus.Tx) error {
+		for _, c := range []struct {
+			name, id, who string
+			want          bool
+		}{
+			{"the author of a relayed reply", "aa-1", "c", true},
+			{"the relaying writer of that reply", "aa-1", "r", false},
+			{"the writer who relayed another's reply", "aa-2", "c", false},
+			{"the author of the reply a writer relayed", "aa-2", "x", true},
+		} {
+			got, err := x.CrewRepliedBy("crew", c.id, c.who, 0)
 			eqs(t, c.name, []any{got, err}, []any{c.want, nil})
 		}
 		return nil
@@ -131,7 +187,7 @@ func TestCrewDueQueriesReportStoreFailures(t *testing.T) {
 	d, path := openTemp(t)
 	rawExec(t, path, "DROP TABLE crew_due_nudges", "DROP TABLE crew_registry", "DROP TABLE crew_messages")
 	calls := map[string]func(x bus.Tx) error{
-		"CrewOverdue":   func(x bus.Tx) error { _, err := x.CrewOverdue(dueCutoff); return err },
+		"CrewOverdue":   func(x bus.Tx) error { _, err := x.CrewOverdue(dueCutoff, time.Time{}); return err },
 		"CrewRepliedBy": func(x bus.Tx) error { _, err := x.CrewRepliedBy("crew", "aa-1", "b", 0); return err },
 		"CrewLeads":     func(x bus.Tx) error { _, err := x.CrewLeads("crew"); return err },
 		"CrewDueNudge":  func(x bus.Tx) error { _, _, err := x.CrewDueNudge("crew", "aa-1", 1, "b", t0); return err },

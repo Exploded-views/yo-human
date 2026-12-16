@@ -12,9 +12,9 @@ import (
 
 // The due watcher's settings and its goroutine (YH_DUE_NUDGE, YH_DUE_NUDGE_GRACE).
 const (
-	dueTick      = 60 * time.Second
-	maxDueGrace  = 24 * time.Hour
-	defaultGrace = "5m"
+	dueTick         = 60 * time.Second
+	maxDueGrace     = 24 * time.Hour
+	dueDefaultGrace = "5m"
 )
 
 // dueNudge reads YH_DUE_NUDGE (on or off, default off) and YH_DUE_NUDGE_GRACE (a duration from 0
@@ -24,7 +24,7 @@ func (l *loader) dueNudge(crewTools bool) (on bool, grace time.Duration) {
 	if on && !crewTools {
 		l.fail("YH_DUE_NUDGE", "on needs YH_CREW_TOOLS=on: the nudges are crew messages")
 	}
-	grace, err := time.ParseDuration(l.str("YH_DUE_NUDGE_GRACE", defaultGrace))
+	grace, err := time.ParseDuration(l.str("YH_DUE_NUDGE_GRACE", dueDefaultGrace))
 	if err != nil || grace < 0 || grace > maxDueGrace {
 		l.fail("YH_DUE_NUDGE_GRACE", "must be a duration such as 5m, from 0 to "+maxDueGrace.String())
 	}

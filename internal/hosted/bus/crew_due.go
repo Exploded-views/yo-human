@@ -11,6 +11,10 @@ import (
 // watcherName is the author of a due nudge: a reserved name, so no session can claim it.
 const watcherName = "watcher"
 
+// MaxDueAge is how far past due plus grace a line may be and still be nudged: older lines are
+// left alone, so switching the watcher on does not flood inboxes with old lines. It is fixed.
+const MaxDueAge = 24 * time.Hour
+
 // DueSweep nudges the sessions waiting on a task or ask whose due passed, once per rev and
 // recipient. A root counts when its due plus grace is before at, it is still open, and its
 // addressee has sent nothing naming it since. The nudges go to the addressee and the crew's
@@ -21,7 +25,7 @@ func (b *Bus) DueSweep(ctx context.Context, at time.Time, grace time.Duration) (
 	var sent []CrewMessage
 	err := b.s.Tx(ctx, func(x Tx) error {
 		sent = nil // a retried transaction starts over
-		roots, err := x.CrewOverdue(at.Add(-grace))
+		roots, err := x.CrewOverdue(at.Add(-grace), at.Add(-grace-MaxDueAge))
 		if err != nil {
 			return err
 		}
@@ -89,7 +93,7 @@ func nudgeRecipients(x Tx, root CrewMessage) ([]string, error) {
 		}
 	}
 	if slices.Contains(leads, root.To) {
-		to = append(to, root.Writer)
+		to = append(to, root.By)
 	}
 	return to, nil
 }
@@ -104,8 +108,8 @@ func nudgeOne(x Tx, root CrewMessage, r string, at time.Time) (CrewMessage, bool
 		Crew: root.Crew, Writer: watcherName, By: watcherName, ID: fmt.Sprintf("w-%d", n), Rev: 1,
 		Kind: MsgInfo, State: StateRootOpen, To: r, Scope: root.Scope, Needs: "none",
 		Re: root.ID + "@" + strconv.Itoa(root.Rev), Created: at.UTC(),
-		Body: fmt.Sprintf("due %s passed with no reply from %s to %s@%d (%s, %s): reply, ack or revise its due",
-			root.Due.UTC().Format(time.RFC3339), root.To, root.ID, root.Rev, root.Kind, root.Scope),
+		Body: fmt.Sprintf("due %s passed with no reply from %s to %s@%d (%s, %s): reply to or ack %s@%d, or revise its due",
+			root.Due.UTC().Format(time.RFC3339), root.To, root.ID, root.Rev, root.Kind, root.Scope, root.ID, root.Rev),
 	}
 	if m.Seq, err = x.CrewInsert(m); err != nil {
 		return CrewMessage{}, false, err

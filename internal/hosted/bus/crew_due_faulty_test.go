@@ -9,11 +9,11 @@ import (
 	"github.com/Exploded-views/yo-human/internal/hosted/bus"
 )
 
-func (t *faultyTx) CrewOverdue(before time.Time) ([]bus.CrewMessage, error) {
+func (t *faultyTx) CrewOverdue(before, notBefore time.Time) ([]bus.CrewMessage, error) {
 	if err := t.hit("CrewOverdue"); err != nil {
 		return nil, err
 	}
-	return t.Tx.CrewOverdue(before)
+	return t.Tx.CrewOverdue(before, notBefore)
 }
 
 func (t *faultyTx) CrewRepliedBy(c, id, w string, after int64) (bool, error) {

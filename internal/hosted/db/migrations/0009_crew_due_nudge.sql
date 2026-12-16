@@ -13,3 +13,6 @@ CREATE TABLE crew_due_nudges (
 	nudged    TEXT NOT NULL,
 	UNIQUE (crew, id, rev, recipient)
 );
+
+-- The sweep reads the open roots that carry a due; this keeps that read off a scan of the table.
+CREATE INDEX crew_messages_due ON crew_messages (due) WHERE id <> '' AND due <> '' AND state = 'open';

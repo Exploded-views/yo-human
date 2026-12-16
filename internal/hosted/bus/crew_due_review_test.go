@@ -1,0 +1,134 @@
+package bus_test
+
+import (
+	"fmt"
+	"testing"
+	"time"
+
+	"github.com/Exploded-views/yo-human/internal/hosted/bus"
+)
+
+// watcherIn lists the watcher's messages in reader's inbox, from the start.
+func (e *env) watcherIn(t *testing.T, reader string) []bus.CrewMessage {
+	t.Helper()
+	var out []bus.CrewMessage
+	for _, m := range e.crewInbox(t, crewTok, bus.InboxQuery{Reader: reader, Since: ptr(0)}).Messages {
+		if m.Writer == "watcher" {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+func TestDueSweepNeverNudgesALineOverdueByMoreThanMaxDueAge(t *testing.T) {
+	if bus.MaxDueAge != 24*time.Hour {
+		t.Fatalf("MaxDueAge = %s, want 24h", bus.MaxDueAge)
+	}
+	root := task("b", "bb-1", "c")
+	for _, tc := range []struct {
+		name string
+		at   time.Time
+		want bool
+	}{
+		{"one second past the bound", later().Add(dueGrace + bus.MaxDueAge + time.Second), false},
+		{"one nanosecond past the bound", later().Add(dueGrace + bus.MaxDueAge + time.Nanosecond), false},
+		{"exactly at the bound", later().Add(dueGrace + bus.MaxDueAge), true},
+		{"one second inside the bound", later().Add(dueGrace + bus.MaxDueAge - time.Second), true},
+	} {
+		e := newCrews(t)
+		e.send(t, crewTok, root)
+		got := e.sweep(t, tc.at)
+		if !tc.want {
+			if len(got) != 0 {
+				t.Fatalf("%s: nudged %v, want none", tc.name, recipients(got))
+			}
+			continue
+		}
+		wantNudges(t, tc.name, got, root, "c", "a")
+	}
+}
+
+func TestDueSweepAnAnswerRelayedForTheAddresseeCounts(t *testing.T) {
+	e := newCrews(t)
+	e.send(t, crewTok, task("b", "bb-1", "c"))
+	reply := info("a", "aa-1", "b") // writer a relays c's answer
+	reply.Kind, reply.Re, reply.By, reply.Via = bus.MsgAnswer, "bb-1@1", "c", "a"
+	e.send(t, crewTok, reply)
+	if got := e.sweep(t, pastDue()); len(got) != 0 {
+		t.Fatalf("answer by to through a relay: nudged %v, want none", recipients(got))
+	}
+}
+
+func TestDueSweepRelayingSomeoneElsesAnswerIsNotTheAddresseesReply(t *testing.T) {
+	e := newCrews(t)
+	root := task("b", "bb-1", "c")
+	e.send(t, crewTok, root)
+	reply := info("c", "cc-1", "a") // writer c relays b's words
+	reply.Kind, reply.Re, reply.By, reply.Via = bus.MsgAnswer, "bb-1@1", "b", "c"
+	e.send(t, crewTok, reply)
+	wantNudges(t, "c relayed b's message", e.sweep(t, pastDue()), root, "c", "a")
+}
+
+func TestDueSweepToALeadTheExtraCopyGoesToTheRootsAuthorNotItsRelay(t *testing.T) {
+	e := newCrews(t)
+	root := task("b", "bb-1", "a") // b relays c's task to the lead a
+	root.By, root.Via = "c", "b"
+	e.send(t, crewTok, root)
+	wantNudges(t, "relayed root to a lead", e.sweep(t, pastDue()), root, "a", "c")
+}
+
+func TestDueNudgesReachOnlyTheirOwnTo(t *testing.T) {
+	t.Run("a lead's task to a member", func(t *testing.T) {
+		e := newCrews(t)
+		root := task("a", "aa-1", "b")
+		e.send(t, crewTok, root)
+		wantNudges(t, "lead a -> b", e.sweep(t, pastDue()), root, "b", "a")
+		for _, reader := range []string{"a", "b"} {
+			got := e.watcherIn(t, reader)
+			if len(got) != 1 || got[0].To != reader {
+				t.Fatalf("%s's inbox holds %+v, want exactly one watcher message, its own", reader, got)
+			}
+		}
+	})
+	t.Run("a member's task to a member", func(t *testing.T) {
+		e := newCrews(t)
+		root := task("b", "bb-1", "c")
+		e.send(t, crewTok, root)
+		wantNudges(t, "member b -> c", e.sweep(t, pastDue()), root, "c", "a")
+		if got := e.watcherIn(t, "b"); len(got) != 0 {
+			t.Fatalf("b's inbox holds %+v, want no watcher message: b is not a recipient", got)
+		}
+	})
+}
+
+func TestDueSweepNudgesTheNewRevAfterTheAddresseeAnsweredTheOldOne(t *testing.T) {
+	e := newCrews(t)
+	e.send(t, crewTok, task("b", "bb-1", "c"))
+	reply := info("c", "cc-1", "b")
+	reply.Kind, reply.Re = bus.MsgAnswer, "bb-1@1"
+	e.send(t, crewTok, reply)
+	rev2 := task("b", "bb-1", "c")
+	rev2.Rev, rev2.Due, rev2.Eta, rev2.Body = 2, later().Add(2*time.Hour), later().Add(3*time.Hour), "new words"
+	e.send(t, crewTok, rev2)
+	if got := e.sweep(t, later().Add(10*time.Minute)); len(got) != 0 {
+		t.Fatalf("rev 1 answered, rev 2 not yet due: nudged %v, want none", recipients(got))
+	}
+	wantNudges(t, "rev 2 overdue", e.sweep(t, later().Add(2*time.Hour+10*time.Minute)), rev2, "c", "a")
+}
+
+func TestDueSweepNudgeBodyNamesTheRefToReplyToOrAck(t *testing.T) {
+	e := newCrews(t)
+	root := task("b", "bb-1", "c")
+	e.send(t, crewTok, root)
+	want := fmt.Sprintf("due %s passed with no reply from %s to %s@%d (%s, %s): reply to or ack %s@%d, or revise its due",
+		root.Due.UTC().Format(time.RFC3339), "c", "bb-1", 1, bus.MsgTask, "repo#1", "bb-1", 1)
+	got := e.sweep(t, pastDue())
+	if len(got) == 0 {
+		t.Fatal("no nudge sent")
+	}
+	for _, m := range got {
+		if m.Body != want {
+			t.Fatalf("nudge to %s: body %q, want %q", m.To, m.Body, want)
+		}
+	}
+}

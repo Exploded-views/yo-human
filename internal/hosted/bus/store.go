@@ -112,13 +112,14 @@ type Tx interface {
 	CrewSetCursor(crew, reader, lane string, seq int64) error
 
 	// The due watcher (DueSweep). CrewOverdue lists, across all crews, the latest rev of each
-	// task or ask root that is open, has a due before the given time, does not need the owner and
-	// is not addressed to its own writer, oldest seq first. CrewRepliedBy says whether writer sent
-	// any message naming the root id in re after seq. CrewLeads lists the crew's lead sessions,
+	// task or ask root that is open, has a due from notBefore (inclusive) up to before (exclusive),
+	// does not need the owner and is not addressed to its own writer, oldest seq first.
+	// CrewRepliedBy says whether author (by, not the relaying writer) sent any message naming the
+	// root id in re after seq. CrewLeads lists the crew's lead sessions,
 	// sorted. CrewDueNudge records one nudge per (id, rev, recipient) and returns its number n;
 	// fresh is false, with no error, when that nudge was already recorded.
-	CrewOverdue(before time.Time) ([]CrewMessage, error)
-	CrewRepliedBy(crew, id, writer string, afterSeq int64) (bool, error)
+	CrewOverdue(before, notBefore time.Time) ([]CrewMessage, error)
+	CrewRepliedBy(crew, id, author string, afterSeq int64) (bool, error)
 	CrewLeads(crew string) ([]string, error)
 	CrewDueNudge(crew, id string, rev int, recipient string, at time.Time) (n int64, fresh bool, err error)
 }

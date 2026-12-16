@@ -11,20 +11,21 @@ import (
 // layout, so comparing the text orders by time; an unset due is '' and is left out explicitly.
 
 // CrewOverdue lists, across all crews, the latest rev of each task or ask root that is open, has a
-// due before the given time, is not waiting on the owner and is not addressed to its own writer,
-// oldest seq first.
-func (x *txn) CrewOverdue(before time.Time) ([]bus.CrewMessage, error) {
-	return x.manyCrew(selCrew+`WHERE id <> '' AND kind IN (?, ?) AND state = ? AND due <> '' AND due < ?
+// due from notBefore (inclusive) up to before (exclusive), is not waiting on the owner and is not
+// addressed to its own writer, oldest seq first.
+func (x *txn) CrewOverdue(before, notBefore time.Time) ([]bus.CrewMessage, error) {
+	return x.manyCrew(selCrew+`WHERE id <> '' AND kind IN (?, ?) AND state = ? AND due <> '' AND due < ? AND due >= ?
 		AND needs <> 'owner' AND to_session <> writer
 		AND rev = (SELECT MAX(r.rev) FROM crew_messages r WHERE r.crew = crew_messages.crew AND r.id = crew_messages.id)
-		ORDER BY seq`, bus.MsgTask, bus.MsgAsk, bus.StateRootOpen, fmtTime(before))
+		ORDER BY seq`, bus.MsgTask, bus.MsgAsk, bus.StateRootOpen, fmtTime(before), fmtTime(notBefore))
 }
 
-// CrewRepliedBy reports whether writer sent any message naming the root id in re after seq.
-func (x *txn) CrewRepliedBy(crew, id, writer string, afterSeq int64) (bool, error) {
+// CrewRepliedBy reports whether author (the by_name column, not the relaying writer) sent any
+// message naming the root id in re after seq.
+func (x *txn) CrewRepliedBy(crew, id, author string, afterSeq int64) (bool, error) {
 	var n int
-	err := x.tx.QueryRowContext(x.ctx, `SELECT COUNT(*) FROM crew_messages WHERE crew = ? AND re_id = ? AND writer = ? AND seq > ?`,
-		crew, id, writer, afterSeq).Scan(&n)
+	err := x.tx.QueryRowContext(x.ctx, `SELECT COUNT(*) FROM crew_messages WHERE crew = ? AND re_id = ? AND by_name = ? AND seq > ?`,
+		crew, id, author, afterSeq).Scan(&n)
 	if err != nil {
 		return false, fmt.Errorf("db: crew replied by: %w", err)
 	}
