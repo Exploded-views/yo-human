@@ -106,7 +106,7 @@ const inboxScanQuery = `SELECT COALESCE(MAX(seq), 0), COUNT(*) FROM
 	(SELECT seq FROM crew_messages WHERE crew = ? AND seq > ? ORDER BY seq LIMIT ?)`
 
 const inboxQuery = selCrew + `WHERE crew = ? AND seq > ? AND seq <= ? AND writer <> ?
-	AND (to_session = ? OR re_id IN (SELECT r.id FROM crew_messages r WHERE r.crew = ? AND r.writer = ? AND r.id <> ''))
+	AND (to_session = ? OR (writer <> 'watcher' AND re_id IN (SELECT r.id FROM crew_messages r WHERE r.crew = ? AND r.writer = ? AND r.id <> '')))
 	AND (? = '[]' OR kind IN (SELECT value FROM json_each(?)))
 	AND (? = '' OR scope = ?)
 	ORDER BY seq LIMIT ?`

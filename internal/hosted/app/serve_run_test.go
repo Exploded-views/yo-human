@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"os"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -18,16 +19,34 @@ const (
 	initBody    = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}`
 )
 
+// syncBuffer is a bytes.Buffer safe for serve to write to while a test reads it.
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
 // running is a real serve in the background.
 type running struct {
 	code         chan int
-	out, err     *bytes.Buffer
+	out, err     *syncBuffer
 	mcp, approve string
 }
 
 func startServe(t *testing.T, env map[string]string) *running {
 	t.Helper()
-	r := &running{code: make(chan int, 1), out: &bytes.Buffer{}, err: &bytes.Buffer{}, mcp: env["YH_LISTEN_MCP"], approve: env["YH_LISTEN_APPROVE"]}
+	r := &running{code: make(chan int, 1), out: &syncBuffer{}, err: &syncBuffer{}, mcp: env["YH_LISTEN_MCP"], approve: env["YH_LISTEN_APPROVE"]}
 	go func() { r.code <- Run([]string{"serve"}, envOf(env), r.out, r.err) }()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
