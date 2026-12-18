@@ -58,7 +58,23 @@ func TestTheTestsRunUnderUmask022(t *testing.T) {
 
 // A checkout made under a loose umask leaves testdata group-writable, and git does not record that bit.
 func TestTheTestdataIsNotWritableByOthers(t *testing.T) {
-	err := filepath.WalkDir("testdata", func(path string, d fs.DirEntry, err error) error {
+	got, err := othersCanWrite("testdata")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range got {
+		info, err := os.Lstat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Errorf("%s is %v: the group or others can write it, so private.go would ignore it; TestMain must clear those bits", path, info.Mode().Perm())
+	}
+}
+
+// othersCanWrite returns the paths under root, root included, whose mode lets the group or others write.
+func othersCanWrite(root string) ([]string, error) {
+	var got []string
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -66,12 +82,34 @@ func TestTheTestdataIsNotWritableByOthers(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if mode := info.Mode(); mode.Perm()&0o022 != 0 {
-			t.Errorf("%s is %v: the group or others can write it, so private.go would ignore it; TestMain must clear those bits", path, mode.Perm())
+		if info.Mode().Perm()&0o022 != 0 {
+			got = append(got, path)
 		}
 		return nil
 	})
+	return got, err
+}
+
+func TestOthersCanWriteSkipsSymlinks(t *testing.T) {
+	root := t.TempDir()
+	f := filepath.Join(root, "f")
+	if err := os.WriteFile(f, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(f, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("f", filepath.Join(root, "link")); err != nil {
+		t.Fatal(err)
+	}
+	got, err := othersCanWrite(root)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(got) != 0 {
+		t.Errorf("othersCanWrite = %q; want none: a symlink's own mode is not the file's, and privateTestdata leaves symlinks alone", got)
 	}
 }
