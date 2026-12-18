@@ -15,6 +15,7 @@ import (
 	"github.com/Exploded-views/yo-human/internal/config"
 	"github.com/Exploded-views/yo-human/internal/core"
 	"github.com/Exploded-views/yo-human/internal/store"
+	"github.com/Exploded-views/yo-human/internal/testtime"
 )
 
 // attempts reads the Attempts of every queued entry (due at any time) by key.
@@ -155,15 +156,16 @@ func TestSendThatRanHalfTheDeadlineCountsAsAFailure(t *testing.T) {
 }
 
 func TestHangingSendStartedLateStillCountsAsAFailure(t *testing.T) {
-	e := newEnv(t, levelsCfg(400*time.Millisecond, page(retry5, "a")), map[string]channel.Capabilities{"a": human})
+	e := newEnv(t, levelsCfg(testtime.D(400*time.Millisecond), page(retry5, "a")), map[string]channel.Capabilities{"a": human})
 	e.fakes["a"].SendFunc = func(c context.Context, _ channel.Message, _ channel.SendSpec) (channel.Receipt, error) {
 		<-c.Done() // a provider that always hangs
 		return channel.Receipt{}, c.Err()
 	}
 	// The send started late (the deadline covers the whole call) and hung to the deadline: it had
 	// its whole window, so it counts. 250ms of 400ms leaves 150ms, well above the eighth-of-the-deadline
-	// floor, and wide margins keep a slow runner from pushing it below.
-	core.AfterEnqueue(e.p, func() { time.Sleep(250 * time.Millisecond) })
+	// floor, and wide margins keep a slow runner from pushing it below. Both values are scaled by
+	// the test time scale, so the ratio holds.
+	core.AfterEnqueue(e.p, func() { time.Sleep(testtime.D(250 * time.Millisecond)) })
 	e.notify("page")
 	if got, ok := attempts(t, e)["M001.a"]; !ok || got != 1 {
 		t.Errorf("Attempts = %d (queued %v); want 1: a send that hung to the deadline had its whole window, however late it started", got, ok)
