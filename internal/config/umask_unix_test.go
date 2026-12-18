@@ -11,17 +11,18 @@ import (
 	"testing"
 )
 
-// TestMain pins the umask before any test writes a file, so the host's umask
+// init pins the umask before any TestMain or test runs, so the host's umask
 // cannot make the project files these tests write group-writable (private.go
 // would then ignore them). It also clears the group and other write bits on
-// the checked-in testdata, which a loose umask at checkout left set.
-func TestMain(m *testing.M) {
+// the checked-in testdata, which a loose umask at checkout left set. It is an
+// init and not a TestMain because a package may have only one TestMain, and
+// the cli package's belongs to the test-time work; config matches it.
+func init() {
 	syscall.Umask(0o022)
 	if err := privateTestdata(); err != nil {
 		fmt.Fprintf(os.Stderr, "%v; clear the bits by hand: chmod -R go-w internal/config/testdata\n", err)
 		os.Exit(2)
 	}
-	os.Exit(m.Run())
 }
 
 // privateTestdata clears the group and other write bits under testdata. A
@@ -52,7 +53,7 @@ func TestTheTestsRunUnderUmask022(t *testing.T) {
 	old := syscall.Umask(0o022)
 	syscall.Umask(old)
 	if old != 0o022 {
-		t.Fatalf("umask = %#o; want 0o022: this package's TestMain must pin it, or tests that write project files fail on a host whose umask lets the group write (private.go refuses those files)", old)
+		t.Fatalf("umask = %#o; want 0o022: this file's init must pin it, or tests that write project files fail on a host whose umask lets the group write (private.go refuses those files)", old)
 	}
 }
 
@@ -67,7 +68,7 @@ func TestTheTestdataIsNotWritableByOthers(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Errorf("%s is %v: the group or others can write it, so private.go would ignore it; TestMain must clear those bits", path, info.Mode().Perm())
+		t.Errorf("%s is %v: the group or others can write it, so private.go would ignore it; this file's init must clear those bits", path, info.Mode().Perm())
 	}
 }
 
