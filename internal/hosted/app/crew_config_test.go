@@ -25,6 +25,32 @@ func TestCrewToolsDefaultOffAndTakeOnAndOff(t *testing.T) {
 	}
 }
 
+// YH_CREW_SESSION_TOKENS is optional (the default) or required; only required turns the refusal on.
+func TestCrewSessionTokensConfig(t *testing.T) {
+	for _, c := range []struct {
+		val  string
+		want bool
+	}{{"", false}, {"optional", false}, {"required", true}} {
+		cfg, err := LoadConfig(envOf(with("YH_CREW_SESSION_TOKENS", c.val)))
+		if err != nil || cfg.CrewSessionTokens != c.want {
+			t.Errorf("%q: CrewSessionTokens=%v err=%v, want %v", c.val, cfg.CrewSessionTokens, err, c.want)
+		}
+	}
+	for _, bad := range []string{"on", "REQUIRED", "yes", "1"} {
+		if _, err := LoadConfig(envOf(with("YH_CREW_SESSION_TOKENS", bad))); err == nil || !strings.HasPrefix(err.Error(), "YH_CREW_SESSION_TOKENS:") {
+			t.Errorf("%q: err = %v, want a refusal naming the variable", bad, err)
+		}
+	}
+}
+
+func TestBusLimitsCarrySessionTokenMode(t *testing.T) {
+	for _, on := range []bool{true, false} {
+		if got := busLimits(Config{CrewSessionTokens: on}, &kicker{}).RequireSessionTokens; got != on {
+			t.Errorf("CrewSessionTokens=%v: RequireSessionTokens=%v", on, got)
+		}
+	}
+}
+
 func TestWebConfigFollowsTheCrewToolsSwitch(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	for _, on := range []bool{true, false} {

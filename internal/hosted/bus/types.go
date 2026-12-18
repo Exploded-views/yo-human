@@ -79,6 +79,9 @@ const (
 type Principal struct {
 	Kind        PrincipalKind
 	Name, Swarm string
+	// Session is the registry session a session token is bound to; empty for a crew token and
+	// every other kind.
+	Session string
 }
 
 // ActorKind records whether a human or an agent made an answer or approval.
@@ -193,4 +196,6 @@ type Limits struct {
 	// NoDuetReplyPush stops Duet's reply in a thread on an item addressed to the owner from
 	// pushing to his phone (YH_DUET_REPLY_PUSH=off). The zero value pushes it.
 	NoDuetReplyPush bool
+	// RequireSessionTokens is YH_CREW_SESSION_TOKENS=required: send and inbox refuse a crew token.
+	RequireSessionTokens bool
 }

@@ -66,6 +66,9 @@ func (tokens) StarterByHash(string) (bus.Starter, bool, error) { return bus.Star
 func (tokens) TouchNode(string, time.Time) error               { return nil }
 func (tokens) LiveDuetPortal() (bus.DuetPortal, bool, error)   { return bus.DuetPortal{}, false, nil }
 func (tokens) TouchDuetPortal(string, time.Time) error         { return nil }
+func (tokens) RegisteredSession(string) (bus.Registered, bool, error) {
+	return bus.Registered{}, false, nil
+}
 
 // TestPipelineBoundsTheWholeRequest: the context a request reaches the MCP handler with ends at
 // the tool deadline plus the longest wait a call may ask for, which also bounds a JSON-RPC batch
