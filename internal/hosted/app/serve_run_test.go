@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/Exploded-views/yo-human/internal/testtime"
 )
 
 const (
@@ -29,7 +31,7 @@ func startServe(t *testing.T, env map[string]string) *running {
 	t.Helper()
 	r := &running{code: make(chan int, 1), out: &bytes.Buffer{}, err: &bytes.Buffer{}, mcp: env["YH_LISTEN_MCP"], approve: env["YH_LISTEN_APPROVE"]}
 	go func() { r.code <- Run([]string{"serve"}, envOf(env), r.out, r.err) }()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(testtime.D(5 * time.Second))
 	for {
 		if resp, err := get(r.approve, "/healthz", ""); err == nil && resp == 200 {
 			return r
@@ -59,7 +61,7 @@ func (r *running) signal(t *testing.T, sig os.Signal) int {
 	select {
 	case c := <-r.code:
 		return c
-	case <-time.After(10 * time.Second):
+	case <-time.After(testtime.D(10 * time.Second)):
 		t.Fatal("serve did not stop after the signal")
 		return -1
 	}

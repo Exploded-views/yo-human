@@ -66,7 +66,7 @@ mutant digest-litestream digest Dockerfile 's|^\(FROM litestream/litestream:[^ @
 mutant digest-cloudflared digest Dockerfile 's|^\(FROM cloudflare/cloudflared:[^ @]*\)@sha256:[0-9a-f]*|\1|'
 mutant digest-final digest Dockerfile 's|^\(FROM gcr.io/distroless/[^ @]*\)@sha256:[0-9a-f]*|\1|'
 mutant digest-short digest Dockerfile 's|^\(FROM golang:[^ ]*@sha256:[0-9a-f]\{20\}\)[0-9a-f]*|\1|'
-mutant go-old go-version Dockerfile 's|^FROM golang:1\.27\.[0-9]*|FROM golang:1.27.3|'
+mutant go-old go-version Dockerfile 's|^FROM golang:1\.27\.[0-9]*|FROM golang:1.27.4|'
 mutant go-minor go-version Dockerfile 's|^FROM golang:1\.27\.[0-9]*|FROM golang:1.26.9|'
 mutant litestream-old litestream-version Dockerfile 's|litestream/litestream:0\.5\.17|litestream/litestream:0.5.16|'
 mutant litestream-latest litestream-version Dockerfile 's|litestream/litestream:0\.5\.17|litestream/litestream:latest|'
