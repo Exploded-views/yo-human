@@ -3,6 +3,7 @@
 package config_test
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -12,10 +13,38 @@ import (
 
 // TestMain pins the umask before any test writes a file, so the host's umask
 // cannot make the project files these tests write group-writable (private.go
-// would then ignore them).
+// would then ignore them). It also clears the group and other write bits on
+// the checked-in testdata, which a loose umask at checkout left set.
 func TestMain(m *testing.M) {
 	syscall.Umask(0o022)
+	if err := privateTestdata(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
 	os.Exit(m.Run())
+}
+
+// privateTestdata clears the group and other write bits under testdata. A
+// checkout made under a loose umask leaves these files group-writable, git
+// does not record that bit, so the tests clear it themselves; only group and
+// other write are cleared, nothing is added.
+func privateTestdata() error {
+	return filepath.WalkDir("testdata", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		if info.Mode()&fs.ModeSymlink != 0 {
+			return nil
+		}
+		if perm := info.Mode().Perm(); perm&0o022 != 0 {
+			return os.Chmod(path, perm&^0o022)
+		}
+		return nil
+	})
 }
 
 // The host umask must not decide whether the config files these tests write count as private.
