@@ -18,7 +18,7 @@ import (
 func TestMain(m *testing.M) {
 	syscall.Umask(0o022)
 	if err := privateTestdata(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintf(os.Stderr, "%v; clear the bits by hand: chmod -R go-w internal/config/testdata\n", err)
 		os.Exit(2)
 	}
 	os.Exit(m.Run())
@@ -81,6 +81,9 @@ func othersCanWrite(root string) ([]string, error) {
 		info, err := d.Info()
 		if err != nil {
 			return err
+		}
+		if info.Mode()&fs.ModeSymlink != 0 {
+			return nil
 		}
 		if info.Mode().Perm()&0o022 != 0 {
 			got = append(got, path)
