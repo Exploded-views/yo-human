@@ -12,6 +12,7 @@ import (
 
 	"github.com/Exploded-views/yo-human/internal/channel"
 	"github.com/Exploded-views/yo-human/internal/channel/channeltest"
+	"github.com/Exploded-views/yo-human/internal/testtime"
 )
 
 // notifyConfigBody is userConfigBody plus a level that holds in quiet hours, inside a window that
@@ -58,6 +59,15 @@ func notifySandbox(t *testing.T) (*sandbox, fakeSet) {
 	s.setSecret("ntfy-topic")
 	s.setSecret("pd-critical")
 	return s, s.useFakes("journal", "phone", "pager", "pager2")
+}
+
+// scaleDeadline rewrites the sandbox's user config with a deadline of one second times the test
+// time scale (the config's own default is one second), so a send on a busy host or under -race
+// keeps its real-time window. Only the tests that flake without it call it; the rest keep the default.
+func (s *sandbox) scaleDeadline() {
+	s.t.Helper()
+	body := strings.Replace(notifyConfigBody, "version: 1\n", "version: 1\ndeadline: "+testtime.D(time.Second).String()+"\n", 1)
+	write(s.t, s.userConfig(), body)
 }
 
 // testClock is the clock the CLI reads in a notify sandbox, so a test can move past a retry time.

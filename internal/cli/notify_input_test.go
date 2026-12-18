@@ -49,6 +49,7 @@ func TestNotifyInputLimits(t *testing.T) {
 
 func TestNotifyAcceptsTheLimits(t *testing.T) {
 	s, fk := notifySandbox(t)
+	s.scaleDeadline()
 	good := "https://example.com/ok"
 	r := s.do(strings.Repeat("a", 16384), "notify", "--level", "note", "--title", strings.Repeat("é", 200),
 		"--dedup-key", strings.Repeat("k", 255), "--body", "-", "--link", good,
