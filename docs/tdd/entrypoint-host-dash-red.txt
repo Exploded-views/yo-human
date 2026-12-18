@@ -1,0 +1,6 @@
+# Entrypoint host test, serve as litestream's direct child, RED at <sha>: sh scripts/hosted_entrypoint_host_test.sh on a host whose /bin/sh is dash 0.5.12 (stubs, no Docker); 4 failures, exit 1. Cause: the litestream stub started serve through `sh -c`, and dash forks the last command instead of exec'ing it, so a wrapper sat between litestream and serve and the stub's `$!` was the wrapper.
+FAIL serve is litestream's direct child, as under the real litestream -exec: serve's parent is '<pid>', litestream is '<pid>'
+FAIL kill-fwd: serve, litestream or cloudflared kept running
+FAIL off: a child outlived SIGTERM
+FAIL off-kill-fwd: serve or litestream kept running
+hosted_entrypoint_host_test: 4 failure(s)
