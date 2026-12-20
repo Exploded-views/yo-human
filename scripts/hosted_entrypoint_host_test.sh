@@ -80,7 +80,8 @@ replicate)
   [ "\$2" = -exec ] || exit 64
   echo \$\$ >$O/litestream.pid
   # the entrypoint names /app/yo-human-hosted, which only exists in the image
-  sh -c "$T/serve \${3#/app/yo-human-hosted }" &
+  # exec: dash does not exec the last command of sh -c, so without it the child pid would be a wrapper, not serve
+  sh -c "exec $T/serve \${3#/app/yo-human-hosted }" &
   c=\$!
   trap 'kill -TERM \$c; wait \$c; exit 0' TERM
   wait \$c
@@ -175,6 +176,17 @@ if dm loose "$T/d-loose"; then
   [ "$(modeof "$T/d-loose")" = drwx------ ] && ok "loose: a 0755 directory ends at 0700" || fail "loose: the directory is $(modeof "$T/d-loose"), want drwx------"
   [ "$(cat "$O/restore.mode" 2>/dev/null)" = drwx------ ] && ok "loose: restore saw 0700 (tightened before the restore)" || fail "loose: restore saw '$(cat "$O/restore.mode" 2>/dev/null)', want drwx------"
   grep -q 'data directory tightened to 0700' "$O/ep.out" && ok "loose: the line says it tightened" || fail "loose: no 'tightened' line in the output"
+  kill -TERM "$ep"
+  finish 10
+fi
+
+# The stub's process shape: under the real `litestream replicate -exec`, serve is litestream's direct
+# child. A stub that runs it through a forking `sh -c` (dash does not exec) puts a wrapper in between,
+# so a TERM sent to the stub's child hits the wrapper and serve is orphaned on shutdown.
+if running stub-shape TUNNEL_TOKEN=$TOKEN; then
+  sp=$(ps -o ppid= -p "$(cat "$O/serve.pid")" 2>/dev/null | tr -d ' ')
+  lp=$(cat "$O/litestream.pid" 2>/dev/null)
+  [ -n "$sp" ] && [ "$sp" = "$lp" ] && ok "stub-shape: serve is litestream's direct child, as under the real litestream -exec" || fail "stub-shape: serve is litestream's direct child, as under the real litestream -exec: serve's parent is '$sp', litestream is '$lp'"
   kill -TERM "$ep"
   finish 10
 fi

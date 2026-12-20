@@ -63,7 +63,8 @@ replicate)
   [ "$2" = -exec ] || exit 64
   echo $$ >/out/litestream.pid
   env >/out/litestream.env
-  sh -c "$3" &
+  # exec: serve is the stub's direct child whatever the shell, as under the real litestream -exec
+  sh -c "exec $3" &
   c=$!
   trap 'kill -TERM $c; wait $c; [ -z "${FAKE_LS_SLOW:-}" ] || sleep 1; exit 0' TERM
   wait $c
