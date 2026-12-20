@@ -11,9 +11,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Release check (#96): `make smoke`, CI's test job and `make release-check` fail if the binary's help
-  does not list the `send`, `inbox` and `thread` commands; `release-check` runs the host's release
-  archive.
 - `yo-human mcp` (#101) serves four tools, `notify`, `levels`, `resolve` and `status`, to any MCP
   client over stdio. It is a verb the client starts and that ends with it, with no daemon and no new
   runtime dependency. Each call runs the CLI's own command with `--json`, and the result carries that
@@ -24,21 +21,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instructions.
 - A level may set `confirm: true`. `yo-human notify` then needs `--confirm <level>` repeating the
   level name, and exits 64 with nothing sent or queued without it. A `--confirm` that differs from
-  `--level` is refused on any level. The page shim is exempt, and `levels` shows `confirm` in its
+  `--level` is refused on any level. `yo-human page` is exempt, and `levels` shows `confirm` in its
   JSON and `needs --confirm` in its text.
 - `yo-human post`, `answers`, `item`, `reply` and `call` with `--hosted` talk to the hosted bus's MCP
   endpoint through the new `internal/busclient`, printing the tool's result as one line of JSON.
   The url is `YH_BUS_URL` or `hosted.url` (accepted only from the system and user config layers,
   never a project file) and the token is `YH_BUS_TOKEN` or the `yh-bus-token` secret. See
   `docs/hosted/cli.md`.
-- Hosted mode: a node can send envelope messages to the registered sessions of its own crew with
-  three new MCP tools, `send`, `inbox` and `thread` (`docs/hosted/mcp-contract.md`, "Crew
+- Hosted mode: a node (a machine or crew with its own token) can send messages to the registered
+  sessions of its own crew with three new MCP tools, `send`, `inbox` and `thread` (`docs/hosted/mcp-contract.md`, "Crew
   messages"). Results stay `v: 1`: the tools are additive. New error codes `prefix_not_writer` and
   `reserved_by`. `yo-human-hosted registry set|list` manages the crews' sessions, id prefixes and
   roles (local only, never over MCP). Cross-crew addressing is not allowed yet. The tools are off
   unless `YH_CREW_TOOLS=on`, to be set only on a bus whose MCP listener is reachable solely by
-  sessions on its own host, with no off-host replica or backup; a walled swarm is refused
-  (`forbidden`). `registry set` refuses reserved session names and the id prefixes `w`, `ob` and
+  sessions on its own host, with no off-host replica or backup; a crew listed in
+  `YH_WALLED_SWARMS` is refused (`forbidden`). `registry set` refuses reserved session names and the id prefixes `w`, `ob` and
   `th`. An inbox call looks at no more than 1,000 messages and returns, with a new `resume` field to
   pass as `since` to carry on (a filtered read's `next` is its starting cursor, the safe ack point);
   `thread` returns the true `reply_count`, and by scope no replies.
@@ -47,9 +44,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `YH_BUS_SESSION`. They need a bus with `YH_CREW_TOOLS=on`. See `docs/hosted/cli.md`, "Crew
   messages".
 - `yo-human-hosted`, the optional hosted service: the crew bus and its registry, the MCP and
-  approval listeners, node tokens, Duet tokens and the push outbox. It is early, and it is not in
-  the release archives: build it from source (`make build` writes `dist/yo-human-hosted`).
-  `docs/hosted/setup.md` says which parts are built.
+  approval listeners, node tokens, tokens for Duet (the owner's own assistant on claude.ai) and the
+  push outbox. It is early, and it is not in the release archives: build it from source (`make
+  build` writes `dist/yo-human-hosted`). `docs/hosted/setup.md` says which parts are built.
+  `deploy/example/` is an example image and Fly deploy, and `docs/hosted/local.md` runs the service
+  on a single Mac.
+- Release check (#96): `make smoke`, CI's test job and `make release-check` fail if the binary's help
+  does not list the `send`, `inbox` and `thread` commands; `release-check` runs the host's release
+  archive.
 
 ### Changed
 
@@ -67,12 +69,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Hosted MCP contract (`docs/hosted/mcp-contract.md`): documents version 2 of the result shape, which
   adds the error codes `too_many` and `no_allow`. Results stay `"v": 1` until the code that returns
   those two ships (`prefix_not_writer` and `reserved_by` already ship at version 1 with the crew
-  message tools). The contract now has Duet sign in through Cloudflare Access instead of OAuth, with
-  the Duet portal token (prefix `yhq_`), and its MCP listener's address row names the overlay
-  forwarder behind the portal. It also records rules that are not built yet: `escalate` stops a need
-  at time-sensitive; the bus sets Duet's `untrusted` mark from the credential; and Duet's `post`
-  allows `digest` only, tells a need from aware by item kind and refuses an `approval`. The
-  hosted-mode spec records the decisions behind these.
+  message tools). Duet now reaches the bus through a Cloudflare MCP portal: Cloudflare Access checks
+  the sign-in, and the portal presents the Duet portal token (prefix `yhq_`, from
+  `yo-human-hosted token create-duet`). This replaces the planned OAuth sign-in, which was never
+  built. The MCP listener can also be reached through the image's forwarder on a private network. The
+  contract also records rules that are not built yet: the `escalate` tool, which will stop a question
+  or blocker at time-sensitive; the bus setting Duet's `untrusted` mark from the credential; and
+  limits on Duet's `post`, which will allow `digest` only, decide by item kind whether an item needs
+  the owner or is only for information, and refuse an `approval`. The decisions behind these are in
+  `docs/specs/2026-10-27-hosted-mode-design.md`.
 - Hosted MCP schema errors name the field: a call the input schema refuses now says which key is
   unknown, missing or of the wrong type (`what: "arguments.<key>"`), lists the tool's properties with
   the required ones marked in `valid`, and says what to do in `fix`. A key is echoed only when it
@@ -80,6 +85,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A send or cancel that starts late in a call and hangs until the deadline now counts as a failed
+  attempt if it ran for at least half of the time it had, not half of the whole deadline. Before, a
+  channel that always hung could be retried without ever reaching the dead letter. One given less
+  than an eighth of the deadline still spends no attempt (#71).
 - `yo-human --version` (#98) now works: as the first word it is `yo-human version`. A build without
   link-time values (a source build, `go install`) names its commit from Go's build info (12 hex
   digits, `-dirty` if modified) instead of `none`, and a `go install module@vX` build reports its
