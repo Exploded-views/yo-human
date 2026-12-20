@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [v0.4.0] - 2026-12-15
+## [v0.4.0] - 2026-12-20
 
 ### Added
 
@@ -65,17 +65,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `warnings` list. The warning names the entry, never its value or its length. A short entry that is
   a real secret should be rotated to a long random value.
 - Hosted MCP contract (`docs/hosted/mcp-contract.md`): documents version 2 of the result shape, which
-  adds the error codes `too_many` and `no_allow` (`prefix_not_writer` and `reserved_by` already ship
-  at version 1 with the crew message tools). Results carry
-  `"v": 2` once the bus code that returns them lands; until then they stay `"v": 1`. Also: the MCP
-  listener's address row names the overlay forwarder behind the portal; and `escalate` stops a need
-  at time-sensitive (lands with Task 11b). Cloudflare Access replaces OAuth for Duet (through the Duet
-  portal token, prefix `yhq_`), and, with the b3 code, the
-  bus sets Duet's `untrusted` mark from the credential, and Duet's `post` allows `digest` only, tells
-  a need from aware by item kind and refuses an `approval`. The
-  hosted-mode spec records P2 A plus B, the P3-B ladder, the overlay exposure, Access and "duet push
-  no page", and the ratified containment text (the host trigger and the owner's zone, with B2
-  ciphertext-only).
+  adds the error codes `too_many` and `no_allow`. Results stay `"v": 1` until the code that returns
+  those two ships (`prefix_not_writer` and `reserved_by` already ship at version 1 with the crew
+  message tools). The contract now has Duet sign in through Cloudflare Access instead of OAuth, with
+  the Duet portal token (prefix `yhq_`), and its MCP listener's address row names the overlay
+  forwarder behind the portal. It also records rules that are not built yet: `escalate` stops a need
+  at time-sensitive; the bus sets Duet's `untrusted` mark from the credential; and Duet's `post`
+  allows `digest` only, tells a need from aware by item kind and refuses an `approval`. The
+  hosted-mode spec records the decisions behind these.
 - Hosted MCP schema errors name the field: a call the input schema refuses now says which key is
   unknown, missing or of the wrong type (`what: "arguments.<key>"`), lists the tool's properties with
   the required ones marked in `valid`, and says what to do in `fix`. A key is echoed only when it
@@ -93,10 +90,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - Release binaries, CI and the example hosted image (`deploy/example/Dockerfile`) are built with Go
-  1.27.5. It fixes the standard-library vulnerabilities GO-2026-6859 (#52, #59), GO-2026-7038,
-  GO-2026-7049, GO-2026-7051 and GO-2026-7052 (#136). The v0.3.0 binaries were built with Go 1.27.3
-  and carry them; replace them, and rebuild any image built from an earlier
-  `deploy/example/Dockerfile`.
+  1.27.5. It carries the fix for the standard-library vulnerability GO-2026-6859 from 1.27.4 (#52,
+  #59) and fixes GO-2026-7038, GO-2026-7049, GO-2026-7051 and GO-2026-7052 (#136). The v0.3.0
+  binaries were built with Go 1.27.3 and carry them; replace them, and rebuild any image built from
+  an earlier `deploy/example/Dockerfile`: `make hosted-deploy-check` now refuses a golang build stage
+  older than 1.27.5.
 
 ## [v0.3.0] - 2026-11-04
 
