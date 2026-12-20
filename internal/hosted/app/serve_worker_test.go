@@ -14,6 +14,7 @@ import (
 
 	"github.com/Exploded-views/yo-human/internal/hosted/bus"
 	"github.com/Exploded-views/yo-human/internal/hosted/db"
+	"github.com/Exploded-views/yo-human/internal/testtime"
 )
 
 // fakeBark is a Bark server that records the push bodies it gets.
@@ -51,7 +52,7 @@ func TestServeSendsTheOutboxThroughBark(t *testing.T) {
 		t.Fatalf("outbox test: %d %s", code, errs)
 	}
 	r := startServe(t, env)
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(testtime.D(5 * time.Second))
 	for len(bark.got()) == 0 {
 		if time.Now().After(deadline) {
 			r.signal(t, syscall.SIGTERM)
