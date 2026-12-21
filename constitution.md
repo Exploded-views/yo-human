@@ -1,5 +1,16 @@
 ## Amendment Log
 
+### v1.5.0 — 2026-12-11
+- **Amended Principle VIII (hosted mode)**: crew messages may cross crews
+  between the fleet head and the crews' leads; hands stay inside their crew
+  and are never credited across crews. "Crews are isolated" (v1.1.0) still
+  holds for items and for every hand
+- **Rationale**: the bus is how the whole fleet talks, and the owner chose
+  routing by role: the fleet head and every orchestrator reach each other,
+  and hands stay inside their crew. The owner chose to amend the
+  constitution and approved this text and version, relayed by the
+  orchestrator
+
 ### v1.4.0 — 2026-12-01
 - **Amended Principle II**: CI runs on pinned runner images, never a floating `-latest` label
 - **Rationale**: `ubuntu-latest` and `macos-latest` moved to new images under a green tree, which shifted the perf numbers. A pin makes an image change a reviewed diff. The workflow lint (`tools/check-workflows.py`) enforces it. The owner approved this text and version on 2026-12-01 (his words "2 ok and ok", item 2: "v1.4.0 ok"), relayed by the orchestrator
@@ -366,6 +377,16 @@ answer to a question as `agent`, which grants nothing.
     stored only as a hash
   - a token never reads another crew's items, and a hidden item looks the
     same as a missing one
+  - crew messages cross crews only along the fleet tree the owner chose: the
+    fleet head and the crews' leads reach each other; a hand reaches only its
+    own crew, is never sent to from another crew and is never credited (`by`)
+    on a message that crosses crews. A crew reads a crew message only when it
+    wrote it or it was addressed to that crew, and a reply that crosses crews
+    goes back to the crew whose message it names. Items stay isolated per crew
+  - until each session has its own credential, a crew's sessions share one
+    token, so the role check binds the name a session gives, not a credential:
+    it stops mistakes, not a hostile session of the same crew. The fleet head
+    role is not assigned until per-session credentials land
   - the approval rules are enforced by the server (no approval for an
     action the policy doesn't mark `passkey`; a new revision voids an
     earlier approval)
@@ -567,4 +588,4 @@ Changes to principles MUST propagate to:
 
 ---
 
-**Version**: 1.4.0 | **Ratified**: 2026-10-25 | **Last Amended**: 2026-12-01
+**Version**: 1.5.0 | **Ratified**: 2026-10-25 | **Last Amended**: 2026-12-11
