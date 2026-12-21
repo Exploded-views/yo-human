@@ -86,7 +86,9 @@ type Tx interface {
 	DeliveryState(now time.Time) (*DeliveryState, error)
 
 	// The crew registry and the crew messages (M3.5 slice s1). Every message read takes the
-	// caller's crew and returns only that crew's rows: that is the one visibility rule.
+	// caller's crew and returns only the messages visible to that crew, those it wrote (crew) and
+	// those sent into it from another crew (to_crew): that is the one visibility rule. It holds for
+	// every crew argument below except CrewLatestShort (the writer's crew) and the cursors.
 	// Registered finds a session by name, in any crew (the caller compares the crew).
 	// CrewInsert stores a message and returns its seq; a long kind is stored with the state it
 	// carries. CrewLatest is the highest rev of a root and CrewAt one rev of it. CrewLatestShort
