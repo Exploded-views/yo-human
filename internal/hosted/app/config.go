@@ -53,6 +53,10 @@ type Config struct {
 	DuetReplyPush bool
 	// CrewTools: the node server carries the crew message tools (YH_CREW_TOOLS). Off by default.
 	CrewTools bool
+	// DueNudge: the bus nudges the sessions waiting on an overdue task or ask (YH_DUE_NUDGE), after
+	// DueNudgeGrace (YH_DUE_NUDGE_GRACE). Off by default; it needs CrewTools.
+	DueNudge      bool
+	DueNudgeGrace time.Duration
 }
 
 // The ceilings the plan puts on three durations.
@@ -101,6 +105,7 @@ func LoadConfig(env func(string) string) (Config, error) {
 		CrewTools:          l.oneOf("YH_CREW_TOOLS", "off", "off", "on") == "on",
 	}
 	c.WalledSwarms = l.walled()
+	c.DueNudge, c.DueNudgeGrace = l.dueNudge(c.CrewTools)
 	c.ListenMCP, c.ListenApprove = l.listeners()
 	l.distinctHosts(c.PublicURL, c.ApproveOrigin)
 	l.rpIDMatches(c.WebAuthnRPID, c.ApproveOrigin)
