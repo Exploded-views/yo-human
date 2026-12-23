@@ -4,16 +4,19 @@ GORELEASER ?= go run github.com/goreleaser/goreleaser/v2@v2.18.3
 MODULE  := github.com/Exploded-views/yo-human
 VERSION := $(shell git describe --tags --always --dirty | sed 's/^v//')
 COMMIT  := $(shell git rev-parse --short=12 HEAD)
-LDFLAGS := -s -w -X $(MODULE)/internal/version.Version=$(VERSION) -X $(MODULE)/internal/version.Commit=$(COMMIT)
+LDSYMS  := -X $(MODULE)/internal/version.Version=$(VERSION) -X $(MODULE)/internal/version.Commit=$(COMMIT)
+LDFLAGS := -s -w $(LDSYMS)
+# The release's build environment, shared by build and notestmain so the two cannot drift.
+BUILDENV := CGO_ENABLED=0 GOFLAGS= GOENV=off GOEXPERIMENT= GOWORK=off GOAMD64= GOARM64=
 
-.PHONY: build smoke test e2e nohooks nodeps lint lint-rules-test release-net-check tools hooks hooks-check hooks-test workflows ci ci-base cover cover-profile floors floors-rise perf secrets secrets-test scripts-test vuln release-check hosted-image hosted-image-test hosted-entrypoint-host-test hosted-deploy-check hosted-drill
+.PHONY: build smoke test e2e nohooks notestmain nodeps lint lint-rules-test release-net-check tools hooks hooks-check hooks-test workflows ci ci-base cover cover-profile floors floors-rise perf secrets secrets-test scripts-test vuln release-check hosted-image hosted-image-test hosted-entrypoint-host-test hosted-deploy-check hosted-drill
 
 # The release's settings: CGO_ENABLED=0; no GOFLAGS, GOEXPERIMENT, GOAMD64, GOARM64 or go env
 # file from the developer's setup; no go.work.
 # Both binaries: the CLI and hosted mode.
 build:
-	CGO_ENABLED=0 GOFLAGS= GOENV=off GOEXPERIMENT= GOWORK=off GOAMD64= GOARM64= go build -trimpath -ldflags "$(LDFLAGS)" -o dist/yo-human ./cmd/yo-human
-	CGO_ENABLED=0 GOFLAGS= GOENV=off GOEXPERIMENT= GOWORK=off GOAMD64= GOARM64= go build -trimpath -ldflags "$(LDFLAGS)" -o dist/yo-human-hosted ./cmd/yo-human-hosted
+	$(BUILDENV) go build -trimpath -ldflags "$(LDFLAGS)" -o dist/yo-human ./cmd/yo-human
+	$(BUILDENV) go build -trimpath -ldflags "$(LDFLAGS)" -o dist/yo-human-hosted ./cmd/yo-human-hosted
 
 # CI's test job runs each built binary once.
 smoke: build
@@ -36,6 +39,15 @@ nohooks:
 	rm -rf dist/release
 	sh scripts/release_build.sh dist/release "$(LDFLAGS)"
 	scripts/nohooks.sh dist/release/*/yo-human
+
+# The shipped binaries run no Go test machinery: none holds testing.Init, testing.MainStart or
+# testing.(*M).Run (scripts/notestmain.sh). The release links with -s -w, which leaves go tool nm
+# nothing to read, so the check builds copies with the build target's environment and flags minus
+# -s -w (LDSYMS is the rest of LDFLAGS) into dist/notestmain/.
+notestmain:
+	$(BUILDENV) go build -trimpath -ldflags "$(LDSYMS)" -o dist/notestmain/yo-human ./cmd/yo-human
+	$(BUILDENV) go build -trimpath -ldflags "$(LDSYMS)" -o dist/notestmain/yo-human-hosted ./cmd/yo-human-hosted
+	sh scripts/notestmain.sh dist/notestmain/yo-human dist/notestmain/yo-human-hosted
 
 # No release target's binary carries a JSON Schema library: config validation is hand-written, and
 # the library is only the tests' reference (its package init cost every command about 2ms).
@@ -120,6 +132,7 @@ scripts-test:
 	sh scripts/grep_status_test.sh
 	sh scripts/check_workflows_test.sh
 	sh scripts/nodeps_test.sh
+	sh scripts/notestmain_test.sh
 	sh scripts/release_build_test.sh
 	sh scripts/release_help_test.sh
 	sh scripts/lint_touched_test.sh
@@ -194,13 +207,13 @@ hosted-deploy-check: build
 hosted-drill: build
 	sh scripts/hosted_restore_drill.sh
 
-ci: hooks-check hooks-test workflows lint lint-rules-test release-net-check test e2e smoke nohooks nodeps floors perf secrets secrets-test scripts-test hosted-deploy-check
+ci: hooks-check hooks-test workflows lint lint-rules-test release-net-check test e2e smoke notestmain nohooks nodeps floors perf secrets secrets-test scripts-test hosted-deploy-check
 
 # ci plus what CI does with a base: floors and budgets compared with the merge base of HEAD and
 # BASE (default refs/remotes/origin/main: a local branch named origin/main would shadow the short
 # name), and govulncheck, advisory as in CI (its failure is reported and ignored). Gaps CI has
 # that this cannot reproduce are listed in CONTRIBUTING.md.
 BASE ?= refs/remotes/origin/main
-ci-base: hooks-check hooks-test workflows lint lint-rules-test release-net-check test e2e smoke nohooks nodeps secrets secrets-test scripts-test hosted-deploy-check
+ci-base: hooks-check hooks-test workflows lint lint-rules-test release-net-check test e2e smoke notestmain nohooks nodeps secrets secrets-test scripts-test hosted-deploy-check
 	BASE=$(BASE) sh scripts/ci-base.sh
 	-$(MAKE) vuln
