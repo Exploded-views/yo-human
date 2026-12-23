@@ -77,6 +77,28 @@ func TestDueSweepToALeadTheExtraCopyGoesToTheRootsAuthorNotItsRelay(t *testing.T
 	wantNudges(t, "relayed root to a lead", e.sweep(t, pastDue()), root, "a", "c")
 }
 
+func TestDueSweepIgnoresALineRelayedToItsOwnAuthor(t *testing.T) {
+	e := newCrews(t)
+	root := task("b", "bb-1", "c") // b relays c's task back to c
+	root.By, root.Via = "c", "b"
+	e.send(t, crewTok, root)
+	if got := e.sweep(t, pastDue()); len(got) != 0 {
+		t.Fatalf("line relayed to its own author: nudged %v, want none", recipients(got))
+	}
+}
+
+func TestDueSweepWatchesALineItsRelaySentToItself(t *testing.T) {
+	e := newCrews(t)
+	root := task("b", "bb-1", "b") // b relays c's task to itself
+	root.By, root.Via = "c", "b"
+	e.send(t, crewTok, root)
+	got := e.sweep(t, pastDue())
+	wantNudges(t, "line relayed to its relay", got, root, "b", "a")
+	if got[0].To != "b" || got[1].To != "a" {
+		t.Fatalf("nudge order = %q, %q, want b then a", got[0].To, got[1].To)
+	}
+}
+
 func TestDueNudgesReachOnlyTheirOwnTo(t *testing.T) {
 	t.Run("a lead's task to a member", func(t *testing.T) {
 		e := newCrews(t)

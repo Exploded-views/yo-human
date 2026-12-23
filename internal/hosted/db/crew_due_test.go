@@ -2,6 +2,7 @@ package db_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -28,7 +29,7 @@ func TestCrewOverdueListsOnlyOpenOverdueTasksAndAsks(t *testing.T) {
 	put(t, d, dueRoot("crew", "a", "aa-4", 1, func(m *bus.CrewMessage) { m.Kind = bus.MsgAnswer }))        // answer
 	put(t, d, dueRoot("crew", "a", "aa-5", 1, func(m *bus.CrewMessage) { m.Kind = bus.MsgInfo }))          // info
 	put(t, d, dueRoot("crew", "a", "aa-6", 1, func(m *bus.CrewMessage) { m.Needs = "owner" }))             // needs owner
-	put(t, d, dueRoot("crew", "a", "aa-7", 1, func(m *bus.CrewMessage) { m.To = "a" }))                    // to its own writer
+	put(t, d, dueRoot("crew", "a", "aa-7", 1, func(m *bus.CrewMessage) { m.To = "a" }))                    // to its own author
 	put(t, d, dueRoot("crew", "a", "aa-8", 1, nil))                                                        // an older rev, still open
 	put(t, d, dueRoot("crew", "a", "aa-8", 2, func(m *bus.CrewMessage) { m.Due = t0.Add(3 * time.Hour) })) // its newer rev is not due
 	put(t, d, dueRoot("crew", "a", "aa-9", 1, func(m *bus.CrewMessage) { m.State = bus.StateRootDone }))   // not open
@@ -48,6 +49,39 @@ func TestCrewOverdueListsOnlyOpenOverdueTasksAndAsks(t *testing.T) {
 		}
 		none, err := x.CrewOverdue(t0, time.Time{})
 		eqs(t, "overdue before any due", []any{len(none), err}, []any{0, nil})
+		return nil
+	})
+}
+
+func TestCrewOverdueQueryPlanUsesTheDueIndex(t *testing.T) {
+	d, _ := openTemp(t)
+	plan, err := d.OverduePlan(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := strings.Join(plan, "\n")
+	if !strings.Contains(all, "SEARCH crew_messages USING INDEX crew_messages_due") {
+		t.Errorf("plan does not search the due index:\n%s", all)
+	}
+	if strings.Contains(all, "SCAN crew_messages") {
+		t.Errorf("plan scans crew_messages:\n%s", all)
+	}
+}
+
+func TestCrewOverdueSkipsALineToItsOwnAuthorNotItsWriter(t *testing.T) {
+	d, _ := openTemp(t)
+	relayed := func(id, by, to string) {
+		put(t, d, dueRoot("crew", "a", id, 1, func(m *bus.CrewMessage) { m.By, m.Via, m.To = by, "a", to }))
+	}
+	relayed("aa-1", "b", "b") // relayed to its own author
+	relayed("aa-2", "c", "a") // relayed to the relay, for another author
+	tx(t, d, func(x bus.Tx) error {
+		got, err := x.CrewOverdue(dueCutoff, time.Time{})
+		var ids []string
+		for _, m := range got {
+			ids = append(ids, m.Crew+"/"+m.ID)
+		}
+		eqs(t, "overdue relayed roots", []any{ids, err}, []any{[]string{"crew/aa-2"}, nil})
 		return nil
 	})
 }
