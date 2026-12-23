@@ -78,8 +78,8 @@ func TestDueSweepStoreFailureIsInternalAndStoresNoNudge(t *testing.T) {
 }
 
 // TestDueSweepNudgesARecipientOnceWhenTheWriterIsAnotherLead: the addressee is a lead and the
-// writer is another lead, so the writer is listed twice (as a lead and as the writer) and is
-// nudged once.
+// author, here also the writer, is another lead, so the author is listed twice (as a lead and as
+// the author) and is nudged once.
 func TestDueSweepNudgesARecipientOnceWhenTheWriterIsAnotherLead(t *testing.T) {
 	e := newCrews(t)
 	if err := e.d.SetRegistry(bus.Registered{Session: "d", Crew: "crew", Prefix: "dd", Role: bus.RoleLead}); err != nil {
