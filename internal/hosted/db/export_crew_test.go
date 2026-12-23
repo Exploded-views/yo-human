@@ -15,8 +15,8 @@ func (d *DB) InboxPlan(ctx context.Context) ([]string, error) {
 }
 
 // OverduePlan is SQLite's query plan for the due watcher's overdue read. Every argument is bound
-// as "": SQLite may look at a bound value when it plans, so with 'open' bound the partial index is
-// used even though the query text alone does not let it match.
+// as "": SQLite may look at a bound value when it plans, so binding real values could use the
+// partial index even if the query text alone did not let it match.
 func (d *DB) OverduePlan(ctx context.Context) ([]string, error) {
 	args := overdueArgs(time.Time{}, time.Time{})
 	for i := range args {

@@ -10,19 +10,20 @@ import (
 // The due watcher's queries (see bus.DueSweep). due is stored with fmtTime, a fixed-width UTC
 // layout, so comparing the text orders by time; an unset due is '' and is left out explicitly.
 
-const overdueQuery = selCrew + `WHERE id <> '' AND kind IN (?, ?) AND state = ? AND due <> '' AND due < ? AND due >= ?
-		AND needs <> 'owner' AND to_session <> writer
+// overdueQuery's literal state lets SQLite match the partial index crew_messages_due whatever is bound.
+const overdueQuery = selCrew + `WHERE id <> '' AND kind IN (?, ?) AND state = 'open' AND due <> '' AND due < ? AND due >= ?
+		AND needs <> 'owner' AND to_session <> by_name
 		AND rev = (SELECT MAX(r.rev) FROM crew_messages r WHERE r.crew = crew_messages.crew AND r.id = crew_messages.id)
 		ORDER BY seq`
 
 // overdueArgs are overdueQuery's arguments, in its order.
 func overdueArgs(before, notBefore time.Time) []any {
-	return []any{bus.MsgTask, bus.MsgAsk, bus.StateRootOpen, fmtTime(before), fmtTime(notBefore)}
+	return []any{bus.MsgTask, bus.MsgAsk, fmtTime(before), fmtTime(notBefore)}
 }
 
 // CrewOverdue lists, across all crews, the latest rev of each task or ask root that is open, has a
 // due from notBefore (inclusive) up to before (exclusive), is not waiting on the owner and is not
-// addressed to its own writer, oldest seq first.
+// addressed to its own author (by), oldest seq first.
 func (x *txn) CrewOverdue(before, notBefore time.Time) ([]bus.CrewMessage, error) {
 	return x.manyCrew(overdueQuery, overdueArgs(before, notBefore)...)
 }
