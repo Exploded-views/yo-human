@@ -15,6 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `inbox` need no `--as` and no `YH_BUS_SESSION`: the CLI names no writer or reader and the bus
   uses the token's session. An explicit empty `--as ""` is still refused.
 
+### Security
+
+- CI and release binaries, and the example hosted image (`deploy/example/Dockerfile`), are built
+  with Go 1.27.5, which fixes the standard-library vulnerabilities GO-2026-7049, GO-2026-7051 and
+  GO-2026-7052. The v0.4.0 binaries, and any image built from an earlier
+  `deploy/example/Dockerfile`, were built with Go 1.27.4 and carry them; replace the binaries and
+  rebuild such images after the next release.
+
 ## [v0.4.0] - 2026-12-05
 
 ### Added

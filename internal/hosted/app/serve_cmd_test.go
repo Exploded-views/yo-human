@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Exploded-views/yo-human/internal/hosted/web"
+	"github.com/Exploded-views/yo-human/internal/testtime"
 )
 
 // freeAddrs returns n distinct loopback addresses. It opens all n listeners before closing any, so
@@ -207,7 +208,7 @@ func TestServeRestoresDefaultSignalsAfterTheFirst(t *testing.T) {
 	serveFn = func(_ context.Context, _ web.Handlers, _ web.ServeConfig) error {
 		// The first signal: the context ends, and serve is still draining.
 		end()
-		deadline := time.Now().Add(time.Second)
+		deadline := time.Now().Add(testtime.D(time.Second))
 		for stops.Load() == 0 && time.Now().Before(deadline) {
 			time.Sleep(5 * time.Millisecond)
 		}
