@@ -62,8 +62,16 @@ func emptyFlags(fs *flag.FlagSet) []string {
 	return names
 }
 
+// needsEmptyDBPath reports whether the command takes --db, was not given it, and would so use a
+// YH_DB_PATH that is set but empty. A command without --db has no env to ask.
+func (a admin) needsEmptyDBPath(fs *flag.FlagSet) bool {
+	f := fs.Lookup("db")
+	return f != nil && f.Value.String() == "" && a.env("YH_DB_PATH") == emptySetting
+}
+
 // parse reads fs from args. It returns the exit code and whether to stop: -h prints the flags
-// and stops with ExitOK; a bad flag, a stray argument or an empty --db is a usage error.
+// and stops with ExitOK; a bad flag, a stray argument or an empty --db is a usage error, and an
+// empty YH_DB_PATH that the command would use is a bad configuration.
 func (a admin) parse(fs *flag.FlagSet, args []string) (code int, stop bool) {
 	fs.SetOutput(io.Discard)
 	err := fs.Parse(args)
@@ -79,6 +87,9 @@ func (a admin) parse(fs *flag.FlagSet, args []string) (code int, stop bool) {
 		return a.usageErr("takes no arguments beyond its flags"), true
 	case slices.Contains(emptyFlags(fs), "db"):
 		return a.usageErr("--db is empty: give a path, or leave the flag out for $YH_DB_PATH"), true
+	case a.needsEmptyDBPath(fs):
+		a.say("%s: YH_DB_PATH: %s", a.name, emptyDBPathWhy)
+		return ExitConfig, true
 	}
 	return ExitOK, false
 }

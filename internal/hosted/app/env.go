@@ -10,9 +10,36 @@ import (
 // byte, which no environment value can, and it is never printed.
 const emptySetting = "\x00empty"
 
-// strictSettings are the settings whose default is the open choice, so that writing one and
-// leaving it empty must not mean "not set".
-var strictSettings = []string{"YH_CREW_SESSION_TOKENS"}
+// strictSettings are the settings where writing one and leaving it empty must not mean its
+// default: the open choice for the crew's token, the live database for the path.
+var strictSettings = []string{"YH_CREW_SESSION_TOKENS", "YH_DB_PATH"}
+
+// emptyDBPathWhy is what is wrong with a YH_DB_PATH that is set but empty.
+const emptyDBPathWhy = "is set but empty: write a path, or leave the setting out for /data/bus.db"
+
+// dbPath is the database path: the --db flag, else YH_DB_PATH, else /data/bus.db. A YH_DB_PATH
+// that is set but empty gives "", which opens nothing.
+func dbPath(env func(string) string, flagValue string) string {
+	if flagValue != "" {
+		return flagValue
+	}
+	switch v := env("YH_DB_PATH"); v {
+	case emptySetting:
+		return ""
+	case "":
+		return "/data/bus.db"
+	default:
+		return v
+	}
+}
+
+// databasePath is the configured database path, refusing a YH_DB_PATH that is set but empty.
+func (l *loader) databasePath() string {
+	if l.env("YH_DB_PATH") == emptySetting {
+		l.fail("YH_DB_PATH", emptyDBPathWhy)
+	}
+	return dbPath(l.env, "")
+}
 
 // Env turns a lookup such as os.LookupEnv into the environment that Run and LoadConfig read.
 func Env(lookup func(string) (string, bool)) func(string) string {
