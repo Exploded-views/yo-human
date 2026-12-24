@@ -65,7 +65,7 @@ func (a adminEnv) run(args ...string) (code int, out, errs string) {
 func (a adminEnv) create(args ...string) string {
 	a.t.Helper()
 	code, out, errs := a.run(args...)
-	if code != ExitOK || errs != "" || !tokenRE.MatchString(out) {
+	if code != ExitOK || !onlyNewDatabase(errs, strings.Join(args[:2], " ")) || !tokenRE.MatchString(out) {
 		a.t.Fatalf("%v: code=%d err=%q", args, code, errs)
 	}
 	return strings.TrimSuffix(out, "\n")

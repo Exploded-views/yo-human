@@ -19,7 +19,7 @@ var duetPrincipal = bus.Principal{Kind: bus.PrincipalDuet, Name: "duet"}
 func TestCreateDuetPrintsExactlyOneToken(t *testing.T) {
 	a := newAdmin(t)
 	code, out, errs := a.run("token", "create-duet", "--name", "portal")
-	if code != ExitOK || errs != "" {
+	if code != ExitOK || !onlyNewDatabase(errs, "token create-duet") {
 		t.Fatalf("code=%d err=%q", code, errs)
 	}
 	if strings.Count(out, "\n") != 1 || !regexp.MustCompile(`^yhq_[a-z2-7]{52}\n$`).MatchString(out) || len(out) != 57 {
@@ -177,7 +177,7 @@ func TestCreateDuetNeverStoresOrLogsTheToken(t *testing.T) {
 		t.Fatalf("code=%d", code)
 	}
 	token := strings.TrimSpace(o.String())
-	if e.Len() != 0 {
+	if !onlyNewDatabase(e.String(), "token create-duet") {
 		t.Fatalf("stderr holds %d bytes", e.Len())
 	}
 	for _, f := range []string{a.path, a.path + "-wal"} {

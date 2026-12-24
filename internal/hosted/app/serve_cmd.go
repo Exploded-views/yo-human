@@ -47,7 +47,7 @@ func runServe(args []string, env func(string) string, stdout, stderr io.Writer) 
 		a.say("serve: %v", err)
 		return ExitConfig
 	}
-	d, err := db.Open(cfg.DBPath)
+	d, err := a.openDB(cfg.DBPath)
 	if err != nil {
 		a.say("serve: %v", err)
 		return ExitStore

@@ -51,11 +51,11 @@ func (a admin) usageErr(msg string) int {
 }
 
 // emptyFlags lists the flags of a parsed fs that were given with an empty value, as a script's
-// unset variable gives them.
+// unset variable gives them. A blank --db counts as empty.
 func emptyFlags(fs *flag.FlagSet) []string {
 	var names []string
 	fs.Visit(func(f *flag.Flag) {
-		if f.Value.String() == "" {
+		if v := f.Value.String(); v == "" || (f.Name == "db" && blank(v)) {
 			names = append(names, f.Name)
 		}
 	})
@@ -100,6 +100,16 @@ func (a admin) flags() (*flag.FlagSet, *string) {
 	return fs, fs.String("db", "", "the database `path` (default $YH_DB_PATH, else /data/bus.db)")
 }
 
+// openDB is db.Open, and says so when that made a new database. It never names the path.
+func (a admin) openDB(path string) (*db.DB, error) {
+	_, before := os.Stat(path)
+	d, err := db.Open(path)
+	if err == nil && errors.Is(before, os.ErrNotExist) {
+		a.say("%s: no database was there: made a new, empty one", a.name)
+	}
+	return d, err
+}
+
 // withDB opens the database and runs op on it, and turns what op returns into an exit code.
 // With mustExist, a missing database is refused rather than created.
 func (a admin) withDB(path string, mustExist bool, op func(*db.DB) error) int {
@@ -107,7 +117,7 @@ func (a admin) withDB(path string, mustExist bool, op func(*db.DB) error) int {
 		a.say("no database at the configured path (or it cannot be read); nothing was created")
 		return ExitFailed
 	}
-	d, err := db.Open(path)
+	d, err := a.openDB(path)
 	if err != nil {
 		a.say("%v", err)
 		return ExitStore

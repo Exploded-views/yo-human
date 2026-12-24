@@ -17,11 +17,16 @@ const emptySetting = "\x00empty"
 // the client wall.
 var strictSettings = []string{"YH_CREW_SESSION_TOKENS", "YH_DB_PATH", "YH_WALLED_SWARMS"}
 
-// namesNobody reports whether raw is a list that was written and names nobody: empty, or only
-// commas and space.
+// blank reports whether s holds nothing but white space and quote characters, which some tools
+// pass on for an empty value.
+func blank(s string) bool {
+	return strings.TrimFunc(s, func(r rune) bool { return r == '"' || r == '\'' || unicode.IsSpace(r) }) == ""
+}
+
+// namesNobody reports whether raw is a list that was written and names nobody: empty, or blank
+// but for its commas.
 func namesNobody(raw string) bool {
-	blank := func(r rune) bool { return r == ',' || unicode.IsSpace(r) }
-	return raw == emptySetting || (raw != "" && strings.TrimFunc(raw, blank) == "")
+	return raw == emptySetting || (raw != "" && blank(strings.ReplaceAll(raw, ",", "")))
 }
 
 // emptyDBPathWhy is what is wrong with a YH_DB_PATH that is set but empty.
@@ -51,11 +56,13 @@ func (l *loader) databasePath() string {
 	return dbPath(l.env, "")
 }
 
-// Env turns a lookup such as os.LookupEnv into the environment that Run and LoadConfig read.
+// Env turns a lookup such as os.LookupEnv into the environment that Run and LoadConfig read. A
+// blank YH_DB_PATH counts as empty: it would otherwise be taken as a file name.
 func Env(lookup func(string) (string, bool)) func(string) string {
 	return func(name string) string {
 		v, ok := lookup(name)
-		if ok && v == "" && slices.Contains(strictSettings, name) {
+		empty := v == "" || (name == "YH_DB_PATH" && blank(v))
+		if ok && empty && slices.Contains(strictSettings, name) {
 			return emptySetting
 		}
 		return v

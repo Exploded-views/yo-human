@@ -183,8 +183,8 @@ var blankPaths = []string{" ", "\t", `""`, "''", `" "`}
 // empty: a blank path taken as a file name would make its database there.
 func inEmptyDir(t *testing.T) (stillEmpty func()) {
 	t.Helper()
-	dir := t.TempDir()
-	if err := os.Chmod(dir, 0o700); err != nil { //nolint:gosec // what the database asks of its folder
+	dir := filepath.Join(t.TempDir(), "work")
+	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Chdir(dir)
@@ -260,6 +260,12 @@ func TestAPathThatMerelyHoldsABlankOrAQuoteWorks(t *testing.T) {
 // newDatabaseLine is what a command says when it made the database it opened.
 func newDatabaseLine(command string) string {
 	return "yo-human-hosted: " + command + ": no database was there: made a new, empty one"
+}
+
+// onlyNewDatabase reports whether errs is empty, or holds command's new-database line and nothing
+// else.
+func onlyNewDatabase(errs, command string) bool {
+	return errs == "" || errs == newDatabaseLine(command)+"\n"
 }
 
 // timesSaid counts the lines of text that are exactly line.
