@@ -69,6 +69,18 @@ func TestARelayedWordWithTheCrewTokenCountsAsBys(t *testing.T) {
 	}
 }
 
+func TestAProvenRelayResentWithTheCrewTokenStillChangesNoState(t *testing.T) {
+	e := relayEnv(t, false)
+	e.send(t, tokC, relayed(bus.MsgDone, "b"))
+	r := e.send(t, crewTok, relayed(bus.MsgDone, "b"))
+	if r.Outcome != bus.OutcomeUnchanged {
+		t.Errorf("outcome = %s, want unchanged", r.Outcome)
+	}
+	if got := e.stateOf(t, "aa-1"); got != bus.StateRootOpen {
+		t.Errorf("state = %s, want open", got)
+	}
+}
+
 // relayedRoot holds cc-1, a task to b that c relayed as a's with its own session token.
 func relayedRoot(t *testing.T, required bool) *env {
 	t.Helper()

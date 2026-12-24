@@ -36,11 +36,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   1. Stop every older `serve`. One that keeps running does not notice the upgrade, and takes a
      session token for a full crew token.
   2. Copy the database if you may want to go back: `bus.db` and, if it is there, `bus.db-wal`. A copy
-     made while `serve` runs can miss the newest messages. To go back, stop `serve`, move `bus.db`,
-     `bus.db-wal` and `bus.db-shm` of the new version away, and put the copy in their place. Then
-     start the earlier version; the new one would upgrade the copy again. All that changed after the
-     copy is lost: messages, tokens and registry rows. A token that was revoked after the copy is live
-     again, so revoke it again.
+     made while `serve` runs can miss the newest messages. To go back:
+     - Stop `serve`. Move `bus.db`, `bus.db-wal` and `bus.db-shm` of the new version to another folder,
+       and put the copy in their place. From here run only the earlier version on it: any command of
+       the new one upgrades the copy again.
+     - Before you start `serve`, revoke again every token that was revoked after the copy was made: it
+       is live in the copy. The new version's `token list` on the files you moved away shows them.
+     - Start the earlier `serve`. It knows no session tokens, so every session needs a crew token and
+       its name (`--as` or `YH_BUS_SESSION`) again. Everything that changed after the copy is lost,
+       such as messages, answers, approvals, tokens and registry rows, and a push that was waiting when
+       the copy was made can be sent a second time.
   3. Run the new version, and only then mint session tokens.
 - Every `yo-human-hosted` admin command now refuses an empty `--db` (exit 64). It used to mean
   `$YH_DB_PATH`, else `/data/bus.db`: a script that passes `--db "$X"` with `X` unset must leave the
