@@ -108,6 +108,10 @@ func (a admin) create(args []string) int {
 	if code, stop := a.parse(fs, args); stop {
 		return code
 	}
+	// An empty --session would otherwise mint a crew token, which may speak for every session.
+	if empty := emptyFlags(fs); len(empty) > 0 {
+		return a.usageErr("--" + empty[0] + " is empty: give a value, or leave the flag out")
+	}
 	if *session != "" {
 		return a.createSessionChecked(*session, *name, *swarm, path)
 	}

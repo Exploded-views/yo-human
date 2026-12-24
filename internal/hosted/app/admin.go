@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/Exploded-views/yo-human/internal/hosted/db"
@@ -49,8 +50,20 @@ func (a admin) usageErr(msg string) int {
 	return ExitUsage
 }
 
+// emptyFlags lists the flags of a parsed fs that were given with an empty value, as a script's
+// unset variable gives them.
+func emptyFlags(fs *flag.FlagSet) []string {
+	var names []string
+	fs.Visit(func(f *flag.Flag) {
+		if f.Value.String() == "" {
+			names = append(names, f.Name)
+		}
+	})
+	return names
+}
+
 // parse reads fs from args. It returns the exit code and whether to stop: -h prints the flags
-// and stops with ExitOK; a bad flag or a stray argument is a usage error.
+// and stops with ExitOK; a bad flag, a stray argument or an empty --db is a usage error.
 func (a admin) parse(fs *flag.FlagSet, args []string) (code int, stop bool) {
 	fs.SetOutput(io.Discard)
 	err := fs.Parse(args)
@@ -64,6 +77,8 @@ func (a admin) parse(fs *flag.FlagSet, args []string) (code int, stop bool) {
 		return a.usageErr(err.Error()), true
 	case fs.NArg() > 0:
 		return a.usageErr("takes no arguments beyond its flags"), true
+	case slices.Contains(emptyFlags(fs), "db"):
+		return a.usageErr("--db is empty: give a path, or leave the flag out for $YH_DB_PATH"), true
 	}
 	return ExitOK, false
 }
