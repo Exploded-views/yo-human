@@ -1,16 +1,259 @@
-caught: M1 old messages proven
-caught: M2 trigger without writer_auth
-caught: M3 trigger does nothing
-caught: M4 commit after a failure
-caught: M5 rows changed on the way
-caught: M6 a resend raises the mark
-caught: M7 no token hint for call
-caught: M8 call gets the --as hint
-caught: R1 no check
-caught: R2 thread left out
-caught: R2 seen by the table
-caught: R3 a tenth tool
-caught: R4 answers refused too
-caught E1 create does not look
-caught E2 --db not looked at
-caught E3 flags that were not given count too
+== baseline: the same tests without a mutant
+$ go test -count=1 -run '^(TestAnUpgradeThatStopsLeavesTheOldDatabaseReadable|TestMigration0009KeepsCrewMessagesAppendOnly|TestMigration0009KeepsCrewMessagesAsClaimed)$' ./internal/hosted/db
+ok  	github.com/Exploded-views/yo-human/internal/hosted/db	0.229s
+exit=0
+
+$ go test -count=1 -run '^(TestAResendWithASessionTokenKeepsTheFirstMark|TestInboxCrewTokenRefusedWhenRequired|TestThreadCrewTokenRefusedWhenRequired)$' ./internal/hosted/bus
+ok  	github.com/Exploded-views/yo-human/internal/hosted/bus	0.183s
+exit=0
+
+$ go test -count=1 -run '^(TestCallSendRefusedForWantOfASessionTokenSaysSo|TestSessionHintOnlyWhenNoSessionNamed)$' ./internal/cli
+ok  	github.com/Exploded-views/yo-human/internal/cli	0.019s
+exit=0
+
+$ go test -count=1 -run '^(TestRequiredModeByNodeTool)$' ./internal/hosted/web
+ok  	github.com/Exploded-views/yo-human/internal/hosted/web	0.094s
+exit=0
+
+$ go test -count=1 -run '^(TestAnEmptyDatabasePathIsRefused|TestTokenCreateEmptySessionMintsNothing|TestTokenCreateSession)$' ./internal/hosted/app
+ok  	github.com/Exploded-views/yo-human/internal/hosted/app	0.069s
+exit=0
+
+== M1 messages from before the upgrade read as proven: killed
+internal/hosted/db/migrations/0009_session_tokens.sql
+- TEXT NOT NULL DEFAULT 'claimed'
++ TEXT NOT NULL DEFAULT 'token'
+$ go test -count=1 -run '^(TestMigration0009KeepsCrewMessagesAsClaimed)$' ./internal/hosted/db
+--- FAIL: TestMigration0009KeepsCrewMessagesAsClaimed (0.07s)
+    upgrade_crew_test.go:154: aa-1: found true WriterVerified true, want false
+    upgrade_crew_test.go:155: bb-1: found true WriterVerified true, want false
+    upgrade_crew_test.go:156: rows not marked claimed = 4, want 0
+    upgrade_crew_test.go:169: aa-1: found true WriterVerified true, want false
+    upgrade_crew_test.go:170: bb-1: found true WriterVerified true, want false
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	0.083s
+FAIL
+exit=1
+
+== M2 the append-only trigger forgets writer_auth: killed
+internal/hosted/db/migrations/0009_session_tokens.sql
+- detail, created, writer_auth ON
++ detail, created ON
+$ go test -count=1 -run '^(TestMigration0009KeepsCrewMessagesAppendOnly)$' ./internal/hosted/db
+--- FAIL: TestMigration0009KeepsCrewMessagesAppendOnly (0.07s)
+    upgrade_crew_test.go:187: UPDATE crew_messages SET writer_auth = 'token' WHERE seq = 1: err=<nil>, want append-only
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	0.080s
+FAIL
+exit=1
+
+== M3 the append-only trigger refuses nothing: killed
+internal/hosted/db/migrations/0009_session_tokens.sql
+- SELECT RAISE(ABORT, 'crew messages are append-only');
++ SELECT 1;
+$ go test -count=1 -run '^(TestMigration0009KeepsCrewMessagesAppendOnly)$' ./internal/hosted/db
+--- FAIL: TestMigration0009KeepsCrewMessagesAppendOnly (0.07s)
+    upgrade_crew_test.go:186: UPDATE crew_messages SET body = 'x' WHERE seq = 1: err=<nil>, want append-only
+    upgrade_crew_test.go:187: UPDATE crew_messages SET writer_auth = 'token' WHERE seq = 1: err=<nil>, want append-only
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	0.080s
+FAIL
+exit=1
+
+== M4 a failed upgrade is committed: killed
+internal/hosted/db/migrate.go
+- _ = tx.Rollback()
++ _ = tx.Commit()
+$ go test -count=1 -run '^(TestAnUpgradeThatStopsLeavesTheOldDatabaseReadable)$' ./internal/hosted/db
+--- FAIL: TestAnUpgradeThatStopsLeavesTheOldDatabaseReadable (0.09s)
+    upgrade_crew_test.go:219: tokens.session columns = 1, want 0
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	0.097s
+FAIL
+exit=1
+
+== M5 the upgrade changes rows on the way: killed
+internal/hosted/db/migrations/0009_session_tokens.sql
+- DROP TRIGGER crew_messages_immutable;
++ UPDATE crew_messages SET state = 'open' WHERE state <> '';
++ DROP TRIGGER crew_messages_immutable;
+$ go test -count=1 -run '^(TestMigration0009KeepsCrewMessagesAsClaimed)$' ./internal/hosted/db
+--- FAIL: TestMigration0009KeepsCrewMessagesAsClaimed (0.08s)
+    upgrade_crew_test.go:153: the crew's rows after the upgrade = [[]interface {}{1, "crew", "a", "aa-1", 1, "task", "b", "repo#1", "none", "", "2026-10-06T00:00:00.000000000Z", "2026-10-07T00:00:00.000000000Z", "", "", "", "", "", "a", "", "first words", "", "2026-10-05T00:00:00.000000000Z", "open"
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	0.091s
+FAIL
+exit=1
+
+== M6 a resend raises the mark: killed
+internal/hosted/bus/crew_send.go
+- case m.Rev == cur.Rev && sameContent(cur, m):
++ case m.Rev == cur.Rev && sameContent(cur, m):
++ 		cur.WriterVerified = m.WriterVerified
+$ go test -count=1 -run '^(TestAResendWithASessionTokenKeepsTheFirstMark)$' ./internal/hosted/bus
+--- FAIL: TestAResendWithASessionTokenKeepsTheFirstMark (0.02s)
+    crew_session_test.go:89: resend = unchanged verified true, want unchanged, not verified
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.033s
+FAIL
+exit=1
+
+== M7 call send gets no hint about session tokens: killed
+internal/cli/hostedbus.go
+- case be.Code == "forbidden" && be.What == "token":
++ case be.Code == "forbidden" && be.What == "token" && call.sessionFlags:
+$ go test -count=1 -run '^(TestCallSendRefusedForWantOfASessionTokenSaysSo)$' ./internal/cli
+--- FAIL: TestCallSendRefusedForWantOfASessionTokenSaysSo (0.00s)
+    hostedcrew_session_test.go:121: stderr = "error: bus forbidden: token\nvalid: a session name\nfix: what to do\n", want it to contain "use a session token"
+    hostedcrew_session_test.go:121: stderr = "error: bus forbidden: token\nvalid: a session name\nfix: what to do\n", want it to contain "token create --session"
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/cli	0.012s
+FAIL
+exit=1
+
+== M8 call send gets the hint about --as: killed
+internal/cli/hostedbus.go
+- be.What == field && call.sessionFlags:
++ be.What == field:
+$ go test -count=1 -run '^(TestSessionHintOnlyWhenNoSessionNamed)$' ./internal/cli
+--- FAIL: TestSessionHintOnlyWhenNoSessionNamed (0.01s)
+    hostedcrew_session_test.go:109: call verb, invalid writer: stderr "error: bus invalid: writer\nvalid: a session name\nfix: what to do; no session was named: pass --as <session> or export YH_BUS_SESSION, or use a session token\n" carries the session hint, want none
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/cli	0.017s
+FAIL
+exit=1
+
+== R1 required mode checks nothing: killed
+internal/hosted/bus/crew_send.go
+- 	if p.Session == "" && b.l.RequireSessionTokens {
++ 	if false {
+$ go test -count=1 -run '^(TestThreadCrewTokenRefusedWhenRequired|TestInboxCrewTokenRefusedWhenRequired)$' ./internal/hosted/bus
+--- FAIL: TestInboxCrewTokenRefusedWhenRequired (0.02s)
+    crew_session_test.go:131: err = <nil> (<nil>), want a *bus.Error with code forbidden
+--- FAIL: TestThreadCrewTokenRefusedWhenRequired (0.02s)
+    crew_session_test.go:143: err = <nil> (<nil>), want a *bus.Error with code forbidden
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.047s
+FAIL
+exit=1
+
+== R2a thread is left out of the check, seen in the bus: killed
+internal/hosted/bus/crew_send.go
+- 	if p.Session == "" && b.l.RequireSessionTokens {
++ 	if p.Session == "" && b.l.RequireSessionTokens && to != "read your crew's threads" {
+$ go test -count=1 -run '^(TestThreadCrewTokenRefusedWhenRequired)$' ./internal/hosted/bus
+--- FAIL: TestThreadCrewTokenRefusedWhenRequired (0.02s)
+    crew_session_test.go:143: err = <nil> (<nil>), want a *bus.Error with code forbidden
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.031s
+FAIL
+exit=1
+
+== R2b thread is left out of the check, seen through the web layer: killed
+internal/hosted/bus/crew_send.go
+- 	if p.Session == "" && b.l.RequireSessionTokens {
++ 	if p.Session == "" && b.l.RequireSessionTokens && to != "read your crew's threads" {
+$ go test -count=1 -run '^(TestRequiredModeByNodeTool)$' ./internal/hosted/web
+--- FAIL: TestRequiredModeByNodeTool (0.08s)
+    --- FAIL: TestRequiredModeByNodeTool/a_crew_token (0.04s)
+        --- FAIL: TestRequiredModeByNodeTool/a_crew_token/thread (0.00s)
+            session_tokens_test.go:116: thread: isError=false result=map[threads:[] v:1], want a v 1 error with code forbidden
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/web	0.088s
+FAIL
+exit=1
+
+== R3 a tenth node tool that nobody put in the table: killed
+internal/hosted/web/tools_crew.go
+- addTool(s, srv, "thread",
++ addTool(s, srv, "peek", "Read.", true, nil, func(ctx context.Context, p bus.Principal, in threadIn) (any, error) { return crewThreads(ctx, b, p, in) })
++ 	addTool(s, srv, "thread",
+$ go test -count=1 -run '^(TestRequiredModeByNodeTool)$' ./internal/hosted/web
+--- FAIL: TestRequiredModeByNodeTool (0.08s)
+    --- FAIL: TestRequiredModeByNodeTool/a_crew_token (0.04s)
+        session_tokens_test.go:109: a new node tool must be put in this table as refused or open in required mode: the node's tools = [answers inbox item peek post relay reply send status_push thread], want [answers inbox item post relay reply send status_push thread]
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/web	0.088s
+FAIL
+exit=1
+
+== R4 the tools that must stay open refuse a crew token too: killed
+internal/hosted/bus/answers.go
+- func needNode(p Principal, to string) *Error {
++ func needNode(p Principal, to string) *Error {
++ 	if p.Session == "" {
++ 		return &Error{Code: CodeForbidden, What: "token", Valid: "x", Fix: "x"}
++ 	}
+$ go test -count=1 -run '^(TestRequiredModeByNodeTool)$' ./internal/hosted/web
+--- FAIL: TestRequiredModeByNodeTool (0.08s)
+    --- FAIL: TestRequiredModeByNodeTool/a_crew_token (0.04s)
+        --- FAIL: TestRequiredModeByNodeTool/a_crew_token/send (0.00s)
+            session_tokens_test.go:119: fix = "x", want it to say token create --session
+        --- FAIL: TestRequiredModeByNodeTool/a_crew_token/inbox (0.00s)
+            session_tokens_test.go:119: fix = "x", want it to say token create --session
+        --- FAIL: TestRequiredModeByNodeTool/a_crew_token/thread (0.00s)
+            session_tokens_test.go:119: fix = "x", want it to say token create --session
+        --- FAIL: TestRequiredModeByNodeTool/a_crew_token/answers (0.00s)
+            session_tokens_test.go:113: answers: isError=true result=map[error:map[code:forbidden fix:x valid:x what:token] v:1], want a v 1 success
+        --- FAIL: TestRequiredModeByNodeTool/a_crew_token/status_push (0.00s)
+            session_tokens_test.go:113: status_push: isError=true result=map[error:map[code:forbidden fix:x valid:x what:token] v:1], want a v 1 success
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/web	0.089s
+FAIL
+exit=1
+
+== E1 token create does not look at empty flags: killed
+internal/hosted/app/token_cmd.go
+- if empty := emptyFlags(fs); len(empty) > 0 {
++ if empty := emptyFlags(fs); len(empty) > 99 {
+$ go test -count=1 -run '^(TestTokenCreateEmptySessionMintsNothing)$' ./internal/hosted/app
+--- FAIL: TestTokenCreateEmptySessionMintsNothing (0.02s)
+    token_empty_test.go:34: ["token" "create" "--name" "n1" "--swarm" "c1" "--session" ""]: code=0 stdout=57 bytes, token on stderr=false, want usage error 64 and no token
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.034s
+FAIL
+exit=1
+
+== E2 an empty --db is not looked at: killed
+internal/hosted/app/admin.go
+- slices.Contains(emptyFlags(fs), "db")
++ slices.Contains(emptyFlags(fs), "none")
+$ go test -count=1 -run '^(TestAnEmptyDatabasePathIsRefused)$' ./internal/hosted/app
+--- FAIL: TestAnEmptyDatabasePathIsRefused (0.05s)
+    --- FAIL: TestAnEmptyDatabasePathIsRefused/token_create-desk-starter (0.02s)
+        token_empty_test.go:70: ["token" "create-desk-starter" "--name" "mac" "--db" ""]: code=0 stdout=57 bytes err="", want usage error 64 naming --db
+        token_empty_test.go:73: ["token" "create-desk-starter" "--name" "mac" "--db" ""]: stat of the environment's database: <nil>, want no file
+    --- FAIL: TestAnEmptyDatabasePathIsRefused/token_create-duet (0.01s)
+        token_empty_test.go:70: ["token" "create-duet" "--name" "portal" "--db" ""]: code=0 stdout=57 bytes err="", want usage error 64 naming --db
+        token_empty_test.go:73: ["token" "create-duet" "--name" "portal" "--db" ""]: stat of the environment's database: <nil>, want no file
+    --- FAIL: TestAnEmptyDatabasePathIsRefused/token_list (0.00s)
+        token_empty_test.go:70: ["token" "list" "--db" ""]: code=69 stdout=0 bytes err="yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n", want usage error 64 naming --db
+    --- FAIL: TestAnEmptyDatabasePathIsRefused/token_revoke (0.00s)
+        token_empty_test.go:70: ["token" "revoke" "--name" "n1" "--db" ""]: code=69 stdout=0 bytes err="yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n", want usage error 64 naming --db
+    --- FAIL: TestAnEmptyDatabasePathIsRefused/token_rotate (0.00s)
+        token_empty_test.go:70: ["token" "rotate" "--session" "s1" "--db" ""]: code=69 stdout=0 bytes err="yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n", want usage error 64 naming --db
+    --- FAIL: TestAnEmptyDatabasePathIsRefused/registry_set (0.01s)
+        token_empty_test.go:70: ["registry" "set" "--crew" "c1" "--session" "s1" "--prefix" "ps1" "--role" "member" "--db" ""]: code=0 stdout=0 bytes err="", want usage error 64 naming --db
+        token_empty_test.go:73: ["registry" "set" "--crew" "c1" "--session" "s1" "--prefix" "ps1" "--role" "member" "--db" ""]: stat of the environment's database: <nil>, want no file
+    --- FAIL: TestAnEmptyDatabasePathIsRefused/registry_list (0.00s)
+        token_empty_test.go:70: ["registry" "list" "--db" ""]: code=69 stdout=0 bytes err="yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n", want usage error 64 naming --db
+    --- FAIL: TestAnEmptyDatabasePathIsRefused/check (0.00s)
+        token_empty_test.go:70: ["check" "--db" ""]: code=69 stdout=0 bytes err="yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n", want usage error 64 naming --db
+    --- FAIL: TestAnEmptyDatabasePathIsRefused/outbox_test (0.00s)
+        token_empty_test.go:70: ["outbox" "test" "--db" ""]: code=69 stdout=0 bytes err="yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n", want usage error 64 naming --db
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.060s
+FAIL
+exit=1
+
+== E3 flags that were not given count as empty: killed
+internal/hosted/app/admin.go
+- fs.Visit(func(f *flag.Flag) {
++ fs.VisitAll(func(f *flag.Flag) {
+$ go test -count=1 -run '^(TestTokenCreateSession)$' ./internal/hosted/app
+--- FAIL: TestTokenCreateSession (0.00s)
+    token_session_test.go:67: registry set s1: code=64 err="yo-human-hosted: registry set: --db is empty: give a path, or leave the flag out for $YH_DB_PATH"
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.009s
+FAIL
+exit=1

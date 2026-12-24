@@ -140,6 +140,7 @@ exit=1
 
 == 3. YH_CREW_SESSION_TOKENS=required closes thread to a crew token: the bus. Only the thread test fails.
 
+$ go test -count=1 -timeout 60s -v -run 'WhenRequired|SessionToken' ./internal/hosted/bus
 === RUN   TestSendSessionTokenWriterIsProven
 --- PASS: TestSendSessionTokenWriterIsProven (0.23s)
 === RUN   TestSendSessionTokenFillsWriter
@@ -158,9 +159,11 @@ exit=1
 FAIL
 FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	2.416s
 FAIL
+exit=1
 
 == 4. The same through the web layer: every node tool as refused or open. Only thread fails.
 
+$ go test -count=1 -timeout 60s -v -run 'TestRequiredModeByNodeTool|TestToolLists' ./internal/hosted/web
 === RUN   TestRequiredModeByNodeTool
 === RUN   TestRequiredModeByNodeTool/a_crew_token
 === RUN   TestRequiredModeByNodeTool/a_crew_token/send
@@ -223,9 +226,11 @@ FAIL
 FAIL
 FAIL	github.com/Exploded-views/yo-human/internal/hosted/web	1.675s
 FAIL
+exit=1
 
 == 5. An admin flag that is given but empty: today it mints a token, or uses the default database.
 
+$ go test -count=1 -timeout 60s -v -run 'Empty|EveryDatabaseCommand|TokenCreate|AdminDatabasePath' ./internal/hosted/app
 === RUN   TestTokenCreatePrintsOnlyToken
 --- PASS: TestTokenCreatePrintsOnlyToken (0.85s)
 === RUN   TestTokenCreateRefusesDuplicateName
@@ -298,3 +303,4 @@ FAIL
 FAIL
 FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	8.252s
 FAIL
+exit=1
