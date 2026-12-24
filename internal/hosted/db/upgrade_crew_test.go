@@ -13,7 +13,7 @@ import (
 	"github.com/Exploded-views/yo-human/internal/hosted/db"
 )
 
-// The 8 to 9 upgrade of a bus that already carries crew messages: nothing of them changes, they
+// The upgrade from schema 8 of a bus that already carries crew messages: nothing of them changes, they
 // read as claimed, they stay append-only, and an upgrade that stops half way leaves schema 8.
 
 // v8Insert writes a crew message with the schema-8 columns.

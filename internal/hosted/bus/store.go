@@ -115,7 +115,8 @@ type Tx interface {
 	// task or ask root that is open, has a due from notBefore (inclusive) up to before (exclusive),
 	// does not need the owner and is not addressed to its own author (by), oldest seq first.
 	// CrewRepliedBy says whether author (by, not the relaying writer) sent any message naming the
-	// root id in re after seq. CrewLeads lists the crew's lead sessions,
+	// root id in re after seq. A message a session token sent for another author does not count.
+	// CrewLeads lists the crew's lead sessions,
 	// sorted. CrewDueNudge records one nudge per (id, rev, recipient) and returns its number n;
 	// fresh is false, with no error, when that nudge was already recorded.
 	CrewOverdue(before, notBefore time.Time) ([]CrewMessage, error)

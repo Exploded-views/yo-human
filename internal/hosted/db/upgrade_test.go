@@ -170,7 +170,7 @@ func TestMigration0009KeepsTokens(t *testing.T) {
 	checkAllSessionsEmpty(t, path)
 }
 
-// checkV9Node checks the live node after the 8 to 9 upgrade: its fields, an empty session and
+// checkV9Node checks the live node after the upgrade from schema 8: its fields, an empty session and
 // its last-used time.
 func checkV9Node(t *testing.T, d *db.DB) {
 	t.Helper()
@@ -181,7 +181,7 @@ func checkV9Node(t *testing.T, d *db.DB) {
 }
 
 // checkV9Rows checks the node, the desk starter, the Duet portal row and the row count after
-// the 8 to 9 upgrade.
+// the upgrade from schema 8.
 func checkV9Rows(t *testing.T, d *db.DB) {
 	t.Helper()
 	checkV9Node(t, d)

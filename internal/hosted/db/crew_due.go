@@ -29,11 +29,12 @@ func (x *txn) CrewOverdue(before, notBefore time.Time) ([]bus.CrewMessage, error
 }
 
 // CrewRepliedBy reports whether author (the by_name column, not the relaying writer) sent any
-// message naming the root id in re after seq.
+// message naming the root id in re after seq. A message a session token sent for another author
+// does not count.
 func (x *txn) CrewRepliedBy(crew, id, author string, afterSeq int64) (bool, error) {
 	var n int
-	err := x.tx.QueryRowContext(x.ctx, `SELECT COUNT(*) FROM crew_messages WHERE crew = ? AND re_id = ? AND by_name = ? AND seq > ?`,
-		crew, id, author, afterSeq).Scan(&n)
+	err := x.tx.QueryRowContext(x.ctx, `SELECT COUNT(*) FROM crew_messages WHERE crew = ? AND re_id = ? AND by_name = ?
+		AND (writer = by_name OR writer_auth <> 'token') AND seq > ?`, crew, id, author, afterSeq).Scan(&n)
 	if err != nil {
 		return false, fmt.Errorf("db: crew replied by: %w", err)
 	}

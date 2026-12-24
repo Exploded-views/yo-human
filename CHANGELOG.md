@@ -27,10 +27,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one.
 - `YH_CREW_SESSION_TOKENS` (`optional`, the default, or `required`). With `required`, the crew message
   tools `send`, `inbox` and `thread` refuse a crew's shared token; the other node tools still take it.
+- `YH_DUE_NUDGE=on` (off by default, needs `YH_CREW_TOOLS=on`): when the due of a crew `task` or `ask`
+  has passed and the session it was sent to has not replied, the bus sends one `info` line to that
+  session and to the crew's leads, once per rev. `YH_DUE_NUDGE_GRACE` (default `5m`) is how long it
+  waits after the due. An answer that another session relays with its own session token does not count
+  as the reply.
 
 ### Changed
 
-- The bus database moves to schema 9 the first time this version opens it: with `serve`, or with any
+- The bus database moves to schema 10 the first time this version opens it: with `serve`, or with any
   admin command, also one that only reads, such as `check` or `token list`. This is one way: an
   earlier version refuses the upgraded database. So upgrade in this order:
   1. Stop every older `serve`. One that keeps running does not notice the upgrade, and takes a
