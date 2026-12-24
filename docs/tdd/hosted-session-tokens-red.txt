@@ -419,3 +419,12 @@ FAIL
 FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.010s
 FAIL
 exit=1
+
+== 9. The fourth review: the revoked tokens are listed before the copy is in place. Run against the CHANGELOG of the commit before.
+$ go test -count=1 -run 'WayBack' ./internal/hosted/app
+--- FAIL: TestTheWayBackListsAndRevokesBeforeItStartsTheEarlierServe (0.00s)
+    changelog_way_back_test.go:54: "put a copy of your copy in their place" is missing from the way back, or stands too early: " - Stop `serve`. Move `bus.db`, `bus.db-wal` and `bus.db-shm` of the new version to another folder, and put the copy in their place. From here run only the earlier version on it: any command of the new one upgrades the copy again. - Before you start `serve`, revoke again every token that was revoked after the copy was made: it is live in the copy. The new version's `token list` on the files you moved away shows them. - Start the earlier `serve`. It knows no session tokens, so every session needs a crew token and its name (`--as` or `YH_BUS_SESSION`) again. Everything that changed after the copy is lost, such as messages, answers, approvals, tokens and registry rows, and a push that was waiting when the copy was made can be sent a second time."
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.017s
+FAIL
+exit=1
