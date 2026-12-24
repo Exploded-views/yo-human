@@ -304,3 +304,85 @@ FAIL
 FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	8.252s
 FAIL
 exit=1
+
+== 6. The review round: a relayed word from a proven writer, rotate and the registry, a missing database, the CLI's hints.
+
+$ go test -count=1 -run 'Relayed|AfterAForgery|OwnWordMoves|KeepsTheFirstMark' ./internal/hosted/bus
+--- FAIL: TestARelayedWordFromAProvenWriterChangesNoState (0.09s)
+    --- FAIL: TestARelayedWordFromAProvenWriterChangesNoState/optional/done (0.01s)
+        crew_relay_test.go:89: state = done, root.State = done, want open
+    --- FAIL: TestARelayedWordFromAProvenWriterChangesNoState/optional/ack (0.01s)
+        crew_relay_test.go:89: state = acked, root.State = acked, want open
+    --- FAIL: TestARelayedWordFromAProvenWriterChangesNoState/optional/nack (0.01s)
+        crew_relay_test.go:89: state = acked, root.State = acked, want open
+    --- FAIL: TestARelayedWordFromAProvenWriterChangesNoState/optional/blocked (0.01s)
+        crew_relay_test.go:89: state = acked, root.State = acked, want open
+    --- FAIL: TestARelayedWordFromAProvenWriterChangesNoState/optional/revoke (0.01s)
+        crew_relay_test.go:89: state = revoked, root.State = revoked, want open
+    --- FAIL: TestARelayedWordFromAProvenWriterChangesNoState/required/done (0.01s)
+        crew_relay_test.go:89: state = done, root.State = done, want open
+    --- FAIL: TestARelayedWordFromAProvenWriterChangesNoState/required/ack (0.01s)
+        crew_relay_test.go:89: state = acked, root.State = acked, want open
+    --- FAIL: TestARelayedWordFromAProvenWriterChangesNoState/required/nack (0.01s)
+        crew_relay_test.go:89: state = acked, root.State = acked, want open
+    --- FAIL: TestARelayedWordFromAProvenWriterChangesNoState/required/blocked (0.01s)
+        crew_relay_test.go:89: state = acked, root.State = acked, want open
+    --- FAIL: TestARelayedWordFromAProvenWriterChangesNoState/required/revoke (0.01s)
+        crew_relay_test.go:89: state = revoked, root.State = revoked, want open
+--- FAIL: TestTheOwnersWordStillCountsAfterAForgery (0.03s)
+    --- FAIL: TestTheOwnersWordStillCountsAfterAForgery/optional (0.02s)
+        crew_relay_test.go:114: after a forged done: done, want open
+        crew_relay_test.go:115: after a forged revoke: revoked, want open
+    --- FAIL: TestTheOwnersWordStillCountsAfterAForgery/required (0.02s)
+        crew_relay_test.go:114: after a forged done: done, want open
+        crew_relay_test.go:115: after a forged revoke: revoked, want open
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.179s
+FAIL
+exit=1
+$ go test -count=1 -run 'TestRotateSessionNode|RemovedSessionAgain|OnARegisteredSessionKeeps|RefuseADeskStarter' ./internal/hosted/db
+--- FAIL: TestRotateSessionNodeUnregisteredChangesNothing (0.01s)
+    session_rotate_test.go:42: a rotate for an unregistered session: <nil>, want bus.ErrNotFound
+    session_rotate_test.go:44: hash-old: row = {Name:s1 Swarm:c1 Created:2026-10-28 09:30:15.123456 +0000 UTC LastUsed:0001-01-01 00:00:00 +0000 UTC Revoked:2026-10-28 10:30:15.123456 +0000 UTC Session:s1} ok=true err=<nil>, want it live
+    session_rotate_test.go:46: a token was stored by a refused rotate
+--- FAIL: TestRotateSessionNodeTakesTheCrewFromTheRegistry (0.01s)
+    session_rotate_test.go:58: the new row = {Name:s1 Swarm:c1 Created:2026-10-28 10:30:15.123456 +0000 UTC LastUsed:0001-01-01 00:00:00 +0000 UTC Revoked:0001-01-01 00:00:00 +0000 UTC Session:s1} ok=true err=<nil>, want Name s1, Session s1, Swarm c2
+--- FAIL: TestRegisteringARemovedSessionAgainRevokesItsOldToken (0.01s)
+    session_rotate_test.go:78: the old row = {Name:s1 Swarm:c1 Created:2026-10-28 09:30:15.123456 +0000 UTC LastUsed:0001-01-01 00:00:00 +0000 UTC Revoked:0001-01-01 00:00:00 +0000 UTC Session:s1} ok=true err=<nil>, want it revoked
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	0.073s
+FAIL
+exit=1
+$ go test -count=1 -run 'MissingDatabaseIsRefusedLikeRotate|RotateUnregistered|StaysInvalidAfter' ./internal/hosted/app
+--- FAIL: TestTokenCreateSessionMissingDatabaseIsRefusedLikeRotate (0.01s)
+    token_session_db_test.go:40: create err="yo-human-hosted: session s1 is not registered: register it first with registry set\n" rotate err="yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n", want both to say "no database at the configured path" and no path
+    token_session_db_test.go:43: stat of the database's directory: <nil>, want nothing created
+--- FAIL: TestTokenRotateUnregisteredSaysSo (0.01s)
+    token_session_db_test.go:53: code=0 out=57 bytes token on stderr=false, want a refusal and no token
+--- FAIL: TestSessionTokenStaysInvalidAfterItsSessionIsRegisteredAgain (0.01s)
+    token_session_db_test.go:74: after the session is registered again: err=<nil>, want auth.ErrInvalid
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.038s
+FAIL
+exit=1
+$ go test -count=1 -run 'NamedSessionRefused|GetsNoFlagAdvice|IsAdvisedOnce' ./internal/cli
+--- FAIL: TestNamedSessionRefusedSaysToDropIt (0.00s)
+    hostedcrew_session_test.go:132: send --as stderr = "error: bus forbidden: writer\nvalid: a session name\nfix: what to do\n", want it to contain "--as"
+    hostedcrew_session_test.go:132: send --as stderr = "error: bus forbidden: writer\nvalid: a session name\nfix: what to do\n", want it to contain "YH_BUS_SESSION"
+    hostedcrew_session_test.go:132: send --as stderr = "error: bus forbidden: writer\nvalid: a session name\nfix: what to do\n", want it to contain "session token"
+    hostedcrew_session_test.go:132: send with the environment stderr = "error: bus forbidden: writer\nvalid: a session name\nfix: what to do\n", want it to contain "--as"
+    hostedcrew_session_test.go:132: send with the environment stderr = "error: bus forbidden: writer\nvalid: a session name\nfix: what to do\n", want it to contain "YH_BUS_SESSION"
+    hostedcrew_session_test.go:132: send with the environment stderr = "error: bus forbidden: writer\nvalid: a session name\nfix: what to do\n", want it to contain "session token"
+    hostedcrew_session_test.go:132: inbox --as stderr = "error: bus forbidden: reader\nvalid: a session name\nfix: what to do\n", want it to contain "--as"
+    hostedcrew_session_test.go:132: inbox --as stderr = "error: bus forbidden: reader\nvalid: a session name\nfix: what to do\n", want it to contain "YH_BUS_SESSION"
+    hostedcrew_session_test.go:132: inbox --as stderr = "error: bus forbidden: reader\nvalid: a session name\nfix: what to do\n", want it to contain "session token"
+    hostedcrew_session_test.go:132: inbox with the environment stderr = "error: bus forbidden: reader\nvalid: a session name\nfix: what to do\n", want it to contain "--as"
+    hostedcrew_session_test.go:132: inbox with the environment stderr = "error: bus forbidden: reader\nvalid: a session name\nfix: what to do\n", want it to contain "YH_BUS_SESSION"
+    hostedcrew_session_test.go:132: inbox with the environment stderr = "error: bus forbidden: reader\nvalid: a session name\nfix: what to do\n", want it to contain "session token"
+--- FAIL: TestSessionTokenIsAdvisedOnce (0.00s)
+    hostedcrew_session_test.go:154: stderr = "error: bus forbidden: token\nvalid: a session token\nfix: use a session token instead of the crew's shared one; whoever runs the bus mints it: token create --session <name>; no session was named: use a session token (token create --session <name>)\n", must not contain "no session was named"
+    hostedcrew_session_test.go:157: stderr "error: bus forbidden: token\nvalid: a session token\nfix: use a session token instead of the crew's shared one; whoever runs the bus mints it: token create --session <name>; no session was named: use a session token (token create --session <name>)\n", want the fix to name the session token once
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/cli	0.015s
+FAIL
+exit=1

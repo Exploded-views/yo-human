@@ -114,6 +114,50 @@ func TestSessionHintOnlyWhenNoSessionNamed(t *testing.T) {
 	}
 }
 
+// A session token already names its session, so a named one that is refused is to be left out.
+func TestNamedSessionRefusedSaysToDropIt(t *testing.T) {
+	for _, c := range []struct {
+		name, field, env string
+		args             []string
+	}{
+		{"send --as", "writer", "", []string{"send", "--hosted", "--as", "b", "--kind", "info"}},
+		{"send with the environment", "writer", "b", []string{"send", "--hosted", "--kind", "info"}},
+		{"inbox --as", "reader", "", []string{"inbox", "--hosted", "--as", "b"}},
+		{"inbox with the environment", "reader", "b", []string{"inbox", "--hosted"}},
+	} {
+		s := crewSandbox(t, newFakeBus(t, busErrorWhat("forbidden", c.field)))
+		t.Setenv("YH_BUS_SESSION", c.env)
+		r := s.do("", c.args...)
+		r.fails(t, c.name, ExitFailed, "forbidden")
+		mustContain(t, c.name+" stderr", r.err, "--as", "YH_BUS_SESSION", "session token")
+	}
+}
+
+func TestCallSendNamingAWriterGetsNoFlagAdvice(t *testing.T) {
+	s := crewSandbox(t, newFakeBus(t, busErrorWhat("forbidden", "writer")))
+	r := s.do("", "call", "--hosted", "send", "--args-json", `{"writer":"b","kind":"info"}`)
+	r.fails(t, "call send naming a writer", ExitFailed, "forbidden")
+	mustNotContain(t, "stderr", r.err, "--as", "YH_BUS_SESSION")
+}
+
+// The bus's own fix for a crew token in required mode already names the session token, so the CLI
+// does not say it a second time.
+func TestSessionTokenIsAdvisedOnce(t *testing.T) {
+	const fix = "use a session token instead of the crew's shared one; whoever runs the bus mints it: token create --session <name>"
+	reply := `{"jsonrpc":"2.0","id":1,"result":{"isError":true,"structuredContent":{"v":1,"error":{"code":"forbidden","what":"token","valid":"a session token","fix":"` + fix + `"}}}}`
+	s := crewSandbox(t, newFakeBus(t, func(_ busCall, w http.ResponseWriter) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, reply)
+	}))
+	r := s.do("", "send", "--hosted", "--kind", "info")
+	r.fails(t, "send refused for want of a session token", ExitFailed, "forbidden")
+	mustNotContain(t, "stderr", r.err, "no session was named")
+	_, after, found := strings.Cut(r.err, "fix: ")
+	if !found || strings.Count(after, "session token") != 1 || strings.Count(after, "token create --session") != 1 {
+		t.Errorf("stderr %q, want the fix to name the session token once", r.err)
+	}
+}
+
 func TestCallSendRefusedForWantOfASessionTokenSaysSo(t *testing.T) {
 	s := crewSandbox(t, newFakeBus(t, busErrorWhat("forbidden", "token")))
 	r := s.do("", "call", "--hosted", "send", "--args-json", `{"kind":"info"}`)

@@ -17,6 +17,10 @@ var ErrStarterCap = errors.New("db: the desk starter cap is reached")
 // already has a live session token, as against the token name being taken.
 var ErrSessionHasToken = errors.New("db: the session already has a live token")
 
+// ErrSessionUnregistered marks a bus.ErrNotFound from RotateSessionNode whose cause is that the
+// session has no registry row.
+var ErrSessionUnregistered = errors.New("db: the session is not registered")
+
 // The credential lookups below are by hash only, and they return revoked rows too: whether a
 // row still counts is the verifier's call. None takes a token.
 
@@ -86,8 +90,10 @@ func (d *DB) InsertSessionNode(name, session, shown, hash string, at time.Time) 
 }
 
 // RotateSessionNode is, in one transaction, the revocation of session's live token (its name is
-// revoked) and the insertion of a new session token for the session under the same name. A session
-// with no live token is bus.ErrNotFound and nothing changes.
+// revoked) and the insertion of a new session token for the session under the same name, its swarm
+// being the crew the registry names now. Both refusals are bus.ErrNotFound and change nothing: a
+// session with no registry row also wraps ErrSessionUnregistered (reported even when it has no live
+// token either), and without that sentinel the registered session has no live token.
 func (d *DB) RotateSessionNode(session, shown, hash string, at time.Time) (revoked string, err error) {
 	ctx := context.Background()
 	tx, err := d.sql.BeginTx(ctx, nil)
@@ -105,12 +111,19 @@ func (d *DB) RotateSessionNode(session, shown, hash string, at time.Time) (revok
 	return revoked, nil
 }
 
-// rotateIn does RotateSessionNode's work inside tx: it finds the live token, revokes it and
-// inserts its replacement under the same name and swarm.
+// rotateIn does RotateSessionNode's work inside tx: it reads the session's registry row, finds the
+// live token, revokes it and inserts its replacement under the same name, for the row's crew.
 func rotateIn(ctx context.Context, tx *sql.Tx, session, shown, hash string, at time.Time) (string, error) {
-	var name, swarm string
-	err := tx.QueryRowContext(ctx,
-		`SELECT name, swarm FROM tokens WHERE session = ? AND kind = 'node' AND revoked = ''`, session).Scan(&name, &swarm)
+	row, found, err := registeredBy(ctx, tx, bySession, session)
+	if err != nil {
+		return "", fmt.Errorf("db: rotate session token: %w", err)
+	}
+	if !found {
+		return "", fmt.Errorf("db: rotate session token: %w: %w", ErrSessionUnregistered, bus.ErrNotFound)
+	}
+	var name string
+	err = tx.QueryRowContext(ctx,
+		`SELECT name FROM tokens WHERE session = ? AND kind = 'node' AND revoked = ''`, session).Scan(&name)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", fmt.Errorf("db: rotate session token: no live token: %w", bus.ErrNotFound)
 	}
@@ -121,7 +134,7 @@ func rotateIn(ctx context.Context, tx *sql.Tx, session, shown, hash string, at t
 	if err == nil {
 		_, err = tx.ExecContext(ctx,
 			`INSERT INTO tokens (name, kind, swarm, shown, hash, created, session) VALUES (?, 'node', ?, ?, ?, ?, ?)`,
-			name, swarm, shown, hash, fmtTime(at), session)
+			name, row.Crew, shown, hash, fmtTime(at), session)
 	}
 	if err != nil {
 		return "", fmt.Errorf("db: rotate session token: %w", err)
