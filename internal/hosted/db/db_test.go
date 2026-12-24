@@ -36,16 +36,16 @@ func TestOpenMigratesAndReopens(t *testing.T) {
 	if err := d.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if v := userVersion(t, path); v != 9 {
-		t.Fatalf("user_version = %d, want 9", v)
+	if v := userVersion(t, path); v != 10 {
+		t.Fatalf("user_version = %d, want 10", v)
 	}
 	d2, err := db.Open(path)
 	if err != nil {
 		t.Fatalf("reopen: %v", err)
 	}
 	defer func() { _ = d2.Close() }()
-	if v := userVersion(t, path); v != 9 {
-		t.Fatalf("user_version after the second migration run = %d, want 9", v)
+	if v := userVersion(t, path); v != 10 {
+		t.Fatalf("user_version after the second migration run = %d, want 10", v)
 	}
 	var found bool
 	tx(t, d2, func(x bus.Tx) (err error) { _, found, err = x.ItemByID("itm_1"); return })

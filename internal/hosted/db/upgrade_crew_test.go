@@ -113,7 +113,7 @@ func scalar(t *testing.T, path, query string) string {
 	return v
 }
 
-// upgrade opens the database, which migrates it, and checks it landed on schema 9.
+// upgrade opens the database, which migrates it, and checks it landed on schema 10.
 func upgrade(t *testing.T, path string) *db.DB {
 	t.Helper()
 	d, err := db.Open(path)
@@ -121,8 +121,8 @@ func upgrade(t *testing.T, path string) *db.DB {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = d.Close() })
-	if v := userVersion(t, path); v != 9 {
-		t.Fatalf("user_version = %d, want 9", v)
+	if v := userVersion(t, path); v != 10 {
+		t.Fatalf("user_version = %d, want 10", v)
 	}
 	return d
 }
