@@ -61,16 +61,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with exit 64. Some tools keep the quotes of an environment file, and the bus then made a new, empty
   database under an odd name, beside the real one. If your bus has run with such a path, its data of that
   time is under the odd name. Do not just correct the setting, and never move a file over another one:
-  1. Stop `serve`. If that ends its container too, only see to it that nobody sends anything.
-  2. In a container, copy the odd files out now, before you deploy this version or restart anything. The
-     working directory is usually not on the volume, and a new container starts without them.
-  3. Find the odd files. For the setting `"/data/bus.db"` with the quotes kept, they are in the folder `"`
+  1. Find the odd files. For the setting `"/data/bus.db"` with the quotes kept, they are in the folder `"`
      of the server's working directory: `data/bus.db"` and, if it is there, `data/bus.db"-wal`.
+  2. Stop `serve`. If that ends its container too, let it run, and see to it that nobody sends anything.
+  3. In a container, copy the odd files out now, before you deploy this version or restart anything. The
+     working directory is usually not on the volume, and a new container starts without them. Run the
+     earlier version's `check` on the copy: if it does not say `integrity: ok`, copy again. From here on
+     use this copy, and never move the files of a running server.
   4. If there is a `bus.db`, `bus.db-wal` or `bus.db-shm` at the clean path too, there are two databases.
      They cannot be merged. Look which one you want, for instance by the dates of the files and with the
      earlier version's `check` and `registry list`, which take both paths in `--db`.
-  5. If you want the one with the odd name: move all files at the clean path to another folder and keep
-     them. Then move `data/bus.db"` to `/data/bus.db`, and `data/bus.db"-wal` to `/data/bus.db-wal`.
+  5. If you want the one with the odd name: see to it that neither `serve` nor a replication of the clean
+     path runs. A replica holds the other database from then on. Then move all files at the clean path
+     to another folder and keep them. Then move `data/bus.db"` to `/data/bus.db`, and
+     `data/bus.db"-wal` to `/data/bus.db-wal`.
   6. Correct the setting and start `serve`. It must not say that it made a new database.
 - `YH_CREW_SESSION_TOKENS` that is there but empty stops `serve` (exit 78) and does not fall back to
   `optional`.
