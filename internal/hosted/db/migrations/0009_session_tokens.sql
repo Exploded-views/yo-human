@@ -4,8 +4,9 @@
 -- at mint, and session the registry session. The bus takes the sender (and the reader) from it, so
 -- the holder cannot write as, or read the inbox of, another session. A crew token keeps
 -- session = ''. The verifier re-reads the registry row on every call, so the token of a session
--- that is removed or moved to another crew is refused on the next call, and registering the session
--- again revokes it for good.
+-- that is removed or moved to another crew is refused on the next call. Registering a REMOVED
+-- session again revokes its old token for good. The token of a moved session is refused while the
+-- session is in the other crew, and rotate mints for that crew.
 --
 -- SQLite cannot add a CHECK that spans columns in place, so the table is rebuilt with its rows,
 -- as schema 8 did. The unique index is partial because crew tokens (session = '') and revoked
