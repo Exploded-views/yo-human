@@ -48,7 +48,8 @@ func firstOutOfOrder(text string, phrases ...string) string {
 
 func TestTheWayBackListsAndRevokesBeforeItStartsTheEarlierServe(t *testing.T) {
 	steps := wayBack(t)
-	bad := firstOutOfOrder(steps, "new version's `token list`", "put a copy of your copy in their place",
+	bad := firstOutOfOrder(steps, "Stop `serve` and anything else that has the database open",
+		"new version's `token list`", "put a copy of your copy in their place",
 		"revoke again every token", "Start the earlier `serve`")
 	if bad != "" {
 		t.Errorf("%q is missing from the way back, or stands too early: %q", bad, steps)
