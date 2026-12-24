@@ -48,7 +48,8 @@ var _ bus.Store = (*DB)(nil)
 
 // New reports whether this open made the schema: the database held none, whether the file was
 // missing or empty. It is false after an upgrade of an older schema, and of two opens of one new
-// database at the same time it is true for one.
+// database at the same time it is true for one. Of two first opens at once of a brand-new file, one
+// can also fail with "database is locked".
 func (d *DB) New() bool { return d.made }
 
 // Open opens (creating if need be) the database at path and migrates it to the latest schema.

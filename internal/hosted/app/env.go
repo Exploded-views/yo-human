@@ -32,14 +32,17 @@ func namesNobody(raw string) bool {
 // emptyDBPathWhy is what is wrong with a YH_DB_PATH that is set but empty.
 const emptyDBPathWhy = "is set but empty: write a path, or leave the setting out for /data/bus.db"
 
-// pathFault is what is wrong with how a database path is written, or "": such a path would name
-// another file than the one meant. It never repeats the path.
+// movedData ends a pathFault: a bus that has run with such a path has its data under that name.
+const movedData = "; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)"
+
+// pathFault is what is wrong with how a database path is written, or "": white space or a quote
+// character at either end would name another file than the one meant. It never repeats the path.
 func pathFault(p string) string {
 	if strings.TrimSpace(p) != p {
-		return "the path has white space at an end: take it away"
+		return "the path has white space at an end: take it away" + movedData
 	}
-	if len(p) > 1 && (p[0] == '"' || p[0] == '\'') && p[len(p)-1] == p[0] {
-		return "the path has quotes round it: take them away"
+	if strings.Trim(p, `"'`) != p {
+		return "the path has quotes at one end or both: take them away" + movedData
 	}
 	return ""
 }

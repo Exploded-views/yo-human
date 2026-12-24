@@ -49,9 +49,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `YH_DB_PATH` that is there but empty stops `serve` and every admin command that would use it (exit
   78). It used to mean `/data/bus.db`. A path of only blanks or quotes, in the setting or in `--db`,
   counts as empty; it used to make a new, empty database under that name.
-- A database path with quotes round it, or with white space at an end, is refused: in `YH_DB_PATH`
-  with exit 78, in `--db` with exit 64. Some tools keep the quotes of an environment file, and the bus
-  then started on a new, empty database beside the real one. Take the quotes or the space away.
+- If your bus has always run with a quote or a space at an end of `YH_DB_PATH`, move its
+  data before you correct the setting: stop `serve`, then move the database file with the odd name, and
+  its `-wal` file if there is one, to the clean path. For the setting `"/data/bus.db"` with the quotes
+  kept, the data is in the folder `"` of the server's working directory, in the file `data/bus.db"`. If
+  you only take the quotes away, the bus starts on a new, empty database, and the old data is still in
+  that file.
+  The reason: a database path with a quote at an end, or with white space at an end, is now refused, in
+  `YH_DB_PATH` with exit 78 and in `--db` with exit 64. Some tools keep the quotes of an environment
+  file, and the bus then made a new, empty database beside the real one.
 - `YH_CREW_SESSION_TOKENS` that is there but empty stops `serve` (exit 78) and does not fall back to
   `optional`.
 - `token revoke` refuses an empty `--name` (exit 64). Together with `--desk-all` or `--duet-all` it used

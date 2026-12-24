@@ -168,7 +168,7 @@ When it starts, `serve` says how many crews are walled (`walled crews: 2`, the n
 | `YH_GITHUB_CLIENT_SECRET` | (required, secret) | Piped in step 4; never in `fly.toml`. |
 | `YH_WEBAUTHN_RP_ID` | `$APPROVE_HOST` (required) | The exact approval host, never the registrable parent: a passkey scoped to the parent would work on every sibling host. It must match the approval origin's host. |
 | `YH_APPROVE_ORIGIN` | `https://$APPROVE_HOST` (required) | The only origin a passkey assertion is accepted from. |
-| `YH_DB_PATH` | `/data/bus.db` | On the volume, and the path `litestream.yml` and the entrypoint replicate and restore. There but empty, or only blanks or quotes, is refused, and so is a path with quotes round it or white space at an end. |
+| `YH_DB_PATH` | `/data/bus.db` | On the volume, and the path `litestream.yml` and the entrypoint replicate and restore. There but empty, or only blanks or quotes, is refused, and so is a path with a quote or white space at an end. If the bus has run with such a path before, move its data to the clean path first (see the CHANGELOG). |
 | `YH_LISTEN_MCP` | `127.0.0.1:8081` | Loopback only, so the one way in is the tunnel in the same machine. `serve` refuses any other address. |
 | `YH_LISTEN_APPROVE` | `:8080` | The only port the platform's proxy routes to. It must differ from the MCP port. |
 | `YH_REDIRECT_ALLOW` | Claude's two OAuth callback URLs (`https://claude.ai/api/mcp/auth_callback` and the `claude.com` one) | A client may only register a redirect here, so a rogue client cannot be sent an authorization code. Each entry is an `https` URL with no wildcard, fragment or userinfo. To be confirmed in the Task 13 drill. |
