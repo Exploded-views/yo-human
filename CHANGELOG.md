@@ -45,12 +45,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
      - Move `bus.db`, `bus.db-wal` and `bus.db-shm` of the new version to another folder, and put a copy
        of your copy in their place. From here run only the earlier version.
      - Before you start `serve`, revoke again every token on your list: it is live in the copy.
-     - Start the earlier `serve`. It knows no session tokens, so every session needs a crew token and
-       its name (`--as` or `YH_BUS_SESSION`) again. Everything that changed after the copy is lost,
-       such as messages, answers, approvals, tokens and registry rows, and a push that was waiting when
-       the copy was made can be sent a second time. Start the rest only after that.
-  3. Run the new version, and only then mint session tokens. Then start again what you stopped in
-     step 1, such as Litestream.
+     - Start the earlier `serve`, and only then whatever else you stopped, such as Litestream. This
+       `serve` knows no session tokens, so every session needs a crew token and its name (`--as` or
+       `YH_BUS_SESSION`) again. Everything that changed after the copy is lost, such as messages,
+       answers, approvals, tokens and registry rows, and a push that was waiting when the copy was made
+       can be sent a second time.
+  3. Run the new version. Then start again whatever else you stopped, such as Litestream. Only now mint
+     session tokens.
 - Every `yo-human-hosted` admin command now refuses an empty `--db` (exit 64). It used to mean
   `$YH_DB_PATH`, else `/data/bus.db`: a script that passes `--db "$X"` with `X` unset must leave the
   flag out for that.
