@@ -65,7 +65,7 @@ func (a adminEnv) run(args ...string) (code int, out, errs string) {
 func (a adminEnv) create(args ...string) string {
 	a.t.Helper()
 	code, out, errs := a.run(args...)
-	if code != ExitOK || errs != "" || !tokenRE.MatchString(out) {
+	if code != ExitOK || !onlyNewDatabase(errs, strings.Join(args[:2], " ")) || !tokenRE.MatchString(out) {
 		a.t.Fatalf("%v: code=%d err=%q", args, code, errs)
 	}
 	return strings.TrimSuffix(out, "\n")
@@ -136,20 +136,20 @@ func TestTokenListShape(t *testing.T) {
 	}
 	_, list, _ := a.run("token", "list")
 	lines := strings.Split(strings.TrimSuffix(list, "\n"), "\n")
-	if len(lines) != 3 || strings.Join(strings.Fields(lines[0]), " ") != "NAME KIND SWARM PREFIX CREATED LAST_USED REVOKED" {
+	if len(lines) != 3 || strings.Join(strings.Fields(lines[0]), " ") != "NAME KIND SWARM SESSION PREFIX CREATED LAST_USED REVOKED" {
 		t.Fatalf("list = %q", list)
 	}
 	node, starter := strings.Split(lines[1], "\t"), strings.Split(lines[2], "\t")
-	if len(node) != 7 || len(starter) != 7 {
-		t.Fatalf("rows have %d and %d columns, want 7", len(node), len(starter))
+	if len(node) != 8 || len(starter) != 8 {
+		t.Fatalf("rows have %d and %d columns, want 8", len(node), len(starter))
 	}
-	if got, want := []string{node[0], node[1], node[2], node[3], node[5], node[6]}, []string{"ci-1", "node", "crew", n[:8], "-", "-"}; !slices.Equal(got, want) {
+	if got, want := []string{node[0], node[1], node[2], node[3], node[4], node[6], node[7]}, []string{"ci-1", "node", "crew", "-", n[:8], "-", "-"}; !slices.Equal(got, want) {
 		t.Fatalf("node row = %q", got)
 	}
-	if got, want := []string{starter[0], starter[1], starter[2], starter[3], starter[5]}, []string{"mac", "desk-starter", "-", s[:8], "-"}; !slices.Equal(got, want) {
+	if got, want := []string{starter[0], starter[1], starter[2], starter[3], starter[4], starter[6]}, []string{"mac", "desk-starter", "-", "-", s[:8], "-"}; !slices.Equal(got, want) {
 		t.Fatalf("starter row = %q", got)
 	}
-	for _, col := range []string{node[4], starter[4], starter[6]} {
+	for _, col := range []string{node[5], starter[5], starter[7]} {
 		if _, err := time.Parse(time.RFC3339, col); err != nil {
 			t.Fatalf("%q is not an RFC 3339 time", col)
 		}

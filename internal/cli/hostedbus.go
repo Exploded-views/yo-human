@@ -92,8 +92,47 @@ func busProblem(err error, call hostedCall, token string) error {
 	case be.Code == busclient.CodeUnreachable && onUnreachable:
 		p.Fix += note
 	}
+	p.Fix += sessionHint(be, call)
 	p.What, p.Valid, p.Fix = scrub(p.What, token), scrub(p.Valid, token), scrub(p.Fix, token)
 	return p
+}
+
+// sessionHint is the sentence added to a refused send or inbox about how its session was, or was
+// not, named. The wire field (writer or reader) is one the user never typed, so the advice names the
+// flags, and only for the send and inbox verbs, which read them. The advice to use a session token
+// also goes to `call send` and `call inbox`. Any other refusal gets none.
+func sessionHint(be *busclient.Error, call hostedCall) string {
+	field := map[string]string{"send": "writer", "inbox": "reader"}[call.tool]
+	if field == "" {
+		return ""
+	}
+	if _, named := call.args[field]; named {
+		return namedHint(be, field, call.sessionFlags)
+	}
+	return unnamedHint(be, field, call.sessionFlags)
+}
+
+// namedHint is for a call that named its session: a forbidden on that field gets the advice to leave
+// it out if the token is a session token. It is conditional because the bus refuses a crew token on
+// the same field, for a name that is not registered in the crew.
+func namedHint(be *busclient.Error, field string, flags bool) string {
+	if flags && be.Code == "forbidden" && be.What == field {
+		return "; if your token is a session token, it already names its session: drop --as and unset YH_BUS_SESSION"
+	}
+	return ""
+}
+
+// unnamedHint is for a call that named no session. An invalid on the field gets --as,
+// YH_BUS_SESSION and a session token. A forbidden on token is the bus requiring a session token, so
+// only that is advised, whichever verb made the call, and only if the bus's own fix does not.
+func unnamedHint(be *busclient.Error, field string, flags bool) string {
+	switch {
+	case be.Code == "forbidden" && be.What == "token" && !strings.Contains(be.Fix, "token create --session"):
+		return "; use a session token (token create --session <name>)"
+	case be.Code == "invalid" && be.What == field && flags:
+		return "; no session was named: pass --as <session> or export YH_BUS_SESSION, or use a session token"
+	}
+	return ""
 }
 
 // retryNoteFor is the note a failure that may have left a write committed carries, and whether an

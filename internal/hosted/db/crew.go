@@ -14,18 +14,19 @@ import (
 // that filter is the one rule that keeps one crew's messages from another.
 
 const crewCols = `seq, crew, writer, id, rev, kind, to_session, scope, needs, class, due, eta, re, dep, sup, model,
-	by_name, via, body, detail, created, state`
+	by_name, via, body, detail, created, state, writer_auth`
 
 const selCrew = "SELECT " + crewCols + " FROM crew_messages "
 
 func scanCrew(r rowScanner) (bus.CrewMessage, error) {
 	var m bus.CrewMessage
-	var due, eta, created string
+	var due, eta, created, auth string
 	err := r.Scan(&m.Seq, &m.Crew, &m.Writer, &m.ID, &m.Rev, &m.Kind, &m.To, &m.Scope, &m.Needs, &m.Class, &due, &eta, &m.Re,
-		&m.Dep, &m.Sup, &m.Model, &m.By, &m.Via, &m.Body, &m.Detail, &created, &m.State)
+		&m.Dep, &m.Sup, &m.Model, &m.By, &m.Via, &m.Body, &m.Detail, &created, &m.State, &auth)
 	if err != nil {
 		return bus.CrewMessage{}, err
 	}
+	m.WriterVerified = auth == "token"
 	m.Due, m.Eta, m.Created, err = parseTimes(due, eta, created)
 	return m, err
 }
@@ -33,11 +34,15 @@ func scanCrew(r rowScanner) (bus.CrewMessage, error) {
 // CrewInsert stores m as a new row and returns its seq. A second (id, rev) is a conflict.
 func (x *txn) CrewInsert(m bus.CrewMessage) (int64, error) {
 	reID, _, _ := strings.Cut(m.Re, "@")
+	auth := "claimed"
+	if m.WriterVerified {
+		auth = "token"
+	}
 	res, err := x.tx.ExecContext(x.ctx, `INSERT INTO crew_messages (crew, writer, id, rev, kind, to_session, scope, needs, class,
-		due, eta, re, re_id, dep, sup, model, by_name, via, body, detail, created, state)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		due, eta, re, re_id, dep, sup, model, by_name, via, body, detail, created, state, writer_auth)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		m.Crew, m.Writer, m.ID, m.Rev, m.Kind, m.To, m.Scope, m.Needs, m.Class, fmtTime(m.Due), fmtTime(m.Eta), m.Re, reID,
-		m.Dep, m.Sup, m.Model, m.By, m.Via, m.Body, m.Detail, fmtTime(m.Created), m.State)
+		m.Dep, m.Sup, m.Model, m.By, m.Via, m.Body, m.Detail, fmtTime(m.Created), m.State, auth)
 	if err != nil {
 		return 0, fmt.Errorf("db: insert crew message: %w", err)
 	}

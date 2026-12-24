@@ -19,7 +19,7 @@ var duetPrincipal = bus.Principal{Kind: bus.PrincipalDuet, Name: "duet"}
 func TestCreateDuetPrintsExactlyOneToken(t *testing.T) {
 	a := newAdmin(t)
 	code, out, errs := a.run("token", "create-duet", "--name", "portal")
-	if code != ExitOK || errs != "" {
+	if code != ExitOK || !onlyNewDatabase(errs, "token create-duet") {
 		t.Fatalf("code=%d err=%q", code, errs)
 	}
 	if strings.Count(out, "\n") != 1 || !regexp.MustCompile(`^yhq_[a-z2-7]{52}\n$`).MatchString(out) || len(out) != 57 {
@@ -128,7 +128,11 @@ func (a adminEnv) portalRow() (cols []string, list string) {
 	if code != ExitOK || errs != "" || len(lines) != 2 {
 		a.t.Fatalf("code=%d err=%q list=%q", code, errs, list)
 	}
-	return strings.Split(lines[1], "\t"), list
+	cols = strings.Split(lines[1], "\t")
+	if len(cols) != 8 {
+		a.t.Fatalf("token list row has %d columns, want 8: %q", len(cols), cols)
+	}
+	return cols, list
 }
 
 func TestTokenListShowsThePortalTokenAsDuetPortal(t *testing.T) {
@@ -138,15 +142,15 @@ func TestTokenListShowsThePortalTokenAsDuetPortal(t *testing.T) {
 		t.Fatal(err)
 	}
 	cols, list := a.portalRow()
-	want := []string{"portal", "duet-portal", "-", duet[:8]}
-	if len(cols) != 7 || !slices.Equal(cols[:4], want) || cols[6] != "-" {
+	want := []string{"portal", "duet-portal", "-", "-", duet[:8]}
+	if len(cols) != 8 || !slices.Equal(cols[:5], want) || cols[7] != "-" {
 		t.Fatalf("row = %q", cols)
 	}
 	if listHolds(list, duet) {
 		t.Fatal("the list holds the token or its hash")
 	}
-	if !strings.HasPrefix(cols[4], "20") || cols[5] == "-" {
-		t.Fatalf("created %q and last used %q: the verify above should have set last used", cols[4], cols[5])
+	if !strings.HasPrefix(cols[5], "20") || cols[6] == "-" {
+		t.Fatalf("created %q and last used %q: the verify above should have set last used", cols[5], cols[6])
 	}
 }
 
@@ -161,8 +165,8 @@ func TestTokenListShowsWhenThePortalTokenWasRevoked(t *testing.T) {
 	a.create("token", "create-duet", "--name", "portal")
 	a.run("token", "revoke", "--name", "portal")
 	cols, _ := a.portalRow()
-	if _, err := time.Parse(time.RFC3339, cols[6]); err != nil {
-		t.Fatalf("a revoked portal token shows revoked %q: %v", cols[6], err)
+	if _, err := time.Parse(time.RFC3339, cols[7]); err != nil {
+		t.Fatalf("a revoked portal token shows revoked %q: %v", cols[7], err)
 	}
 }
 
@@ -173,7 +177,7 @@ func TestCreateDuetNeverStoresOrLogsTheToken(t *testing.T) {
 		t.Fatalf("code=%d", code)
 	}
 	token := strings.TrimSpace(o.String())
-	if e.Len() != 0 {
+	if !onlyNewDatabase(e.String(), "token create-duet") {
 		t.Fatalf("stderr holds %d bytes", e.Len())
 	}
 	for _, f := range []string{a.path, a.path + "-wal"} {

@@ -53,6 +53,9 @@ type Config struct {
 	DuetReplyPush bool
 	// CrewTools: the node server carries the crew message tools (YH_CREW_TOOLS). Off by default.
 	CrewTools bool
+	// CrewSessionTokens: send, inbox and thread refuse a crew token (YH_CREW_SESSION_TOKENS, optional|required;
+	// default optional, so false).
+	CrewSessionTokens bool
 }
 
 // The ceilings the plan puts on three durations.
@@ -72,7 +75,7 @@ var severities = []string{"low", "normal", "high", "critical"}
 func LoadConfig(env func(string) string) (Config, error) {
 	l := &loader{env: env}
 	c := Config{
-		DBPath:             dbPath(env, ""),
+		DBPath:             l.databasePath(),
 		PublicURL:          l.origin("YH_PUBLIC_URL", l.required("YH_PUBLIC_URL")),
 		OwnerGitHubID:      l.ownerID(),
 		GitHubClientID:     l.required("YH_GITHUB_CLIENT_ID"),
@@ -99,6 +102,7 @@ func LoadConfig(env func(string) string) (Config, error) {
 		DeskTTL:            l.dur("YH_DESK_TTL", "15m", maxDeskTTL),
 		DuetReplyPush:      l.oneOf("YH_DUET_REPLY_PUSH", "on", "on", "off") == "on",
 		CrewTools:          l.oneOf("YH_CREW_TOOLS", "off", "off", "on") == "on",
+		CrewSessionTokens:  l.oneOf("YH_CREW_SESSION_TOKENS", "optional", "optional", "required") == "required",
 	}
 	c.WalledSwarms = l.walled()
 	c.ListenMCP, c.ListenApprove = l.listeners()
@@ -147,6 +151,9 @@ func (l *loader) ownerID() int64 {
 
 func (l *loader) oneOf(name, def string, allowed ...string) string {
 	v := l.str(name, def)
+	if v == emptySetting {
+		l.fail(name, "is set but empty: write "+strings.Join(allowed, " or ")+", or leave the setting out")
+	}
 	if !slices.Contains(allowed, v) {
 		l.fail(name, "must be one of "+strings.Join(allowed, ", "))
 	}
@@ -254,6 +261,10 @@ func browserOrigin(s string) bool {
 }
 
 func (l *loader) walled() []string {
+	if namesNobody(l.env("YH_WALLED_SWARMS")) {
+		l.fail("YH_WALLED_SWARMS", "names no crew: write the walled crews, or leave the setting out when no crew is to be walled")
+		return nil
+	}
 	names := l.list("YH_WALLED_SWARMS", "")
 	for _, n := range names {
 		if !bus.ValidSwarm(n) {
@@ -368,15 +379,4 @@ func (l *loader) distinctHosts(public, approve string) {
 	if l.err == nil && hostname.Normalise(pu.Host) == hostname.Normalise(au.Host) {
 		l.fail("YH_PUBLIC_URL", "and YH_APPROVE_ORIGIN must be on different hosts")
 	}
-}
-
-// dbPath is the database path: the --db flag, else YH_DB_PATH, else /data/bus.db.
-func dbPath(env func(string) string, flagValue string) string {
-	if flagValue != "" {
-		return flagValue
-	}
-	if v := env("YH_DB_PATH"); v != "" {
-		return v
-	}
-	return "/data/bus.db"
 }

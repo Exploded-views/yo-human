@@ -29,11 +29,15 @@ func TestSendRefusesAnythingButANodeCredential(t *testing.T) {
 
 func TestSendWriterMustBeRegisteredInTheTokensCrew(t *testing.T) {
 	e := newCrews(t)
-	for _, w := range []string{"nobody", "x", ""} { // unknown, another crew's session, empty
+	for _, w := range []string{"nobody", "x"} { // unknown, another crew's session
 		be := errWithCode(t, e.sendErr(crewTok, task(w, "aa-1", "b")), bus.CodeForbidden)
 		if strings.Contains(be.What+be.Valid+be.Fix, "other") {
 			t.Errorf("writer %q: the error names another crew: %v", w, be)
 		}
+	}
+	// A crew token must name its writer: an empty one is invalid, not forbidden.
+	if be := errWithCode(t, e.sendErr(crewTok, task("", "aa-1", "b")), bus.CodeInvalid); be.What != "writer" {
+		t.Errorf("an empty writer: What = %q, want writer", be.What)
 	}
 	// A crew's session writes through its own crew's token only.
 	wantCode(t, e.sendErr(otherTok, task("a", "aa-1", "b")), bus.CodeForbidden)

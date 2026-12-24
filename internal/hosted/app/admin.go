@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/Exploded-views/yo-human/internal/hosted/db"
@@ -23,6 +24,12 @@ type admin struct {
 
 // errNoLiveToken is what `token revoke --name` finds when no live token has the name.
 var errNoLiveToken = errors.New("no live token has that name")
+
+// refusal is an error whose message is printed as it stands and exits ExitFailed: the command
+// understood the request and the state of the database says no.
+type refusal string
+
+func (r refusal) Error() string { return string(r) }
 
 // errDamaged is what `check` returns when SQLite's integrity check reports problems; the counts
 // are still printed first.
@@ -43,8 +50,42 @@ func (a admin) usageErr(msg string) int {
 	return ExitUsage
 }
 
+// emptyFlags lists the flags of a parsed fs that were given with an empty value, as a script's
+// unset variable gives them. A blank --db counts as empty.
+func emptyFlags(fs *flag.FlagSet) []string {
+	var names []string
+	fs.Visit(func(f *flag.Flag) {
+		if v := f.Value.String(); v == "" || (f.Name == "db" && blank(v)) {
+			names = append(names, f.Name)
+		}
+	})
+	return names
+}
+
+// checkDBPath refuses a badly written database path: in --db a usage error, and in a YH_DB_PATH
+// that the command would use a bad configuration. A command without --db has nothing to check.
+func (a admin) checkDBPath(fs *flag.FlagSet) (code int, stop bool) {
+	if slices.Contains(emptyFlags(fs), "db") {
+		return a.usageErr("--db is empty: give a path, or leave the flag out for $YH_DB_PATH"), true
+	}
+	f := fs.Lookup("db")
+	if f == nil {
+		return ExitOK, false
+	}
+	given := f.Value.String()
+	if why := pathFault(given); why != "" {
+		return a.usageErr("--db: " + why), true
+	}
+	if why := dbSettingFault(a.env("YH_DB_PATH")); given == "" && why != "" {
+		a.say("%s: YH_DB_PATH: %s", a.name, why)
+		return ExitConfig, true
+	}
+	return ExitOK, false
+}
+
 // parse reads fs from args. It returns the exit code and whether to stop: -h prints the flags
-// and stops with ExitOK; a bad flag or a stray argument is a usage error.
+// and stops with ExitOK; a bad flag or a stray argument is a usage error, and checkDBPath has its
+// say about the database path.
 func (a admin) parse(fs *flag.FlagSet, args []string) (code int, stop bool) {
 	fs.SetOutput(io.Discard)
 	err := fs.Parse(args)
@@ -59,13 +100,22 @@ func (a admin) parse(fs *flag.FlagSet, args []string) (code int, stop bool) {
 	case fs.NArg() > 0:
 		return a.usageErr("takes no arguments beyond its flags"), true
 	}
-	return ExitOK, false
+	return a.checkDBPath(fs)
 }
 
 // flags returns a flag set for the command with the --db flag, and the path flag's value.
 func (a admin) flags() (*flag.FlagSet, *string) {
 	fs := flag.NewFlagSet(a.name, flag.ContinueOnError)
 	return fs, fs.String("db", "", "the database `path` (default $YH_DB_PATH, else /data/bus.db)")
+}
+
+// openDB is db.Open, and says so when that made a new database. It never names the path.
+func (a admin) openDB(path string) (*db.DB, error) {
+	d, err := db.Open(path)
+	if err == nil && d.New() {
+		a.say("%s: no database was there: made a new, empty one", a.name)
+	}
+	return d, err
 }
 
 // withDB opens the database and runs op on it, and turns what op returns into an exit code.
@@ -75,7 +125,7 @@ func (a admin) withDB(path string, mustExist bool, op func(*db.DB) error) int {
 		a.say("no database at the configured path (or it cannot be read); nothing was created")
 		return ExitFailed
 	}
-	d, err := db.Open(path)
+	d, err := a.openDB(path)
 	if err != nil {
 		a.say("%v", err)
 		return ExitStore
@@ -85,9 +135,13 @@ func (a admin) withDB(path string, mustExist bool, op func(*db.DB) error) int {
 }
 
 func (a admin) result(err error) int {
+	var ref refusal
 	switch {
 	case err == nil:
 		return ExitOK
+	case errors.As(err, &ref):
+		a.say("%v", ref)
+		return ExitFailed
 	case errors.Is(err, db.ErrStarterCap):
 		a.say("%d desk starters are already live; revoke one first (token revoke --name N)", maxLiveStarters)
 		return ExitFailed

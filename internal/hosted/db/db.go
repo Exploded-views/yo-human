@@ -40,10 +40,17 @@ func parseTime(s string) (time.Time, error) {
 
 // DB is the store. It is safe for concurrent use; writers are serialized by the database.
 type DB struct {
-	sql *sql.DB
+	sql  *sql.DB
+	made bool // see New
 }
 
 var _ bus.Store = (*DB)(nil)
+
+// New reports whether this open made the schema: the database held none, whether the file was
+// missing or empty. It is false after an upgrade of an older schema, and of two opens of one new
+// database at the same time it is true for one. Of two first opens at once of a brand-new file, one
+// can also fail with "database is locked".
+func (d *DB) New() bool { return d.made }
 
 // Open opens (creating if need be) the database at path and migrates it to the latest schema.
 // The parent directory must not be accessible to group or others: a missing one is created
@@ -67,12 +74,12 @@ func Open(path string) (*DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("db: open: %w", err)
 	}
-	d := &DB{sql: raw}
-	if err := migrate(context.Background(), raw); err != nil {
+	made, err := migrate(context.Background(), raw)
+	if err != nil {
 		_ = raw.Close()
 		return nil, err
 	}
-	return d, nil
+	return &DB{sql: raw, made: made}, nil
 }
 
 // dsn gives every pooled connection WAL, a 5 s busy timeout, foreign keys, and BEGIN IMMEDIATE.

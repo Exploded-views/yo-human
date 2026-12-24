@@ -9,6 +9,8 @@ import "time"
 type Node struct {
 	Name, Swarm                string
 	Created, LastUsed, Revoked time.Time
+	// Session is the session a session token is bound to; empty for a crew token.
+	Session string
 }
 
 // Starter is a desk starter's row (yhd_). It has no swarm.
@@ -49,5 +51,6 @@ const (
 type TokenRow struct {
 	Kind                       TokenKind
 	Name, Swarm, Shown         string
+	Session                    string // the registered session a session token is bound to; empty for a crew token
 	Created, LastUsed, Revoked time.Time
 }

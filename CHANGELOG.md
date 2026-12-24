@@ -7,6 +7,89 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Session tokens: `yo-human-hosted token create --session S [--name N]` mints a node token bound to
+  the registered session S, in S's crew; `token rotate --session S` revokes the live one and prints
+  a new one in one step; `token list` gains a SESSION column as its fourth, so the columns after it move
+  by one, for a script that cuts by position. With a session token, `send` and
+  `inbox` need no `--as` and no `YH_BUS_SESSION`: the CLI names no writer or reader and the bus
+  uses the token's session. An explicit empty `--as ""` is still refused. `token create` refuses a
+  flag that is given but empty, so an unset variable cannot turn a session token into a crew token.
+- Crew messages carry `writer_verified`: true when the writer's own session token sent the message,
+  false when the writer was only named, as in every message from before this version.
+- With a session token, only the session's own word changes a message's state. An `ack`, `nack`,
+  `blocked`, `done` or `revoke` that it relays for another author (`by` with `via`) is stored and
+  shown, and changes nothing. So a relay with its own session token cannot close a task for somebody
+  else. With a crew token, `by` decides as before.
+- A session whose registry row is gone (no command removes one, only a change by hand in the database)
+  loses its token on the next call, and registering it again revokes that token for good: mint a new
+  one.
+- `YH_CREW_SESSION_TOKENS` (`optional`, the default, or `required`). With `required`, the crew message
+  tools `send`, `inbox` and `thread` refuse a crew's shared token; the other node tools still take it.
+
+### Changed
+
+- The bus database moves to schema 9 the first time this version opens it: with `serve`, or with any
+  admin command, also one that only reads, such as `check` or `token list`. This is one way: an
+  earlier version refuses the upgraded database. So upgrade in this order:
+  1. Stop every older `serve`. One that keeps running does not notice the upgrade, and takes a
+     session token for a full crew token. Stop anything else that has the database open too, such as
+     Litestream.
+  2. Copy the database if you may want to go back: `bus.db` and, if it is there, `bus.db-wal`. A copy
+     made while `serve` runs can miss the newest messages. To go back:
+     - Stop `serve` and anything else that has the database open. Then run the new version's `token list`
+       and keep what it prints: its REVOKED column shows which tokens were revoked after the copy was
+       made. Do this now, not later: run on the copy, it upgrades the copy, and the earlier version
+       refuses it.
+     - Move `bus.db`, `bus.db-wal` and `bus.db-shm` of the new version to another folder, and put a copy
+       of your copy in their place. From here run only the earlier version.
+     - Before you start `serve`, revoke again every token on your list: it is live in the copy.
+     - Start the earlier `serve`, and only then whatever else you stopped, such as Litestream. This
+       `serve` knows no session tokens, so every session needs a crew token and its name (`--as` or
+       `YH_BUS_SESSION`) again. Everything that changed after the copy is lost, such as messages,
+       answers, approvals, tokens and registry rows, and a push that was waiting when the copy was made
+       can be sent a second time.
+  3. Run the new version. Then start again whatever else you stopped, such as Litestream. Only now mint
+     session tokens.
+- Every `yo-human-hosted` admin command now refuses an empty `--db` (exit 64). It used to mean
+  `$YH_DB_PATH`, else `/data/bus.db`: a script that passes `--db "$X"` with `X` unset must leave the
+  flag out for that.
+- `YH_WALLED_SWARMS` that is there but names no crew (empty, or only commas, blanks or quotes) stops
+  `serve` with exit 78. Empty used to be the documented default and meant that no crew is walled, so an
+  unset variable in a deployment could take the client wall away. If no crew is to be walled, leave the
+  setting out.
+- `YH_DB_PATH` that is there but empty stops `serve` and every admin command that would use it (exit
+  78). It used to mean `/data/bus.db`. A path of only blanks or quotes, in the setting or in `--db`,
+  counts as empty; it used to make a new, empty database under that name.
+- A database path with a quote or white space at an end is refused: in `YH_DB_PATH` with exit 78, in `--db`
+  with exit 64. Some tools keep the quotes of an environment file, and the bus then made a new, empty
+  database under an odd name, beside the real one. If your bus has run with such a path, its data of that
+  time is under the odd name. Do not just correct the setting, and never move a file over another one:
+  1. Find the odd files. For the setting `"/data/bus.db"` with the quotes kept, they are in the folder `"`
+     of the server's working directory: `data/bus.db"` and, if it is there, `data/bus.db"-wal`.
+  2. Stop `serve`. If that ends its container too, let it run, and see to it that nobody sends anything.
+  3. In a container, copy the odd files out now, before you deploy this version or restart anything. The
+     working directory is usually not on the volume, and a new container starts without them. Run the
+     earlier version's `check` on the copy: if it does not say `integrity: ok`, copy again. From here on
+     use this copy, and never move the files of a running server.
+  4. If there is a `bus.db`, `bus.db-wal` or `bus.db-shm` at the clean path too, there are two databases.
+     They cannot be merged. Look which one you want, for instance by the dates of the files and with the
+     earlier version's `check` and `registry list`, which take both paths in `--db`.
+  5. If you want the one with the odd name: see to it that neither `serve` nor a replication of the clean
+     path runs. A replica holds the other database from then on. Then move all files at the clean path
+     to another folder and keep them. Then move `data/bus.db"` to `/data/bus.db`, and
+     `data/bus.db"-wal` to `/data/bus.db-wal`.
+  6. Correct the setting and start `serve`. It must not say that it made a new database.
+- `YH_CREW_SESSION_TOKENS` that is there but empty stops `serve` (exit 78) and does not fall back to
+  `optional`.
+- `token revoke` refuses an empty `--name` (exit 64). Together with `--desk-all` or `--duet-all` it used
+  to be ignored, and every token of that kind was revoked.
+- At every start `serve` says how many crews are walled, the number only. `serve` and the admin commands
+  that can create a database say so when they made a new, empty one, also in an empty file that a start
+  left when it broke off. The line goes to stderr, so a first `token create` that succeeds is no longer
+  silent there.
+
 ## [v0.4.0] - 2026-12-24
 
 ### Added

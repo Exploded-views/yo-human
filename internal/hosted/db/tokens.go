@@ -13,6 +13,14 @@ import (
 // ErrStarterCap is returned when a desk starter is asked for and the cap of live ones is reached.
 var ErrStarterCap = errors.New("db: the desk starter cap is reached")
 
+// ErrSessionHasToken marks a bus.ErrConflict from InsertSessionNode whose cause is that the session
+// already has a live session token, as against the token name being taken.
+var ErrSessionHasToken = errors.New("db: the session already has a live token")
+
+// ErrSessionUnregistered marks a bus.ErrNotFound from RotateSessionNode whose cause is that the
+// session has no registry row.
+var ErrSessionUnregistered = errors.New("db: the session is not registered")
+
 // The credential lookups below are by hash only, and they return revoked rows too: whether a
 // row still counts is the verifier's call. None takes a token.
 
@@ -21,8 +29,8 @@ func (d *DB) NodeByHash(h string) (bus.Node, bool, error) {
 	var n bus.Node
 	var created, used, revoked string
 	err := d.sql.QueryRowContext(context.Background(),
-		`SELECT name, swarm, created, last_used, revoked FROM tokens WHERE hash = ? AND kind = 'node'`, h).
-		Scan(&n.Name, &n.Swarm, &created, &used, &revoked)
+		`SELECT name, swarm, session, created, last_used, revoked FROM tokens WHERE hash = ? AND kind = 'node'`, h).
+		Scan(&n.Name, &n.Swarm, &n.Session, &created, &used, &revoked)
 	if errors.Is(err, sql.ErrNoRows) {
 		return bus.Node{}, false, nil
 	}
@@ -33,6 +41,105 @@ func (d *DB) NodeByHash(h string) (bus.Node, bool, error) {
 		return bus.Node{}, false, fmt.Errorf("db: node by hash: %w", err)
 	}
 	return n, true, nil
+}
+
+// RegisteredSession is the registry row a session token is bound to.
+func (d *DB) RegisteredSession(session string) (bus.Registered, bool, error) {
+	return registeredBy(context.Background(), d.sql, bySession, session)
+}
+
+// InsertSessionNode inserts a node token bound to session, its swarm being the session's crew read
+// from crew_registry in the same transaction. An unregistered session is bus.ErrNotFound; a second
+// live token for the session, or a live name taken, is bus.ErrConflict (wrapped).
+func (d *DB) InsertSessionNode(name, session, shown, hash string, at time.Time) error {
+	ctx := context.Background()
+	tx, err := d.sql.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("db: insert session token: %w", err)
+	}
+	row, found, err := registeredBy(ctx, tx, bySession, session)
+	if err == nil && !found {
+		err = fmt.Errorf("db: insert session token: session is not registered: %w", bus.ErrNotFound)
+	}
+	if err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO tokens (name, kind, swarm, shown, hash, created, session) VALUES (?, 'node', ?, ?, ?, ?, ?)`,
+		name, row.Crew, shown, hash, fmtTime(at), session); err != nil {
+		if IsConflict(err) {
+			// Which index refused? A live token for the session, or the name. A failed lookup
+			// leaves live at 0, which reads as the name being taken.
+			var live int
+			_ = tx.QueryRowContext(ctx,
+				`SELECT count(*) FROM tokens WHERE session = ? AND kind = 'node' AND revoked = ''`, session).Scan(&live)
+			_ = tx.Rollback()
+			if live > 0 {
+				return fmt.Errorf("db: insert session token: %w: %w: %w", ErrSessionHasToken, bus.ErrConflict, err)
+			}
+			return fmt.Errorf("db: insert session token: %w: %w", bus.ErrConflict, err)
+		}
+		_ = tx.Rollback()
+		return fmt.Errorf("db: insert session token: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("db: insert session token: %w", err)
+	}
+	return nil
+}
+
+// RotateSessionNode is, in one transaction, the revocation of session's live token (its name is
+// revoked) and the insertion of a new session token for the session under the same name, its swarm
+// being the crew the registry names now. Both refusals are bus.ErrNotFound and change nothing: a
+// session with no registry row also wraps ErrSessionUnregistered (reported even when it has no live
+// token either), and without that sentinel the registered session has no live token.
+func (d *DB) RotateSessionNode(session, shown, hash string, at time.Time) (revoked string, err error) {
+	ctx := context.Background()
+	tx, err := d.sql.BeginTx(ctx, nil)
+	if err != nil {
+		return "", fmt.Errorf("db: rotate session token: %w", err)
+	}
+	revoked, err = rotateIn(ctx, tx, session, shown, hash, at)
+	if err != nil {
+		_ = tx.Rollback()
+		return "", err
+	}
+	if err := tx.Commit(); err != nil {
+		return "", fmt.Errorf("db: rotate session token: %w", err)
+	}
+	return revoked, nil
+}
+
+// rotateIn does RotateSessionNode's work inside tx: it reads the session's registry row, finds the
+// live token, revokes it and inserts its replacement under the same name, for the row's crew.
+func rotateIn(ctx context.Context, tx *sql.Tx, session, shown, hash string, at time.Time) (string, error) {
+	row, found, err := registeredBy(ctx, tx, bySession, session)
+	if err != nil {
+		return "", fmt.Errorf("db: rotate session token: %w", err)
+	}
+	if !found {
+		return "", fmt.Errorf("db: rotate session token: %w: %w", ErrSessionUnregistered, bus.ErrNotFound)
+	}
+	var name string
+	err = tx.QueryRowContext(ctx,
+		`SELECT name FROM tokens WHERE session = ? AND kind = 'node' AND revoked = ''`, session).Scan(&name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", fmt.Errorf("db: rotate session token: no live token: %w", bus.ErrNotFound)
+	}
+	if err == nil {
+		_, err = tx.ExecContext(ctx,
+			`UPDATE tokens SET revoked = ? WHERE name = ? AND kind = 'node' AND revoked = ''`, fmtTime(at), name)
+	}
+	if err == nil {
+		_, err = tx.ExecContext(ctx,
+			`INSERT INTO tokens (name, kind, swarm, shown, hash, created, session) VALUES (?, 'node', ?, ?, ?, ?, ?)`,
+			name, row.Crew, shown, hash, fmtTime(at), session)
+	}
+	if err != nil {
+		return "", fmt.Errorf("db: rotate session token: %w", err)
+	}
+	return name, nil
 }
 
 // StarterByHash returns the desk starter with hash h.
@@ -152,7 +259,7 @@ func (d *DB) InsertDesk(hash string, at time.Time) error {
 // characters of its token and never its hash.
 func (d *DB) ListTokens() ([]bus.TokenRow, error) {
 	rows, err := d.sql.QueryContext(context.Background(),
-		`SELECT kind, name, swarm, shown, created, last_used, revoked FROM tokens ORDER BY created, name`)
+		`SELECT kind, name, swarm, session, shown, created, last_used, revoked FROM tokens ORDER BY created, name`)
 	if err != nil {
 		return nil, fmt.Errorf("db: list tokens: %w", err)
 	}
@@ -161,7 +268,7 @@ func (d *DB) ListTokens() ([]bus.TokenRow, error) {
 	for rows.Next() {
 		var r bus.TokenRow
 		var kind, created, used, revoked string
-		if err := rows.Scan(&kind, &r.Name, &r.Swarm, &r.Shown, &created, &used, &revoked); err != nil {
+		if err := rows.Scan(&kind, &r.Name, &r.Swarm, &r.Session, &r.Shown, &created, &used, &revoked); err != nil {
 			return nil, fmt.Errorf("db: list tokens: %w", err)
 		}
 		r.Kind = bus.TokenKind(kind)

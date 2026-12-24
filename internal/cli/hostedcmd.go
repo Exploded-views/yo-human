@@ -56,6 +56,8 @@ type hostedCall struct {
 	tool string
 	args map[string]any
 	base time.Duration
+	// sessionFlags is set for send and inbox, the verbs that read --as and YH_BUS_SESSION.
+	sessionFlags bool
 }
 
 type hostedParser func(e *env, args []string) (hostedCall, error)

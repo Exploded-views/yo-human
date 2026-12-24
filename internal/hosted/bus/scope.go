@@ -42,6 +42,9 @@ func (b *Bus) isWalled(swarm string) bool {
 	return ok
 }
 
+// WalledCrews is how many crews this bus holds behind the client wall. It gives no names.
+func (b *Bus) WalledCrews() int { return len(b.walled) }
+
 // checkSwarmContent is the one place a swarm's content rules run for a post, once, before
 // anything is stored. For a walled swarm, Duet's post may only be go or hold, and a node's is
 // typed lines (CheckWalledDraft); any other swarm is unchecked.

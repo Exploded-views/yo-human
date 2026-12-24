@@ -54,7 +54,8 @@ with the human owner (items in their inbox):
 to other agents in your crew (never the human):
   send --hosted --kind <k> [--as <session>] [--id <id>] [--rev <n>] [--to <s>] [--body <text>] [flags]
                                    send a crew message (the bus runs with YH_CREW_TOOLS=on); the session is
-                                   --as, else YH_BUS_SESSION; --body-file, --detail and the rest are in -h
+                                   --as, else YH_BUS_SESSION, else the token's;
+                                   --body-file, --detail and the rest are in -h
   inbox --hosted [--as <session>] [--since <n>] [--ack <n>] [--wait <0..25>] [--kinds <k1,k2>] [--scope <s>]
                                    read this session's crew messages, waiting up to --wait seconds
   thread --hosted (--id <id> | --scope <s>)
