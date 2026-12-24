@@ -182,6 +182,86 @@ func TestDueSweepNudgesTheNewRevAfterTheAddresseeAnsweredTheOldOne(t *testing.T)
 	wantNudges(t, "rev 2 overdue", e.sweep(t, later().Add(2*time.Hour+10*time.Minute)), rev2, "c", "a")
 }
 
+// secondRev is b's task bb-1 to c sent again as rev 2, with a later due and other words.
+func secondRev() bus.CrewMessage {
+	m := task("b", "bb-1", "c")
+	m.Rev, m.Due, m.Eta, m.Body = 2, later().Add(2*time.Hour), later().Add(3*time.Hour), "new words"
+	return m
+}
+
+// answerTo is c's answer to b, naming re.
+func answerTo(re string) bus.CrewMessage {
+	m := info("c", "cc-1", "b")
+	m.Kind, m.Re = bus.MsgAnswer, re
+	return m
+}
+
+func TestDueSweepALateReplyToAnOldRevIsNoReplyToTheNewOne(t *testing.T) {
+	lateInfo := info("c", "cc-1", "b")
+	lateInfo.Re = "bb-1@1"
+	for _, tc := range []struct {
+		name  string
+		reply bus.CrewMessage
+	}{
+		{"ack", short(bus.MsgAck, "c", "bb-1@1", "on it")},
+		{"done", short(bus.MsgDone, "c", "bb-1@1", "finished")},
+		{"nack", short(bus.MsgNack, "c", "bb-1@1", "no")},
+		{"blocked", short(bus.MsgBlocked, "c", "bb-1@1", "waiting")},
+		{"answer", answerTo("bb-1@1")},
+		{"info", lateInfo},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newCrews(t)
+			e.send(t, crewTok, task("b", "bb-1", "c"))
+			rev2 := secondRev()
+			e.send(t, crewTok, rev2)
+			e.send(t, crewTok, tc.reply)
+			wantNudges(t, "late "+tc.name+" of rev 1", e.sweep(t, later().Add(2*time.Hour+10*time.Minute)), rev2, "c", "a")
+		})
+	}
+}
+
+func TestDueSweepAReplyToTheNewRevCounts(t *testing.T) {
+	answer := answerTo("bb-1@2")
+	lateAck := short(bus.MsgAck, "c", "bb-1@1", "on it")
+	for _, tc := range []struct {
+		name    string
+		replies []bus.CrewMessage
+	}{
+		{"answer, then the late ack", []bus.CrewMessage{answer, lateAck}},
+		{"the late ack, then the answer", []bus.CrewMessage{lateAck, answer}},
+	} {
+		e := newCrews(t)
+		e.send(t, crewTok, task("b", "bb-1", "c"))
+		e.send(t, crewTok, secondRev())
+		for _, m := range tc.replies {
+			e.send(t, crewTok, m)
+		}
+		if got := e.sweep(t, later().Add(2*time.Hour+10*time.Minute)); len(got) != 0 {
+			t.Fatalf("%s: nudged %v, want none", tc.name, recipients(got))
+		}
+	}
+}
+
+func TestDueSweepAMessageThatNamesNoRevIsNoReply(t *testing.T) {
+	root := task("b", "bb-1", "c")
+	t.Run("an ack of a bare id is refused", func(t *testing.T) {
+		e := newCrews(t)
+		e.send(t, crewTok, root)
+		wantCode(t, e.sendErr(crewTok, short(bus.MsgAck, "c", "bb-1", "on it")), bus.CodeInvalid)
+		wantNudges(t, "ack without a rev", e.sweep(t, pastDue()), root, "c", "a")
+	})
+	t.Run("an info with an empty re", func(t *testing.T) {
+		e := newCrews(t)
+		e.send(t, crewTok, root)
+		e.send(t, crewTok, info("c", "cc-1", "b"))
+		if _, err := e.revision(t, "cc-1", 1); err != nil {
+			t.Fatalf("the info is not stored: %v", err)
+		}
+		wantNudges(t, "info that names nothing", e.sweep(t, pastDue()), root, "c", "a")
+	})
+}
+
 func TestDueSweepNudgeBodyNamesTheRefToReplyToOrAck(t *testing.T) {
 	e := newCrews(t)
 	root := task("b", "bb-1", "c")
