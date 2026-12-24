@@ -111,18 +111,33 @@ func TestInboxCrewTokenRefusedWhenRequired(t *testing.T) {
 	forbidden(t, err, "token")
 }
 
-func TestThreadOpenToCrewTokenWhenRequired(t *testing.T) {
+func TestThreadCrewTokenRefusedWhenRequired(t *testing.T) {
 	e := newCrews(t)
 	e.send(t, tokA, info("a", "aa-1", "b"))
 	e.send(t, crewTok, info("b", "bb-1", "a"))
 	b := e.required()
-	for id, want := range map[string]bool{"aa-1": true, "bb-1": false} {
-		th, err := b.Threads(context.Background(), crewTok, id, "")
+	ctx := context.Background()
+	sent := map[string]bool{"aa-1": true, "bb-1": false}
+	for id, want := range sent {
+		_, err := b.Threads(ctx, crewTok, id, "")
+		forbidden(t, err, "token")
+		th, err := b.Threads(ctx, tokA, id, "")
 		if err != nil || len(th) != 1 {
-			t.Fatalf("Threads(%s) with a crew token in required mode: %d threads, err %v", id, len(th), err)
+			t.Fatalf("Threads(%s) with a session token in required mode: %d threads, err %v", id, len(th), err)
 		}
 		if th[0].Root.WriterVerified != want {
 			t.Errorf("root %s WriterVerified = %v, want %v", id, th[0].Root.WriterVerified, want)
+		}
+	}
+	_, err := b.Threads(ctx, crewTok, "", "repo#1")
+	forbidden(t, err, "token")
+	th, err := b.Threads(ctx, tokA, "", "repo#1")
+	if err != nil || len(th) != len(sent) {
+		t.Fatalf("Threads by scope with a session token in required mode: %d threads, err %v", len(th), err)
+	}
+	for _, one := range th {
+		if want := sent[one.Root.ID]; one.Root.WriterVerified != want {
+			t.Errorf("by scope: root %s WriterVerified = %v, want %v", one.Root.ID, one.Root.WriterVerified, want)
 		}
 	}
 }
