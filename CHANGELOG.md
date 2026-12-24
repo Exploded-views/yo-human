@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [v0.4.0] - 2026-12-20
+## [v0.4.0] - 2026-12-24
 
 ### Added
 
@@ -66,6 +66,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   warns once for each stored entry whose non-empty value is shorter than 12 bytes, on stderr or in the `--json`
   `warnings` list. The warning names the entry, never its value or its length. A short entry that is
   a real secret should be rotated to a long random value.
+- Hosted mode: the first v0.4.0 command that opens the hosted bus's database upgrades it for good
+  (from v0.3.0, schema 2 to 8), and v0.3.0 then refuses it. Before you upgrade, stop `serve` and copy
+  `bus.db`, and `bus.db-wal` if it is there. That copy is the only way back.
 - Hosted MCP contract (`docs/hosted/mcp-contract.md`): documents version 2 of the result shape, which
   adds the error codes `too_many` and `no_allow`. Results stay `"v": 1` until the code that returns
   those two ships (`prefix_not_writer` and `reserved_by` already ship at version 1 with the crew
