@@ -66,6 +66,7 @@ func runServe(args []string, env func(string) string, stdout, stderr io.Writer) 
 	// land. Until then Duet cannot connect and no approval is on the policy.
 	var k kicker
 	b := bus.New(d, now, busLimits(cfg, &k))
+	a.say("serve: walled crews: %d", b.WalledCrews()) // the number only: a crew's name is never printed
 	h := web.New(b, auth.NewVerifier(d, now, cfg.DeskTTL),
 		webConfig(cfg, slog.New(slog.NewTextHandler(stderr, nil))), nil)
 	ctx, stop := notifyContext()

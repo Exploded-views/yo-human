@@ -261,6 +261,10 @@ func browserOrigin(s string) bool {
 }
 
 func (l *loader) walled() []string {
+	if namesNobody(l.env("YH_WALLED_SWARMS")) {
+		l.fail("YH_WALLED_SWARMS", "names no crew: write the walled crews, or leave the setting out when no crew is to be walled")
+		return nil
+	}
 	names := l.list("YH_WALLED_SWARMS", "")
 	for _, n := range names {
 		if !bus.ValidSwarm(n) {
