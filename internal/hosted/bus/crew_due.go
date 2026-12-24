@@ -17,11 +17,11 @@ const MaxDueAge = 24 * time.Hour
 
 // DueSweep nudges the sessions waiting on a task or ask whose due passed, once per rev and
 // recipient. A root counts when its due plus grace is before at, it is still open, and its
-// addressee has sent nothing naming it since. An answer another session relayed for the addressee
-// with a session token is not the addressee's. The nudges go to the addressee and the crew's
-// leads, and, when the addressee is itself a lead, to the root's author (by). All of one sweep is one
-// transaction; each nudge is an info line written by "watcher". It returns the nudges stored,
-// oldest first.
+// addressee has sent nothing naming its current rev. An answer another session relayed for the
+// addressee with a session token is not the addressee's. The nudges go to the addressee and the
+// crew's leads, and, when the addressee is itself a lead, to the root's author (by). All of one
+// sweep is one transaction; each nudge is an info line written by "watcher". It returns the nudges
+// stored, oldest first.
 func (b *Bus) DueSweep(ctx context.Context, at time.Time, grace time.Duration) ([]CrewMessage, error) {
 	var sent []CrewMessage
 	err := b.s.Tx(ctx, func(x Tx) error {
@@ -79,7 +79,7 @@ func nudgeRoot(x Tx, root CrewMessage, at time.Time) ([]CrewMessage, error) {
 // nudgeRecipients lists who an overdue root owes a nudge, in order: none when its addressee has
 // replied. CrewOverdue returns only open roots, so no state check is needed here.
 func nudgeRecipients(x Tx, root CrewMessage) ([]string, error) {
-	replied, err := x.CrewRepliedBy(root.Crew, root.ID, root.To, root.Seq)
+	replied, err := x.CrewRepliedBy(root.Crew, root.ID, root.Rev, root.To)
 	if err != nil || replied {
 		return nil, err
 	}

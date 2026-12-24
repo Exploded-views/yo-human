@@ -2,6 +2,7 @@ package db
 
 import (
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/Exploded-views/yo-human/internal/hosted/bus"
@@ -29,12 +30,14 @@ func (x *txn) CrewOverdue(before, notBefore time.Time) ([]bus.CrewMessage, error
 }
 
 // CrewRepliedBy reports whether author (the by_name column, not the relaying writer) sent any
-// message naming the root id in re after seq. A message a session token sent for another author
-// does not count.
-func (x *txn) CrewRepliedBy(crew, id, author string, afterSeq int64) (bool, error) {
+// message naming that very rev of the root id, id@rev, in re. A message a session token sent for
+// another author does not count.
+func (x *txn) CrewRepliedBy(crew, id string, rev int, author string) (bool, error) {
 	var n int
-	err := x.tx.QueryRowContext(x.ctx, `SELECT COUNT(*) FROM crew_messages WHERE crew = ? AND re_id = ? AND by_name = ?
-		AND (writer = by_name OR writer_auth <> 'token') AND seq > ?`, crew, id, author, afterSeq).Scan(&n)
+	// re_id is in the index crew_messages_by_re; re then picks the rev.
+	err := x.tx.QueryRowContext(x.ctx, `SELECT COUNT(*) FROM crew_messages WHERE crew = ? AND re_id = ? AND re = ?
+		AND by_name = ? AND (writer = by_name OR writer_auth <> 'token')`,
+		crew, id, id+"@"+strconv.Itoa(rev), author).Scan(&n)
 	if err != nil {
 		return false, fmt.Errorf("db: crew replied by: %w", err)
 	}

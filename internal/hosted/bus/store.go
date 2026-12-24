@@ -92,7 +92,7 @@ type Tx interface {
 	// carries. CrewLatest is the highest rev of a root and CrewAt one rev of it. CrewLatestShort
 	// is the newest short message with the key (writer, kind, re). CrewSetState rewrites only a
 	// root's derived state. CrewInbox lists a reader's messages (addressed to it, or naming a root
-	// it wrote in re) after a seq, oldest first, never ones it wrote itself, looking at no more than
+	// it wrote in re, except the due watcher's lines to others) after a seq, oldest first, never ones it wrote itself, looking at no more than
 	// Scan of the crew's messages (InboxPage says how far it got). CrewReplies lists the messages
 	// naming root id in re, oldest first; CrewReplyCount counts them. CrewByScope lists the latest rev of the roots
 	// with a scope, newest first. CrewLastSeq is the crew's newest seq, 0 for none. CrewCursor is a
@@ -114,13 +114,13 @@ type Tx interface {
 	// The due watcher (DueSweep). CrewOverdue lists, across all crews, the latest rev of each
 	// task or ask root that is open, has a due from notBefore (inclusive) up to before (exclusive),
 	// does not need the owner and is not addressed to its own author (by), oldest seq first.
-	// CrewRepliedBy says whether author (by, not the relaying writer) sent any message naming the
-	// root id in re after seq. A message a session token sent for another author does not count.
-	// CrewLeads lists the crew's lead sessions,
+	// CrewRepliedBy says whether author (by, not the relaying writer) sent any message naming that
+	// very rev of the root id, id@rev, in re. A message a session token sent for another author does
+	// not count. CrewLeads lists the crew's lead sessions,
 	// sorted. CrewDueNudge records one nudge per (id, rev, recipient) and returns its number n;
 	// fresh is false, with no error, when that nudge was already recorded.
 	CrewOverdue(before, notBefore time.Time) ([]CrewMessage, error)
-	CrewRepliedBy(crew, id, author string, afterSeq int64) (bool, error)
+	CrewRepliedBy(crew, id string, rev int, author string) (bool, error)
 	CrewLeads(crew string) ([]string, error)
 	CrewDueNudge(crew, id string, rev int, recipient string, at time.Time) (n int64, fresh bool, err error)
 }

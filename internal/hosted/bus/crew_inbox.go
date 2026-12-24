@@ -7,8 +7,8 @@ import (
 )
 
 // CrewInbox reads a session's direct lane: the messages addressed to the reader, and the replies
-// in threads the reader wrote (messages naming one of its roots in re), never the reader's own,
-// after the cursor, oldest first, at most MaxInbox. The cursor is Since when it is set, else the
+// in threads the reader wrote (messages naming one of its roots in re, except the due watcher's
+// lines to others), never the reader's own, after the cursor, oldest first, at most MaxInbox. The cursor is Since when it is set, else the
 // reader's stored cursor. Reading moves nothing: only Ack moves the stored cursor, to the seq
 // given (never lower, never past the crew's newest). A read looks at no more than MaxInboxScan of
 // the crew's messages, those it skips included, and a capped scan ends the call at once, wait or no

@@ -16,11 +16,11 @@ func (t *faultyTx) CrewOverdue(before, notBefore time.Time) ([]bus.CrewMessage, 
 	return t.Tx.CrewOverdue(before, notBefore)
 }
 
-func (t *faultyTx) CrewRepliedBy(c, id, w string, after int64) (bool, error) {
+func (t *faultyTx) CrewRepliedBy(c, id string, rev int, w string) (bool, error) {
 	if err := t.hit("CrewRepliedBy"); err != nil {
 		return false, err
 	}
-	return t.Tx.CrewRepliedBy(c, id, w, after)
+	return t.Tx.CrewRepliedBy(c, id, rev, w)
 }
 
 func (t *faultyTx) CrewLeads(c string) ([]string, error) {

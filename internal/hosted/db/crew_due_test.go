@@ -86,32 +86,39 @@ func TestCrewOverdueSkipsALineToItsOwnAuthorNotItsWriter(t *testing.T) {
 	})
 }
 
-func TestCrewRepliedByNeedsALaterMessageFromTheWriterNamingTheRoot(t *testing.T) {
+func TestCrewRepliedByNeedsAMessageFromTheAuthorNamingTheRev(t *testing.T) {
 	d, _ := openTemp(t)
-	put(t, d, dueRoot("crew", "a", "aa-1", 1, nil)) // seq 1
+	put(t, d, dueRoot("crew", "a", "aa-1", 1, nil))
 	reply := func(writer, re string) {
 		m := cmsg("crew", writer, "", 0, bus.MsgAck)
 		m.Re = re
 		put(t, d, m)
 	}
-	reply("b", "aa-1@1") // seq 2: b replies
-	reply("c", "aa-1@1") // seq 3: c replies
-	reply("b", "aa-2@1") // seq 4: b replies to another root
+	reply("b", "aa-1@1")
+	reply("c", "aa-1@1")
+	reply("b", "aa-2@1") // another root
+	reply("d", "aa-1@2")
+	reply("e", "aa-1@11")
 	tx(t, d, func(x bus.Tx) error {
 		for _, c := range []struct {
-			name, crew, id, writer string
-			after                  int64
-			want                   bool
+			name, crew, id string
+			rev            int
+			writer         string
+			want           bool
 		}{
-			{"a reply after the root", "crew", "aa-1", "b", 1, true},
-			{"another writer's reply", "crew", "aa-1", "c", 1, true},
-			{"a reply at afterSeq", "crew", "aa-1", "b", 2, false},
-			{"a reply before afterSeq", "crew", "aa-1", "b", 3, false},
-			{"a writer that never replied", "crew", "aa-1", "z", 0, false},
-			{"a reply to another root", "crew", "aa-3", "b", 0, false},
-			{"another crew", "other", "aa-1", "b", 0, false},
+			{"a reply to the rev", "crew", "aa-1", 1, "b", true},
+			{"another writer's reply", "crew", "aa-1", 1, "c", true},
+			{"a reply to rev 1 asked for rev 2", "crew", "aa-1", 2, "b", false},
+			{"a reply to rev 2 asked for rev 2", "crew", "aa-1", 2, "d", true},
+			{"a reply to rev 2 asked for rev 1", "crew", "aa-1", 1, "d", false},
+			{"a reply to rev 1 asked for rev 11", "crew", "aa-1", 11, "b", false},
+			{"a reply to rev 11 asked for rev 11", "crew", "aa-1", 11, "e", true},
+			{"a reply to rev 11 asked for rev 1", "crew", "aa-1", 1, "e", false},
+			{"a writer that never replied", "crew", "aa-1", 1, "z", false},
+			{"a reply to another root", "crew", "aa-3", 1, "b", false},
+			{"another crew", "other", "aa-1", 1, "b", false},
 		} {
-			got, err := x.CrewRepliedBy(c.crew, c.id, c.writer, c.after)
+			got, err := x.CrewRepliedBy(c.crew, c.id, c.rev, c.writer)
 			eqs(t, c.name, []any{got, err}, []any{c.want, nil})
 		}
 		return nil
@@ -167,7 +174,7 @@ func TestCrewRepliedByMatchesTheAuthorNotTheRelayingWriter(t *testing.T) {
 			{"the writer who relayed another's reply", "aa-2", "c", false},
 			{"the author of the reply a writer relayed", "aa-2", "x", true},
 		} {
-			got, err := x.CrewRepliedBy("crew", c.id, c.who, 0)
+			got, err := x.CrewRepliedBy("crew", c.id, 1, c.who)
 			eqs(t, c.name, []any{got, err}, []any{c.want, nil})
 		}
 		return nil
@@ -188,9 +195,9 @@ func TestCrewRepliedByIgnoresAProvenWritersRelay(t *testing.T) {
 	proven("r", "c", "r", "aa-1@1") // r relays c's reply
 	proven("c", "c", "", "aa-2@1")  // c replies itself
 	tx(t, d, func(x bus.Tx) error {
-		got, err := x.CrewRepliedBy("crew", "aa-1", "c", 0)
+		got, err := x.CrewRepliedBy("crew", "aa-1", 1, "c")
 		eqs(t, "a reply a proven writer relayed", []any{got, err}, []any{false, nil})
-		got, err = x.CrewRepliedBy("crew", "aa-2", "c", 0)
+		got, err = x.CrewRepliedBy("crew", "aa-2", 1, "c")
 		eqs(t, "a proven writer's own reply", []any{got, err}, []any{true, nil})
 		return nil
 	})
@@ -244,7 +251,7 @@ func TestCrewDueQueriesReportStoreFailures(t *testing.T) {
 	rawExec(t, path, "DROP TABLE crew_due_nudges", "DROP TABLE crew_registry", "DROP TABLE crew_messages")
 	calls := map[string]func(x bus.Tx) error{
 		"CrewOverdue":   func(x bus.Tx) error { _, err := x.CrewOverdue(dueCutoff, time.Time{}); return err },
-		"CrewRepliedBy": func(x bus.Tx) error { _, err := x.CrewRepliedBy("crew", "aa-1", "b", 0); return err },
+		"CrewRepliedBy": func(x bus.Tx) error { _, err := x.CrewRepliedBy("crew", "aa-1", 1, "b"); return err },
 		"CrewLeads":     func(x bus.Tx) error { _, err := x.CrewLeads("crew"); return err },
 		"CrewDueNudge":  func(x bus.Tx) error { _, _, err := x.CrewDueNudge("crew", "aa-1", 1, "b", t0); return err },
 	}

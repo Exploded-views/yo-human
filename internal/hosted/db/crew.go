@@ -127,7 +127,7 @@ func inboxArgs(q bus.InboxRead, bound int64) []any {
 }
 
 // CrewInbox lists the messages addressed to the reader, or naming a root the reader wrote in re,
-// after a seq, oldest first, never the reader's own. It looks at no more than q.Scan of the crew's
+// except the due watcher's lines to others, after a seq, oldest first, never the reader's own. It looks at no more than q.Scan of the crew's
 // messages, so a reader with nothing in a long history does not scan it all: Through is the last
 // seq looked at (or, with a full page, the last match), and Capped says the cap ended the look.
 func (x *txn) CrewInbox(q bus.InboxRead) (bus.InboxPage, error) {
