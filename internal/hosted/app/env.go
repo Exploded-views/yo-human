@@ -32,6 +32,26 @@ func namesNobody(raw string) bool {
 // emptyDBPathWhy is what is wrong with a YH_DB_PATH that is set but empty.
 const emptyDBPathWhy = "is set but empty: write a path, or leave the setting out for /data/bus.db"
 
+// pathFault is what is wrong with how a database path is written, or "": such a path would name
+// another file than the one meant. It never repeats the path.
+func pathFault(p string) string {
+	if strings.TrimSpace(p) != p {
+		return "the path has white space at an end: take it away"
+	}
+	if len(p) > 1 && (p[0] == '"' || p[0] == '\'') && p[len(p)-1] == p[0] {
+		return "the path has quotes round it: take them away"
+	}
+	return ""
+}
+
+// dbSettingFault is what is wrong with the YH_DB_PATH that Env returned, or "".
+func dbSettingFault(v string) string {
+	if v == emptySetting {
+		return emptyDBPathWhy
+	}
+	return pathFault(v)
+}
+
 // dbPath is the database path: the --db flag, else YH_DB_PATH, else /data/bus.db. A YH_DB_PATH
 // that is set but empty gives "", which opens nothing.
 func dbPath(env func(string) string, flagValue string) string {
@@ -48,10 +68,11 @@ func dbPath(env func(string) string, flagValue string) string {
 	}
 }
 
-// databasePath is the configured database path, refusing a YH_DB_PATH that is set but empty.
+// databasePath is the configured database path, refusing a YH_DB_PATH that is set but empty or
+// badly written.
 func (l *loader) databasePath() string {
-	if l.env("YH_DB_PATH") == emptySetting {
-		l.fail("YH_DB_PATH", emptyDBPathWhy)
+	if why := dbSettingFault(l.env("YH_DB_PATH")); why != "" {
+		l.fail("YH_DB_PATH", why)
 	}
 	return dbPath(l.env, "")
 }

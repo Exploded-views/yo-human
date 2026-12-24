@@ -193,3 +193,201 @@ FAIL
 FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	16.489s
 FAIL
 exit=1
+
+== 5. The review round: quotes round a path or white space at an end, and an empty database file. The test of the program's own entry passes already.
+
+$ go test -count=1 -run 'OfAnEmptyFile|IsNotCalledNew|Padded|OfOtherWhiteSpace' ./internal/hosted/app
+--- FAIL: TestACreatingCommandSaysItMadeADatabaseOfAnEmptyFile (0.01s)
+    new_database_test.go:33: on an empty file: exit 0, stderr "", want exit 0 and the one line
+--- FAIL: TestServeSaysItMadeADatabaseOfAnEmptyFile (0.02s)
+    new_database_test.go:50: start 1: stderr "yo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" says it made a database 0 times, want 1
+--- FAIL: TestServeRefusesAPaddedDatabasePathSetting (0.12s)
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"'zq7.db'" (0.01s)
+        padded_path_test.go:52: exit 0 after 1 Serve calls, want exit 78 and no call
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "YH_DB_PATH"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "quotes"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "take"
+        padded_path_test.go:55: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"\"zq7.db\"" (0.01s)
+        padded_path_test.go:52: exit 0 after 1 Serve calls, want exit 78 and no call
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "YH_DB_PATH"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "quotes"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "take"
+        padded_path_test.go:55: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"_zq7.db" (0.01s)
+        padded_path_test.go:52: exit 0 after 1 Serve calls, want exit 78 and no call
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "YH_DB_PATH"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "white space"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "take"
+        padded_path_test.go:55: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"zq7.db_" (0.01s)
+        padded_path_test.go:52: exit 0 after 1 Serve calls, want exit 78 and no call
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "YH_DB_PATH"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "white space"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "take"
+        padded_path_test.go:55: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"\tzq7.db" (0.01s)
+        padded_path_test.go:52: exit 0 after 1 Serve calls, want exit 78 and no call
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "YH_DB_PATH"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "white space"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "take"
+        padded_path_test.go:55: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"zq7.db\t" (0.01s)
+        padded_path_test.go:52: exit 0 after 1 Serve calls, want exit 78 and no call
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "YH_DB_PATH"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "white space"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "take"
+        padded_path_test.go:55: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"zq7.db\n" (0.01s)
+        padded_path_test.go:52: exit 0 after 1 Serve calls, want exit 78 and no call
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "YH_DB_PATH"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "white space"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "take"
+        padded_path_test.go:55: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"zq7.db\r\n" (0.01s)
+        padded_path_test.go:52: exit 0 after 1 Serve calls, want exit 78 and no call
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "YH_DB_PATH"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "white space"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "take"
+        padded_path_test.go:55: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"\u00a0zq7.db" (0.01s)
+        padded_path_test.go:52: exit 0 after 1 Serve calls, want exit 78 and no call
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "YH_DB_PATH"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "white space"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "take"
+        padded_path_test.go:55: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"zq7.db\u3000" (0.01s)
+        padded_path_test.go:52: exit 0 after 1 Serve calls, want exit 78 and no call
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "YH_DB_PATH"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "white space"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "take"
+        padded_path_test.go:55: the working folder holds 1 files, err <nil>, want none
+--- FAIL: TestAnAdminCommandRefusesAPaddedDatabasePathSetting (0.07s)
+    --- FAIL: TestAnAdminCommandRefusesAPaddedDatabasePathSetting/"'zq7.db'" (0.01s)
+        padded_path_test.go:68: exit 0, 57 bytes of stdout, want exit 78 and none
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "YH_DB_PATH"
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "quotes"
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "take"
+        padded_path_test.go:71: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestAnAdminCommandRefusesAPaddedDatabasePathSetting/"\"zq7.db\"" (0.01s)
+        padded_path_test.go:68: exit 0, 57 bytes of stdout, want exit 78 and none
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "YH_DB_PATH"
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "quotes"
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "take"
+        padded_path_test.go:71: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestAnAdminCommandRefusesAPaddedDatabasePathSetting/"_zq7.db" (0.01s)
+        padded_path_test.go:68: exit 0, 57 bytes of stdout, want exit 78 and none
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "YH_DB_PATH"
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "white space"
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "take"
+        padded_path_test.go:71: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestAnAdminCommandRefusesAPaddedDatabasePathSetting/"zq7.db_" (0.01s)
+        padded_path_test.go:68: exit 0, 57 bytes of stdout, want exit 78 and none
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "YH_DB_PATH"
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "white space"
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "take"
+        padded_path_test.go:71: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestAnAdminCommandRefusesAPaddedDatabasePathSetting/"\tzq7.db" (0.01s)
+        padded_path_test.go:68: exit 0, 57 bytes of stdout, want exit 78 and none
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "YH_DB_PATH"
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "white space"
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "take"
+        padded_path_test.go:71: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestAnAdminCommandRefusesAPaddedDatabasePathSetting/"zq7.db\t" (0.01s)
+        padded_path_test.go:68: exit 0, 57 bytes of stdout, want exit 78 and none
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "YH_DB_PATH"
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "white space"
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "take"
+        padded_path_test.go:71: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestAnAdminCommandRefusesAPaddedDatabasePathSetting/"zq7.db\n" (0.01s)
+        padded_path_test.go:68: exit 0, 57 bytes of stdout, want exit 78 and none
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "YH_DB_PATH"
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "white space"
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "take"
+        padded_path_test.go:71: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestAnAdminCommandRefusesAPaddedDatabasePathSetting/"zq7.db\r\n" (0.01s)
+        padded_path_test.go:68: exit 0, 57 bytes of stdout, want exit 78 and none
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "YH_DB_PATH"
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "white space"
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "take"
+        padded_path_test.go:71: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestAnAdminCommandRefusesAPaddedDatabasePathSetting/"\u00a0zq7.db" (0.01s)
+        padded_path_test.go:68: exit 0, 57 bytes of stdout, want exit 78 and none
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "YH_DB_PATH"
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "white space"
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "take"
+        padded_path_test.go:71: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestAnAdminCommandRefusesAPaddedDatabasePathSetting/"zq7.db\u3000" (0.01s)
+        padded_path_test.go:68: exit 0, 57 bytes of stdout, want exit 78 and none
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "YH_DB_PATH"
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "white space"
+        padded_path_test.go:70: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "take"
+        padded_path_test.go:71: the working folder holds 1 files, err <nil>, want none
+--- FAIL: TestAPaddedDatabaseFlagIsRefused (0.07s)
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"'zq7.db'" (0.01s)
+        padded_path_test.go:83: exit 0, 57 bytes of stdout, want exit 64 and none
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "--db"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "quotes"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "take"
+        padded_path_test.go:86: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"\"zq7.db\"" (0.01s)
+        padded_path_test.go:83: exit 0, 57 bytes of stdout, want exit 64 and none
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "--db"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "quotes"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "take"
+        padded_path_test.go:86: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"_zq7.db" (0.01s)
+        padded_path_test.go:83: exit 0, 57 bytes of stdout, want exit 64 and none
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "--db"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "white space"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "take"
+        padded_path_test.go:86: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"zq7.db_" (0.01s)
+        padded_path_test.go:83: exit 0, 57 bytes of stdout, want exit 64 and none
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "--db"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "white space"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "take"
+        padded_path_test.go:86: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"\tzq7.db" (0.01s)
+        padded_path_test.go:83: exit 0, 57 bytes of stdout, want exit 64 and none
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "--db"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "white space"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "take"
+        padded_path_test.go:86: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"zq7.db\t" (0.01s)
+        padded_path_test.go:83: exit 0, 57 bytes of stdout, want exit 64 and none
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "--db"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "white space"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "take"
+        padded_path_test.go:86: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"zq7.db\n" (0.01s)
+        padded_path_test.go:83: exit 0, 57 bytes of stdout, want exit 64 and none
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "--db"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "white space"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "take"
+        padded_path_test.go:86: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"zq7.db\r\n" (0.01s)
+        padded_path_test.go:83: exit 0, 57 bytes of stdout, want exit 64 and none
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "--db"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "white space"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "take"
+        padded_path_test.go:86: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"\u00a0zq7.db" (0.01s)
+        padded_path_test.go:83: exit 0, 57 bytes of stdout, want exit 64 and none
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "--db"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "white space"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "take"
+        padded_path_test.go:86: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"zq7.db\u3000" (0.01s)
+        padded_path_test.go:83: exit 0, 57 bytes of stdout, want exit 64 and none
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "--db"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "white space"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "take"
+        padded_path_test.go:86: the working folder holds 1 files, err <nil>, want none
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.307s
+FAIL
+exit=1
+$ go test -count=1 -run 'TestTheProgram' ./cmd/yo-human-hosted
+ok  	github.com/Exploded-views/yo-human/cmd/yo-human-hosted	0.010s
+exit=0

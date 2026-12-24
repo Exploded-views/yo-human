@@ -263,7 +263,8 @@ func newDatabaseLine(command string) string {
 }
 
 // onlyNewDatabase reports whether errs is empty, or holds command's new-database line and nothing
-// else.
+// else. It accepts nothing, so it does not hold that the line is said:
+// TestACreatingCommandSaysOnceThatItMadeANewDatabase holds that it comes exactly once.
 func onlyNewDatabase(errs, command string) bool {
 	return errs == "" || errs == newDatabaseLine(command)+"\n"
 }

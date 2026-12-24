@@ -62,16 +62,30 @@ func emptyFlags(fs *flag.FlagSet) []string {
 	return names
 }
 
-// needsEmptyDBPath reports whether the command takes --db, was not given it, and would so use a
-// YH_DB_PATH that is set but empty. A command without --db has no env to ask.
-func (a admin) needsEmptyDBPath(fs *flag.FlagSet) bool {
+// checkDBPath refuses a badly written database path: in --db a usage error, and in a YH_DB_PATH
+// that the command would use a bad configuration. A command without --db has nothing to check.
+func (a admin) checkDBPath(fs *flag.FlagSet) (code int, stop bool) {
+	if slices.Contains(emptyFlags(fs), "db") {
+		return a.usageErr("--db is empty: give a path, or leave the flag out for $YH_DB_PATH"), true
+	}
 	f := fs.Lookup("db")
-	return f != nil && f.Value.String() == "" && a.env("YH_DB_PATH") == emptySetting
+	if f == nil {
+		return ExitOK, false
+	}
+	given := f.Value.String()
+	if why := pathFault(given); why != "" {
+		return a.usageErr("--db: " + why), true
+	}
+	if why := dbSettingFault(a.env("YH_DB_PATH")); given == "" && why != "" {
+		a.say("%s: YH_DB_PATH: %s", a.name, why)
+		return ExitConfig, true
+	}
+	return ExitOK, false
 }
 
 // parse reads fs from args. It returns the exit code and whether to stop: -h prints the flags
-// and stops with ExitOK; a bad flag, a stray argument or an empty --db is a usage error, and an
-// empty YH_DB_PATH that the command would use is a bad configuration.
+// and stops with ExitOK; a bad flag or a stray argument is a usage error, and checkDBPath has its
+// say about the database path.
 func (a admin) parse(fs *flag.FlagSet, args []string) (code int, stop bool) {
 	fs.SetOutput(io.Discard)
 	err := fs.Parse(args)
@@ -85,13 +99,8 @@ func (a admin) parse(fs *flag.FlagSet, args []string) (code int, stop bool) {
 		return a.usageErr(err.Error()), true
 	case fs.NArg() > 0:
 		return a.usageErr("takes no arguments beyond its flags"), true
-	case slices.Contains(emptyFlags(fs), "db"):
-		return a.usageErr("--db is empty: give a path, or leave the flag out for $YH_DB_PATH"), true
-	case a.needsEmptyDBPath(fs):
-		a.say("%s: YH_DB_PATH: %s", a.name, emptyDBPathWhy)
-		return ExitConfig, true
 	}
-	return ExitOK, false
+	return a.checkDBPath(fs)
 }
 
 // flags returns a flag set for the command with the --db flag, and the path flag's value.
@@ -102,9 +111,8 @@ func (a admin) flags() (*flag.FlagSet, *string) {
 
 // openDB is db.Open, and says so when that made a new database. It never names the path.
 func (a admin) openDB(path string) (*db.DB, error) {
-	_, before := os.Stat(path)
 	d, err := db.Open(path)
-	if err == nil && errors.Is(before, os.ErrNotExist) {
+	if err == nil && d.New() {
 		a.say("%s: no database was there: made a new, empty one", a.name)
 	}
 	return d, err

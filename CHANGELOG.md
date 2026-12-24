@@ -49,12 +49,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `YH_DB_PATH` that is there but empty stops `serve` and every admin command that would use it (exit
   78). It used to mean `/data/bus.db`. A path of only blanks or quotes, in the setting or in `--db`,
   counts as empty; it used to make a new, empty database under that name.
+- A database path with quotes round it, or with white space at an end, is refused: in `YH_DB_PATH`
+  with exit 78, in `--db` with exit 64. Some tools keep the quotes of an environment file, and the bus
+  then started on a new, empty database beside the real one. Take the quotes or the space away.
 - `YH_CREW_SESSION_TOKENS` that is there but empty stops `serve` (exit 78) and does not fall back to
   `optional`.
 - `token revoke` refuses an empty `--name` (exit 64). Together with `--desk-all` or `--duet-all` it used
   to be ignored, and every token of that kind was revoked.
 - At every start `serve` says how many crews are walled, the number only. `serve` and the admin commands
-  that can create a database say so when they made a new, empty one.
+  that can create a database say so when they made a new, empty one, also in an empty file that a start
+  left when it broke off. The line goes to stderr, so a first `token create` that succeeds is no longer
+  silent there.
 
 ### Security
 

@@ -25,7 +25,8 @@ const (
 	// refused, a message was refused in the last 24 hours, or a pending message is overdue. It
 	// applies only when serve recorded a Bark channel: with none, check exits 0 and counts the queue.
 	ExitDegraded = 1
-	// ExitConfig is a configuration the server refuses to start with.
+	// ExitConfig is a configuration that is refused: the server does not start with it, and an admin
+	// command does not run with a bad YH_DB_PATH that it would use.
 	ExitConfig = 78
 )
 

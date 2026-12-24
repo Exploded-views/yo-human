@@ -28,7 +28,7 @@ func emptyDatabaseFile(t *testing.T, path string) {
 func TestACreatingCommandSaysItMadeADatabaseOfAnEmptyFile(t *testing.T) {
 	a := newAdmin(t)
 	emptyDatabaseFile(t, a.path)
-	code, _, errs := a.set("s1", "c1", "ps1", "member")
+	code, _, errs := a.run("registry", "set", "--crew", "c1", "--session", "s1", "--prefix", "ps1", "--role", "member")
 	if code != ExitOK || errs != newDatabaseLine("registry set")+"\n" {
 		t.Errorf("on an empty file: exit %d, stderr %q, want exit 0 and the one line", code, errs)
 	}
