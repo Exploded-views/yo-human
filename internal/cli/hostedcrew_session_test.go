@@ -102,10 +102,24 @@ func TestSessionHintOnlyWhenNoSessionNamed(t *testing.T) {
 		{"unrelated code", busError("not_found"), []string{"inbox", "--hosted"}},
 		{"other tool", busError("forbidden"), []string{"post", "--hosted", "--handle", "h1", "--severity", "low", "--urgency", "digest", "--title", "T", "--summary", ""}},
 	} {
-		s := crewSandbox(t, newFakeBus(t, c.reply))
+		b := newFakeBus(t, c.reply)
+		s := crewSandbox(t, b)
 		r := s.do("", c.args...)
 		if strings.Contains(r.err, "no session was named") {
 			t.Errorf("%s: stderr %q carries the session hint, want none", c.name, r.err)
 		}
+		if n := len(b.seen()); n != 1 {
+			t.Errorf("%s: the bus saw %d calls, want 1", c.name, n)
+		}
+	}
+}
+
+func TestCallSendRefusedForWantOfASessionTokenSaysSo(t *testing.T) {
+	s := crewSandbox(t, newFakeBus(t, busErrorWhat("forbidden", "token")))
+	r := s.do("", "call", "--hosted", "send", "--args-json", `{"kind":"info"}`)
+	r.fails(t, "call send, refused for want of a session token", ExitFailed, "forbidden")
+	mustContain(t, "stderr", r.err, "use a session token", "token create --session")
+	if strings.Contains(r.err, "--as") || strings.Contains(r.err, "YH_BUS_SESSION") {
+		t.Errorf("stderr %q advises --as or YH_BUS_SESSION, want only a session token", r.err)
 	}
 }

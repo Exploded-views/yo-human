@@ -13,7 +13,7 @@ import (
 
 var tokA = bus.Principal{Kind: bus.PrincipalNode, Name: "a", Swarm: "crew", Session: "a"}
 
-// required is a bus over the same database that refuses a crew token on send and inbox.
+// required is a bus over the same database that refuses a crew token on send, inbox and thread.
 func (e *env) required() *bus.Bus {
 	l := e.l
 	l.RequireSessionTokens = true
@@ -77,6 +77,26 @@ func TestSendCrewTokenRefusedWhenRequired(t *testing.T) {
 	}
 	if _, err := b.Send(context.Background(), tokA, info("a", "aa-2", "b")); err != nil {
 		t.Errorf("a session token in required mode: %v", err)
+	}
+}
+
+func TestAResendWithASessionTokenKeepsTheFirstMark(t *testing.T) {
+	e := newCrews(t)
+	m := info("a", "aa-1", "b")
+	e.send(t, crewTok, m)
+	r := e.send(t, tokA, m)
+	if r.Outcome != bus.OutcomeUnchanged || r.Message.WriterVerified {
+		t.Errorf("resend = %v verified %v, want unchanged, not verified", r.Outcome, r.Message.WriterVerified)
+	}
+	stored, err := e.revision(t, "aa-1", 1)
+	if err != nil || stored.WriterVerified {
+		t.Errorf("stored rev 1: verified %v err %v, want not verified", stored.WriterVerified, err)
+	}
+	m.Rev = 2
+	r = e.send(t, tokA, m)
+	stored, err = e.revision(t, "aa-1", 2)
+	if err != nil || !r.Message.WriterVerified || !stored.WriterVerified {
+		t.Errorf("rev 2: verified %v, stored %v, err %v, want verified", r.Message.WriterVerified, stored.WriterVerified, err)
 	}
 }
 
