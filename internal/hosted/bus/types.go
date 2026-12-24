@@ -196,6 +196,6 @@ type Limits struct {
 	// NoDuetReplyPush stops Duet's reply in a thread on an item addressed to the owner from
 	// pushing to his phone (YH_DUET_REPLY_PUSH=off). The zero value pushes it.
 	NoDuetReplyPush bool
-	// RequireSessionTokens is YH_CREW_SESSION_TOKENS=required: send and inbox refuse a crew token.
+	// RequireSessionTokens is YH_CREW_SESSION_TOKENS=required: send, inbox and thread refuse a crew token.
 	RequireSessionTokens bool
 }

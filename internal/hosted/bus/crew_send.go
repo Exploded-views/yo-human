@@ -8,7 +8,7 @@ import (
 )
 
 // crewNode is needNode for the crew tools, which a walled swarm may not use: the client wall allows
-// typed lines only, and these tools carry free text.
+// typed lines only, and these tools carry free text. In required mode they also refuse a crew token.
 func (b *Bus) crewNode(p Principal, to string) *Error {
 	if e := needNode(p, to); e != nil {
 		return e
@@ -17,19 +17,18 @@ func (b *Bus) crewNode(p Principal, to string) *Error {
 		return &Error{Code: CodeForbidden, What: "swarm", Valid: "a crew that is not behind the client wall",
 			Fix: "a walled swarm carries typed lines only; the crew message tools are not for it"}
 	}
+	if p.Session == "" && b.l.RequireSessionTokens {
+		return &Error{Code: CodeForbidden, What: "token", Valid: "a session token",
+			Fix: "use a session token instead of the crew's shared one; whoever runs the bus mints it: token create --session <name>"}
+	}
 	return nil
 }
 
 // bindSession decides who a send or inbox call speaks for. With a session token, an empty name is
 // the token's session and any other name is forbidden; the result is proven. With a crew token the
-// name must be given, and is only claimed; in required mode a crew token is refused. what is
-// "writer" or "reader".
+// name must be given, and is only claimed. what is "writer" or "reader".
 func (b *Bus) bindSession(p Principal, name, what string) (string, bool, *Error) {
 	if p.Session == "" {
-		if b.l.RequireSessionTokens {
-			return "", false, &Error{Code: CodeForbidden, What: "token", Valid: "a session token",
-				Fix: "mint a session token: token create --session <name>"}
-		}
 		if name == "" {
 			return "", false, invalid(what, "a session registered in your crew; required with a crew token")
 		}
