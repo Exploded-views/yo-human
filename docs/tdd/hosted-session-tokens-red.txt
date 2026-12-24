@@ -1,0 +1,300 @@
+== 1. Session tokens in the database, the verifier, the bus and the web layer, against stubs. Run again on 2026-12-24 at the original RED commit, whose first output was not kept.
+
+$ go test -count=1 -run 'Session' ./internal/hosted/auth
+--- FAIL: TestVerifySessionToken (0.00s)
+    session_test.go:32: p={Kind:node Name:s1 Swarm:c1 Session:} exp=0001-01-01 00:00:00 +0000 UTC err=<nil>, want {Kind:node Name:s1 Swarm:c1 Session:s1}
+--- FAIL: TestVerifySessionTokenUnregisteredIsInvalid (0.00s)
+    session_test.go:40: err=<nil>, want ErrInvalid
+--- FAIL: TestVerifySessionTokenMovedCrewIsInvalid (0.00s)
+    session_test.go:49: err=<nil>, want ErrInvalid
+--- FAIL: TestVerifySessionTokenRegistryErrorIsNotInvalid (0.00s)
+    session_test.go:60: err=<nil>, want a store error that holds no token or hash
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/auth	0.017s
+FAIL
+exit=1
+$ go test -count=1 -run 'SessionToken|WhenRequired' ./internal/hosted/bus
+--- FAIL: TestSendSessionTokenWriterIsProven (1.73s)
+    crew_session_test.go:36: the sent message is not marked verified
+    crew_session_test.go:40: stored = writer "a" verified false err <nil>, want a, verified
+--- FAIL: TestSendSessionTokenFillsWriter (0.48s)
+    crew_session_test.go:46: Send info aa-1: forbidden: writer (valid: a session registered in your own crew)
+--- FAIL: TestSendSessionTokenOtherWriterForbidden (0.48s)
+    crew_session_test.go:55: err = <nil> (<nil>), want a *bus.Error with code forbidden
+--- FAIL: TestSendCrewTokenRefusedWhenRequired (0.64s)
+    crew_session_test.go:74: err = <nil> (<nil>), want a *bus.Error with code forbidden
+--- FAIL: TestInboxSessionTokenOwnLaneOnly (0.53s)
+    crew_session_test.go:90: err = <nil> (<nil>), want a *bus.Error with code forbidden
+--- FAIL: TestInboxCrewTokenRefusedWhenRequired (0.36s)
+    crew_session_test.go:111: err = <nil> (<nil>), want a *bus.Error with code forbidden
+--- FAIL: TestThreadOpenToCrewTokenWhenRequired (0.56s)
+    crew_session_test.go:125: root aa-1 WriterVerified = false, want true
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	4.795s
+FAIL
+exit=1
+$ go test -count=1 -run 'Session|Migration0009|WriterVerified|WriterAuth' ./internal/hosted/db
+--- FAIL: TestSessionTokenRoundTrip (0.26s)
+    session_tokens_test.go:19: db: session tokens: not implemented
+--- FAIL: TestSessionTokenNeedsRegistry (0.24s)
+    session_tokens_test.go:34: a session that is not registered: db: session tokens: not implemented, want bus.ErrNotFound
+--- FAIL: TestSessionTokenOneLivePerSession (0.41s)
+    session_tokens_test.go:48: db: session tokens: not implemented
+--- FAIL: TestRegisteredSession (0.29s)
+    session_tokens_test.go:77: RegisteredSession(s1) = [{Session: Crew: Prefix: Role:} false <nil>], want [{Session:s1 Crew:c1 Prefix:ss Role:lead} true <nil>]
+--- FAIL: TestCrewMessageWriterVerifiedRoundTrip (0.23s)
+    session_tokens_test.go:97: CrewLatest(aa-1): WriterVerified=false found=true err=<nil>, want true
+    session_tokens_test.go:104: WriterVerified read through the inbox = [false false], want [true false]
+--- FAIL: TestCrewMessagesWriterAuthImmutable (0.27s)
+    session_tokens_test.go:120: an update of writer_auth: err=SQL logic error: no such column: writer_auth (1), want the append-only refusal
+--- FAIL: TestMigration0009KeepsTokens (4.76s)
+    upgrade_test.go:166: user_version = 8, want 9
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	6.959s
+FAIL
+exit=1
+$ go test -count=1 -run 'SessionTokens' ./internal/hosted/app
+--- FAIL: TestCrewSessionTokensConfig (0.00s)
+    crew_config_test.go:36: "required": CrewSessionTokens=false err=<nil>, want true
+    crew_config_test.go:41: "on": err = <nil>, want a refusal naming the variable
+    crew_config_test.go:41: "REQUIRED": err = <nil>, want a refusal naming the variable
+    crew_config_test.go:41: "yes": err = <nil>, want a refusal naming the variable
+    crew_config_test.go:41: "1": err = <nil>, want a refusal naming the variable
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.020s
+FAIL
+exit=1
+$ go test -count=1 -run 'SessionToken|Optional|WriterVerified' ./internal/hosted/web
+--- FAIL: TestCrewSendSchemaWriterOptional (0.21s)
+    session_tokens_test.go:50: send requires [writer kind], want writer optional (a session token supplies it)
+--- FAIL: TestCrewInboxSchemaReaderOptional (0.24s)
+    session_tokens_test.go:63: inbox requires [reader], want reader optional (a session token supplies it)
+--- FAIL: TestCrewMessageWireHasWriterVerified (0.54s)
+    session_tokens_test.go:79: inbox of b: aa-1 writer_verified = <nil>, want true
+    session_tokens_test.go:81: inbox of a: bb-1 writer_verified = <nil>, want false
+    session_tokens_test.go:83: thread aa-1 root = <nil>, want true
+    session_tokens_test.go:84: thread bb-1 root = <nil>, want false
+    session_tokens_test.go:88: a reply's writer_verified = <nil>, want true
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/web	1.019s
+FAIL
+exit=1
+
+== 2. The admin commands and the CLI without a session. Run again on 2026-12-24 at the original RED commit, whose first output was not kept.
+
+$ go test -count=1 -run 'Session|Rotate' ./internal/hosted/app
+--- FAIL: TestTokenCreateSession (1.10s)
+    token_session_test.go:70: code=64 out=0 bytes err="yo-human-hosted: token create: --name and --swarm are required: lowercase letters, digits and hyphens, at most 63 characters, and the swarm not duet or human\n", want exactly one token line
+--- FAIL: TestTokenCreateSessionWithName (0.36s)
+    token_session_test.go:77: [token create --session s1 --name s1-pro]: code=64 err="yo-human-hosted: token create: --name and --swarm are required: lowercase letters, digits and hyphens, at most 63 characters, and the swarm not duet or human\n"
+--- FAIL: TestTokenCreateSessionRefusesSwarmFlag (0.42s)
+    token_session_test.go:92: err="yo-human-hosted: token create: --name and --swarm are required: lowercase letters, digits and hyphens, at most 63 characters, and the swarm not duet or human\n", want it to name both --session and --swarm as the conflict
+--- FAIL: TestTokenCreateSessionUnregistered (0.35s)
+    token_session_test.go:102: [token create --session nobody]: code=64 out="" err="yo-human-hosted: token create: --name and --swarm are required: lowercase letters, digits and hyphens, at most 63 characters, and the swarm not duet or human\n", want a refusal naming "registry set" and no token
+--- FAIL: TestTokenCreateSessionSecondLive (0.38s)
+    token_session_test.go:110: [token create --session s1]: code=64 err="yo-human-hosted: token create: --name and --swarm are required: lowercase letters, digits and hyphens, at most 63 characters, and the swarm not duet or human\n"
+--- FAIL: TestTokenRotate (0.39s)
+    token_session_test.go:148: [token create --session s1]: code=64 err="yo-human-hosted: token create: --name and --swarm are required: lowercase letters, digits and hyphens, at most 63 characters, and the swarm not duet or human\n"
+--- FAIL: TestTokenRotateNoLive (0.40s)
+    token_session_test.go:164: code=64 out="" err="yo-human-hosted: token rotate: usage: yo-human-hosted token <create|create-desk-starter|create-duet|list|revoke|rotate> [flags]\n", want a non-usage refusal and no token
+--- FAIL: TestTokenRotateNeedsSession (0.58s)
+    token_session_test.go:173: [token create --session s1]: code=64 err="yo-human-hosted: token create: --name and --swarm are required: lowercase letters, digits and hyphens, at most 63 characters, and the swarm not duet or human\n"
+--- FAIL: TestTokenListShowsSession (0.67s)
+    token_session_test.go:182: [token create --session s1]: code=64 err="yo-human-hosted: token create: --name and --swarm are required: lowercase letters, digits and hyphens, at most 63 characters, and the swarm not duet or human\n"
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	4.777s
+FAIL
+exit=1
+$ go test -count=1 -run 'Session|Rotate' ./internal/hosted/db
+--- FAIL: TestRotateSessionNodeAtomic (0.75s)
+    session_tokens_test.go:89: RotateSessionNode = "", db: rotate: not implemented, want the old name s1-pro
+--- FAIL: TestRotateSessionNodeNoLive (0.54s)
+    session_tokens_test.go:122: a rotate with no live token: db: rotate: not implemented, want bus.ErrNotFound
+--- FAIL: TestListTokensSession (0.56s)
+    session_tokens_test.go:147: Session by name = map[ci-1: s1:], want s1 for the session token and empty for the crew token
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	5.086s
+FAIL
+exit=1
+$ go test -count=1 -run 'Session' ./internal/cli
+--- FAIL: TestSendWithoutSessionSendsNoWriter (0.00s)
+    hostedcrew_session_test.go:13: send with no session: {code:64 out: err:error: no session is named: a crew call speaks as one of the crew's registered sessions
+        valid: yo-human send --hosted --kind <k> [--as <session>] [--id <id>] [--rev <n>] [--to <s>] [--scope <s>] [--needs <owner|none>] [--class <D|G>] [--due <t>] [--eta <t>] [--re <id@rev>] [--dep <list>] [--sup <id@rev>] [--model <m>] [--by <s>] [--via <s>] [--body <text> | --body-file <path>] [--detail <text> | --detail-file <path>] [--timeout <1s..60s>]
+        fix: pass --as <session>, or export YH_BUS_SESSION=<session>
+        }
+    hostedcrew_session_test.go:14: the bus saw 0 calls, want 1: []
+--- FAIL: TestInboxWithoutSessionSendsNoReader (0.00s)
+    hostedcrew_session_test.go:23: inbox with no session: {code:64 out: err:error: no session is named: a crew call speaks as one of the crew's registered sessions
+        valid: yo-human inbox --hosted [--as <session>] [--since <n>] [--ack <n>] [--wait <0..25 seconds>] [--kinds <k1,k2>] [--scope <s>] [--timeout <1s..60s>]
+        fix: pass --as <session>, or export YH_BUS_SESSION=<session>
+        }
+    hostedcrew_session_test.go:24: the bus saw 0 calls, want 1: []
+--- FAIL: TestSendWithoutSessionBusRefusalExit (0.00s)
+    hostedcrew_session_test.go:46: send with no session, refused by the bus: code=64 out="" err="error: no session is named: a crew call speaks as one of the crew's registered sessions\nvalid: yo-human send --hosted --kind <k> [--as <session>] [--id <id>] [--rev <n>] [--to <s>] [--scope <s>] [--needs <owner|none>] [--class <D|G>] [--due <t>] [--eta <t>] [--re <id@rev>] [--dep <list>] [--sup <id@rev>] [--model <m>] [--by <s>] [--via <s>] [--body <text> | --body-file <path>] [--detail <text> | --detail-file <path>] [--timeout <1s..60s>]\nfix: pass --as <session>, or export YH_BUS_SESSION=<session>\n"; want exit 69, no stdout and "forbidden" on stderr
+    hostedcrew_session_test.go:47: stderr = "error: no session is named: a crew call speaks as one of the crew's registered sessions\nvalid: yo-human send --hosted --kind <k> [--as <session>] [--id <id>] [--rev <n>] [--to <s>] [--scope <s>] [--needs <owner|none>] [--class <D|G>] [--due <t>] [--eta <t>] [--re <id@rev>] [--dep <list>] [--sup <id@rev>] [--model <m>] [--by <s>] [--via <s>] [--body <text> | --body-file <path>] [--detail <text> | --detail-file <path>] [--timeout <1s..60s>]\nfix: pass --as <session>, or export YH_BUS_SESSION=<session>\n", want it to contain "fix: what to do"
+    hostedcrew_session_test.go:49: the bus saw 0 calls, want 1
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/cli	0.033s
+FAIL
+exit=1
+
+== 3. YH_CREW_SESSION_TOKENS=required closes thread to a crew token: the bus. Only the thread test fails.
+
+=== RUN   TestSendSessionTokenWriterIsProven
+--- PASS: TestSendSessionTokenWriterIsProven (0.23s)
+=== RUN   TestSendSessionTokenFillsWriter
+--- PASS: TestSendSessionTokenFillsWriter (0.23s)
+=== RUN   TestSendSessionTokenOtherWriterForbidden
+--- PASS: TestSendSessionTokenOtherWriterForbidden (0.22s)
+=== RUN   TestSendCrewTokenRefusedWhenRequired
+--- PASS: TestSendCrewTokenRefusedWhenRequired (0.28s)
+=== RUN   TestInboxSessionTokenOwnLaneOnly
+--- PASS: TestInboxSessionTokenOwnLaneOnly (0.49s)
+=== RUN   TestInboxCrewTokenRefusedWhenRequired
+--- PASS: TestInboxCrewTokenRefusedWhenRequired (0.43s)
+=== RUN   TestThreadCrewTokenRefusedWhenRequired
+    crew_session_test.go:123: err = <nil> (<nil>), want a *bus.Error with code forbidden
+--- FAIL: TestThreadCrewTokenRefusedWhenRequired (0.52s)
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	2.416s
+FAIL
+
+== 4. The same through the web layer: every node tool as refused or open. Only thread fails.
+
+=== RUN   TestRequiredModeByNodeTool
+=== RUN   TestRequiredModeByNodeTool/a_crew_token
+=== RUN   TestRequiredModeByNodeTool/a_crew_token/send
+=== RUN   TestRequiredModeByNodeTool/a_crew_token/inbox
+=== RUN   TestRequiredModeByNodeTool/a_crew_token/thread
+    session_tokens_test.go:116: thread: isError=false result=map[threads:[] v:1], want a v 1 error with code forbidden
+=== RUN   TestRequiredModeByNodeTool/a_crew_token/post
+=== RUN   TestRequiredModeByNodeTool/a_crew_token/answers
+=== RUN   TestRequiredModeByNodeTool/a_crew_token/item
+=== RUN   TestRequiredModeByNodeTool/a_crew_token/reply
+=== RUN   TestRequiredModeByNodeTool/a_crew_token/status_push
+=== RUN   TestRequiredModeByNodeTool/a_crew_token/relay
+=== RUN   TestRequiredModeByNodeTool/a_session_token
+=== RUN   TestRequiredModeByNodeTool/a_session_token/send
+=== RUN   TestRequiredModeByNodeTool/a_session_token/inbox
+=== RUN   TestRequiredModeByNodeTool/a_session_token/thread
+=== RUN   TestRequiredModeByNodeTool/a_session_token/post
+=== RUN   TestRequiredModeByNodeTool/a_session_token/answers
+=== RUN   TestRequiredModeByNodeTool/a_session_token/item
+=== RUN   TestRequiredModeByNodeTool/a_session_token/reply
+=== RUN   TestRequiredModeByNodeTool/a_session_token/status_push
+=== RUN   TestRequiredModeByNodeTool/a_session_token/relay
+--- FAIL: TestRequiredModeByNodeTool (1.41s)
+    --- FAIL: TestRequiredModeByNodeTool/a_crew_token (0.83s)
+        --- PASS: TestRequiredModeByNodeTool/a_crew_token/send (0.00s)
+        --- PASS: TestRequiredModeByNodeTool/a_crew_token/inbox (0.00s)
+        --- FAIL: TestRequiredModeByNodeTool/a_crew_token/thread (0.00s)
+        --- PASS: TestRequiredModeByNodeTool/a_crew_token/post (0.03s)
+        --- PASS: TestRequiredModeByNodeTool/a_crew_token/answers (0.00s)
+        --- PASS: TestRequiredModeByNodeTool/a_crew_token/item (0.00s)
+        --- PASS: TestRequiredModeByNodeTool/a_crew_token/reply (0.03s)
+        --- PASS: TestRequiredModeByNodeTool/a_crew_token/status_push (0.03s)
+        --- PASS: TestRequiredModeByNodeTool/a_crew_token/relay (0.03s)
+    --- PASS: TestRequiredModeByNodeTool/a_session_token (0.58s)
+        --- PASS: TestRequiredModeByNodeTool/a_session_token/send (0.03s)
+        --- PASS: TestRequiredModeByNodeTool/a_session_token/inbox (0.00s)
+        --- PASS: TestRequiredModeByNodeTool/a_session_token/thread (0.00s)
+        --- PASS: TestRequiredModeByNodeTool/a_session_token/post (0.03s)
+        --- PASS: TestRequiredModeByNodeTool/a_session_token/answers (0.00s)
+        --- PASS: TestRequiredModeByNodeTool/a_session_token/item (0.00s)
+        --- PASS: TestRequiredModeByNodeTool/a_session_token/reply (0.03s)
+        --- PASS: TestRequiredModeByNodeTool/a_session_token/status_push (0.02s)
+        --- PASS: TestRequiredModeByNodeTool/a_session_token/relay (0.03s)
+=== RUN   TestToolListsPerPrincipal
+=== RUN   TestToolListsPerPrincipal/Duet_sees_exactly_the_seven_Duet_tools
+=== RUN   TestToolListsPerPrincipal/a_node_sees_exactly_its_nine_tools_(escalate_lands_with_Task_11b)
+=== RUN   TestToolListsPerPrincipal/the_executor_sees_exactly_approval_status_and_report_executed
+    tools_lists_test.go:30: the executor principal and its two tools land with Task 10e
+=== RUN   TestToolListsPerPrincipal/the_desk,_under_Option_A,_sees_exactly_item_and_record_answer
+    tools_lists_test.go:33: desk tools are the owner's call under Option A; until then a desk credential gets an empty tool list
+=== RUN   TestToolListsPerPrincipal/a_desk_token_has_no_tools,_so_every_call_is_an_unknown_tool
+=== RUN   TestToolListsPerPrincipal/a_tool_on_the_other_list_is_an_unknown_tool,_whoever_calls_it
+--- PASS: TestToolListsPerPrincipal (0.26s)
+    --- PASS: TestToolListsPerPrincipal/Duet_sees_exactly_the_seven_Duet_tools (0.00s)
+    --- PASS: TestToolListsPerPrincipal/a_node_sees_exactly_its_nine_tools_(escalate_lands_with_Task_11b) (0.00s)
+    --- SKIP: TestToolListsPerPrincipal/the_executor_sees_exactly_approval_status_and_report_executed (0.00s)
+    --- SKIP: TestToolListsPerPrincipal/the_desk,_under_Option_A,_sees_exactly_item_and_record_answer (0.00s)
+    --- PASS: TestToolListsPerPrincipal/a_desk_token_has_no_tools,_so_every_call_is_an_unknown_tool (0.00s)
+    --- PASS: TestToolListsPerPrincipal/a_tool_on_the_other_list_is_an_unknown_tool,_whoever_calls_it (0.01s)
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/web	1.675s
+FAIL
+
+== 5. An admin flag that is given but empty: today it mints a token, or uses the default database.
+
+=== RUN   TestTokenCreatePrintsOnlyToken
+--- PASS: TestTokenCreatePrintsOnlyToken (0.85s)
+=== RUN   TestTokenCreateRefusesDuplicateName
+--- PASS: TestTokenCreateRefusesDuplicateName (0.36s)
+=== RUN   TestAdminDatabasePath
+--- PASS: TestAdminDatabasePath (0.50s)
+=== RUN   TestTokenCreateEmptySessionMintsNothing
+    token_empty_test.go:34: ["token" "create" "--name" "n1" "--swarm" "c1" "--session" ""]: code=0 stdout=57 bytes, token on stderr=false, want usage error 64 and no token
+--- FAIL: TestTokenCreateEmptySessionMintsNothing (0.73s)
+=== RUN   TestTokenCreateEmptySwarmWithSessionIsRefused
+    token_empty_test.go:42: ["token" "create" "--session" "s1" "--swarm" ""]: code=0 stdout=57 bytes, token on stderr=false, want usage error 64 and no token
+--- FAIL: TestTokenCreateEmptySwarmWithSessionIsRefused (0.46s)
+=== RUN   TestTokenCreateEmptyNameWithSessionIsRefused
+    token_empty_test.go:46: ["token" "create" "--session" "s1" "--name" ""]: code=0 stdout=57 bytes, token on stderr=false, want usage error 64 and no token
+--- FAIL: TestTokenCreateEmptyNameWithSessionIsRefused (0.43s)
+=== RUN   TestAnEmptyDatabasePathIsRefused
+=== RUN   TestAnEmptyDatabasePathIsRefused/token_create
+    token_empty_test.go:70: ["token" "create" "--name" "n1" "--swarm" "c1" "--db" ""]: code=0 stdout=57 bytes err="", want usage error 64 naming --db
+    token_empty_test.go:73: ["token" "create" "--name" "n1" "--swarm" "c1" "--db" ""]: stat of the environment's database: <nil>, want no file
+=== RUN   TestAnEmptyDatabasePathIsRefused/token_create-desk-starter
+    token_empty_test.go:70: ["token" "create-desk-starter" "--name" "mac" "--db" ""]: code=0 stdout=57 bytes err="", want usage error 64 naming --db
+    token_empty_test.go:73: ["token" "create-desk-starter" "--name" "mac" "--db" ""]: stat of the environment's database: <nil>, want no file
+=== RUN   TestAnEmptyDatabasePathIsRefused/token_create-duet
+    token_empty_test.go:70: ["token" "create-duet" "--name" "portal" "--db" ""]: code=0 stdout=57 bytes err="", want usage error 64 naming --db
+    token_empty_test.go:73: ["token" "create-duet" "--name" "portal" "--db" ""]: stat of the environment's database: <nil>, want no file
+=== RUN   TestAnEmptyDatabasePathIsRefused/token_list
+    token_empty_test.go:70: ["token" "list" "--db" ""]: code=69 stdout=0 bytes err="yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n", want usage error 64 naming --db
+=== RUN   TestAnEmptyDatabasePathIsRefused/token_revoke
+    token_empty_test.go:70: ["token" "revoke" "--name" "n1" "--db" ""]: code=69 stdout=0 bytes err="yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n", want usage error 64 naming --db
+=== RUN   TestAnEmptyDatabasePathIsRefused/token_rotate
+    token_empty_test.go:70: ["token" "rotate" "--session" "s1" "--db" ""]: code=69 stdout=0 bytes err="yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n", want usage error 64 naming --db
+=== RUN   TestAnEmptyDatabasePathIsRefused/registry_set
+    token_empty_test.go:70: ["registry" "set" "--crew" "c1" "--session" "s1" "--prefix" "ps1" "--role" "member" "--db" ""]: code=0 stdout=0 bytes err="", want usage error 64 naming --db
+    token_empty_test.go:73: ["registry" "set" "--crew" "c1" "--session" "s1" "--prefix" "ps1" "--role" "member" "--db" ""]: stat of the environment's database: <nil>, want no file
+=== RUN   TestAnEmptyDatabasePathIsRefused/registry_list
+    token_empty_test.go:70: ["registry" "list" "--db" ""]: code=69 stdout=0 bytes err="yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n", want usage error 64 naming --db
+=== RUN   TestAnEmptyDatabasePathIsRefused/check
+    token_empty_test.go:70: ["check" "--db" ""]: code=69 stdout=0 bytes err="yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n", want usage error 64 naming --db
+=== RUN   TestAnEmptyDatabasePathIsRefused/outbox_test
+    token_empty_test.go:70: ["outbox" "test" "--db" ""]: code=69 stdout=0 bytes err="yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n", want usage error 64 naming --db
+--- FAIL: TestAnEmptyDatabasePathIsRefused (1.04s)
+    --- FAIL: TestAnEmptyDatabasePathIsRefused/token_create (0.27s)
+    --- FAIL: TestAnEmptyDatabasePathIsRefused/token_create-desk-starter (0.28s)
+    --- FAIL: TestAnEmptyDatabasePathIsRefused/token_create-duet (0.23s)
+    --- FAIL: TestAnEmptyDatabasePathIsRefused/token_list (0.00s)
+    --- FAIL: TestAnEmptyDatabasePathIsRefused/token_revoke (0.00s)
+    --- FAIL: TestAnEmptyDatabasePathIsRefused/token_rotate (0.00s)
+    --- FAIL: TestAnEmptyDatabasePathIsRefused/registry_set (0.25s)
+    --- FAIL: TestAnEmptyDatabasePathIsRefused/registry_list (0.01s)
+    --- FAIL: TestAnEmptyDatabasePathIsRefused/check (0.00s)
+    --- FAIL: TestAnEmptyDatabasePathIsRefused/outbox_test (0.00s)
+=== RUN   TestEveryDatabaseCommandIsInTheTable
+--- PASS: TestEveryDatabaseCommandIsInTheTable (0.03s)
+=== RUN   TestTokenCreateSession
+--- PASS: TestTokenCreateSession (0.51s)
+=== RUN   TestTokenCreateSessionWithName
+--- PASS: TestTokenCreateSessionWithName (0.68s)
+=== RUN   TestTokenCreateSessionRefusesSwarmFlag
+--- PASS: TestTokenCreateSessionRefusesSwarmFlag (0.31s)
+=== RUN   TestTokenCreateSessionUnregistered
+--- PASS: TestTokenCreateSessionUnregistered (0.36s)
+=== RUN   TestTokenCreateSessionSecondLive
+--- PASS: TestTokenCreateSessionSecondLive (0.63s)
+=== RUN   TestTokenCreateSessionNameTaken
+--- PASS: TestTokenCreateSessionNameTaken (0.52s)
+=== RUN   TestTokenCreateSessionBadFlagsEachNamed
+--- PASS: TestTokenCreateSessionBadFlagsEachNamed (0.29s)
+=== RUN   TestTokenCreateSessionStoreFailureExitsStore
+--- PASS: TestTokenCreateSessionStoreFailureExitsStore (0.42s)
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	8.252s
+FAIL

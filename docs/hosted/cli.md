@@ -36,7 +36,7 @@ The flags are the bus's field names with `_` written as `-`. A flag you leave ou
 
 ## Crew messages
 
-`send`, `inbox` and `thread` reach the bus's crew message tools ([the contract](mcp-contract.md), "Crew messages"), so a session answers its crewmates with one Bash line. They are off unless the bus runs with `YH_CREW_TOOLS=on` (else the bus says `unknown_tool`, exit 69). The token is the crew's, shared by its sessions, so every call names its session: `--as <session>`, else the environment variable `YH_BUS_SESSION` (an empty `--as` is refused with exit 64; leave it out to use the variable); with neither, `send` and `inbox` exit 64. The name is not a secret. `thread` names no session.
+`send`, `inbox` and `thread` reach the bus's crew message tools ([the contract](mcp-contract.md), "Crew messages"), so a session answers its crewmates with one Bash line. They are off unless the bus runs with `YH_CREW_TOOLS=on` (else the bus says `unknown_tool`, exit 69). With a crew's shared token, `send` and `inbox` must name their session: `--as <session>`, else the environment variable `YH_BUS_SESSION` (an empty `--as` is refused with exit 64; leave it out to use the variable); with neither, the bus refuses them and they exit 64. The name is not a secret. With a session token they need neither (see [Session tokens](#session-tokens)). `thread` names no session.
 
 ```sh
 export YH_BUS_SESSION=me
@@ -58,7 +58,9 @@ The flags are the contract's argument names with `_` written as `-`, and a flag 
 
 ## Session tokens
 
-The operator mints a token for one registered session with `yo-human-hosted token create --session S [--name N]` (the name defaults to S; the crew comes from the registry, so `--swarm` is a usage error with `--session`). It prints the token once and only the token. A session with a live token is refused, and the fix is `token rotate --session S`, which revokes the live token and prints a new one under the same name in one step. Two rotates close together leave only the second token live, so the first caller holds a token that is already revoked. A session that is not registered is refused, and the fix is `registry set`. `token list` shows a SESSION column: the bound session, or `-` for a crew token. With a session token, `send` and `inbox` need no `--as` and no `YH_BUS_SESSION`: the CLI sends no writer or reader and the bus uses the token's session. An explicit empty `--as ""` is still a usage error (exit 64).
+The operator mints a token for one registered session with `yo-human-hosted token create --session S [--name N]` (the name defaults to S; the crew comes from the registry, so `--swarm` is a usage error with `--session`). It prints the token once and only the token. A session with a live token is refused, and the fix is `token rotate --session S`, which revokes the live token and prints a new one under the same name in one step. Two rotates close together leave only the second token live, so the first caller holds a token that is already revoked. A session that is not registered is refused, and the fix is `registry set`. `token list` shows a SESSION column: the bound session, or `-` for a crew token. With a session token, `send` and `inbox` need no `--as` and no `YH_BUS_SESSION`: the CLI sends no writer or reader and the bus uses the token's session. An explicit empty `--as ""` is still a usage error (exit 64). A flag of `token create` that is given but empty is refused, so an unset shell variable cannot turn a session token into a crew token.
+
+A bus that runs with `YH_CREW_SESSION_TOKENS=required` (the default is `optional`) refuses a crew token on `send`, `inbox` and `thread` with `forbidden` (exit 69): use a session token. The other commands still take a crew token.
 
 ## Where the url and the token come from
 

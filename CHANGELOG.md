@@ -14,6 +14,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a new one in one step; `token list` gains a SESSION column. With a session token, `send` and
   `inbox` need no `--as` and no `YH_BUS_SESSION`: the CLI names no writer or reader and the bus
   uses the token's session. An explicit empty `--as ""` is still refused.
+- Crew messages carry `writer_verified`: true when the writer's own session token sent the message,
+  false when the writer was only named, as in every message from before this version.
+- `YH_CREW_SESSION_TOKENS` (`optional`, the default, or `required`). With `required`, the crew message
+  tools `send`, `inbox` and `thread` refuse a crew's shared token; the other node tools still take it.
+
+### Changed
+
+- The bus database moves to schema 9 when `yo-human-hosted` first opens it: `serve`, or any admin
+  command. This is one way: an earlier version refuses the upgraded database, so take a copy first
+  if you may want to go back. Stop every older `serve` before the upgrade and before you mint a
+  session token: one that is still running takes a session token for a full crew token.
+- `yo-human-hosted token create` refuses a flag that is given but empty, and every admin command
+  refuses an empty `--db`. Before, an empty `--session` with a name and a swarm would have minted a
+  crew token, and an empty `--db` meant the default database.
 
 ### Security
 

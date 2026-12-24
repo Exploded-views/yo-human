@@ -1,0 +1,16 @@
+caught: M1 old messages proven
+caught: M2 trigger without writer_auth
+caught: M3 trigger does nothing
+caught: M4 commit after a failure
+caught: M5 rows changed on the way
+caught: M6 a resend raises the mark
+caught: M7 no token hint for call
+caught: M8 call gets the --as hint
+caught: R1 no check
+caught: R2 thread left out
+caught: R2 seen by the table
+caught: R3 a tenth tool
+caught: R4 answers refused too
+caught E1 create does not look
+caught E2 --db not looked at
+caught E3 flags that were not given count too
