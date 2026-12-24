@@ -37,11 +37,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
      session token for a full crew token.
   2. Copy the database if you may want to go back: `bus.db` and, if it is there, `bus.db-wal`. A copy
      made while `serve` runs can miss the newest messages. To go back:
-     - Stop `serve`. Move `bus.db`, `bus.db-wal` and `bus.db-shm` of the new version to another folder,
-       and put the copy in their place. From here run only the earlier version on it: any command of
-       the new one upgrades the copy again.
-     - Before you start `serve`, revoke again every token that was revoked after the copy was made: it
-       is live in the copy. The new version's `token list` on the files you moved away shows them.
+     - Stop `serve`. Then run the new version's `token list` and keep what it prints: its REVOKED column
+       shows which tokens were revoked after the copy was made. Do this now, not later: run on the copy,
+       it upgrades the copy, and the earlier version refuses it.
+     - Move `bus.db`, `bus.db-wal` and `bus.db-shm` of the new version to another folder, and put a copy
+       of your copy in their place. From here run only the earlier version.
+     - Before you start `serve`, revoke again every token on your list: it is live in the copy.
      - Start the earlier `serve`. It knows no session tokens, so every session needs a crew token and
        its name (`--as` or `YH_BUS_SESSION`) again. Everything that changed after the copy is lost,
        such as messages, answers, approvals, tokens and registry rows, and a push that was waiting when
