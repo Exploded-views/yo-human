@@ -51,6 +51,10 @@ func (a admin) rotate(args []string) int {
 	return a.withDB(dbPath(a.env, *path), true, func(d *db.DB) error {
 		token, hash, _ := auth.Mint(auth.PrefixNode) // a fixed, valid prefix: Mint cannot fail
 		if _, err := d.RotateSessionNode(*session, token[:8], hash, now()); err != nil {
+			if errors.Is(err, db.ErrSessionUnregistered) {
+				return refusal(notRegistered(*session) + "; then make its new token with token create --session " + *session +
+					", because registering revokes the old one")
+			}
 			if errors.Is(err, bus.ErrNotFound) {
 				return refusal("no live token for session " + *session + ": create one with token create --session " + *session)
 			}
@@ -61,18 +65,23 @@ func (a admin) rotate(args []string) int {
 	})
 }
 
+// notRegistered is what a session token command says about a session with no registry row.
+func notRegistered(session string) string {
+	return "session " + session + " is not registered: register it first with registry set"
+}
+
 // createSession is `token create --session S [--name N]`: it mints the one live token for the
-// registered session S, in S's crew.
+// registered session S, in S's crew. A missing database is refused: it has no registered session.
 func (a admin) createSession(session, name string, path *string) int {
 	if name == "" {
 		name = session
 	}
-	return a.withDB(dbPath(a.env, *path), false, func(d *db.DB) error {
+	return a.withDB(dbPath(a.env, *path), true, func(d *db.DB) error {
 		token, hash, _ := auth.Mint(auth.PrefixNode) // a fixed, valid prefix: Mint cannot fail
 		err := d.InsertSessionNode(name, session, token[:8], hash, now())
 		switch {
 		case errors.Is(err, bus.ErrNotFound):
-			return refusal("session " + session + " is not registered: register it first with registry set")
+			return refusal(notRegistered(session))
 		case errors.Is(err, db.ErrSessionHasToken):
 			return refusal("session " + session + " already has a live token: rotate it with token rotate --session " + session)
 		case errors.Is(err, bus.ErrConflict):

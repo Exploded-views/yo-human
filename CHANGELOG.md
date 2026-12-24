@@ -11,12 +11,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Session tokens: `yo-human-hosted token create --session S [--name N]` mints a node token bound to
   the registered session S, in S's crew; `token rotate --session S` revokes the live one and prints
-  a new one in one step; `token list` gains a SESSION column. With a session token, `send` and
+  a new one in one step; `token list` gains a SESSION column as its fourth, so the columns after it move
+  by one, for a script that cuts by position. With a session token, `send` and
   `inbox` need no `--as` and no `YH_BUS_SESSION`: the CLI names no writer or reader and the bus
   uses the token's session. An explicit empty `--as ""` is still refused. `token create` refuses a
   flag that is given but empty, so an unset variable cannot turn a session token into a crew token.
 - Crew messages carry `writer_verified`: true when the writer's own session token sent the message,
   false when the writer was only named, as in every message from before this version.
+- With a session token, only the session's own word changes a message's state. An `ack`, `nack`,
+  `blocked`, `done` or `revoke` that it relays for another author (`by` with `via`) is stored and
+  shown, and changes nothing. So a relay with its own session token cannot close a task for somebody
+  else. With a crew token, `by` decides as before.
+- A session taken out of the registry loses its token on the next call, and registering it again
+  revokes that token for good: mint a new one.
 - `YH_CREW_SESSION_TOKENS` (`optional`, the default, or `required`). With `required`, the crew message
   tools `send`, `inbox` and `thread` refuse a crew's shared token; the other node tools still take it.
 
@@ -28,7 +35,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   1. Stop every older `serve`. One that keeps running does not notice the upgrade, and takes a
      session token for a full crew token.
   2. Copy the database if you may want to go back: `bus.db` and, if it is there, `bus.db-wal`. A copy
-     made while `serve` runs can miss the newest messages.
+     made while `serve` runs can miss the newest messages. To go back, stop `serve`, move `bus.db`,
+     `bus.db-wal` and `bus.db-shm` of the new version away, and put the copy in their place. All that
+     was sent after the copy is lost.
   3. Run the new version, and only then mint session tokens.
 - Every `yo-human-hosted` admin command now refuses an empty `--db` (exit 64). It used to mean
   `$YH_DB_PATH`, else `/data/bus.db`: a script that passes `--db "$X"` with `X` unset must leave the

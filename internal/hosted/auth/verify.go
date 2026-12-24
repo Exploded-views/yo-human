@@ -90,7 +90,8 @@ func (v *Verifier) node(h string) (bus.Principal, error) {
 	}
 	if n.Session != "" {
 		// A session token is good only while its session is registered in the token's crew, so
-		// removing the row, or moving the session to another crew, ends the token.
+		// removing the row, or moving the session to another crew, has the token refused on the next
+		// call. Registering a removed session again revokes its old token for good.
 		row, found, err := v.store.RegisteredSession(n.Session)
 		if err != nil {
 			return bus.Principal{}, fmt.Errorf("auth: session lookup: %w", err)

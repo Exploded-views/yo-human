@@ -87,6 +87,29 @@ func TestSetRegistryOnARegisteredSessionKeepsItsToken(t *testing.T) {
 	wantLive(t, d, "hash-old")
 }
 
+func TestRotateSessionNodeReportsARegistryReadFailure(t *testing.T) {
+	d, path := s1WithToken(t)
+	rawExec(t, path, "DROP TABLE crew_registry")
+	_, err := d.RotateSessionNode("s1", "yhn_bbbb", "hash-new", t0.Add(time.Hour))
+	if err == nil || errors.Is(err, bus.ErrNotFound) {
+		t.Errorf("a rotate with no registry table: %v, want a plain store error", err)
+	}
+	wantLive(t, d, "hash-old")
+}
+
+func TestSetRegistryThatCannotRevokeRegistersNothing(t *testing.T) {
+	d, path := s1WithToken(t)
+	rawExec(t, path, unregisterS1,
+		"CREATE TRIGGER no_revoke BEFORE UPDATE ON tokens BEGIN SELECT RAISE(ABORT, 'refused'); END")
+	if err := d.SetRegistry(reg("s1", "c1", "ss", bus.RoleMember)); err == nil {
+		t.Fatal("registered although the old token could not be revoked")
+	}
+	if _, found, err := d.RegisteredSession("s1"); found || err != nil {
+		t.Errorf("RegisteredSession(s1) found=%v err=%v, want no row", found, err)
+	}
+	wantLive(t, d, "hash-old")
+}
+
 func TestTokensRefuseADeskStarterWithASession(t *testing.T) {
 	_, path := openTemp(t)
 	raw, err := sql.Open("sqlite", path)
