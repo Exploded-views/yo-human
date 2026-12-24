@@ -151,6 +151,9 @@ func (l *loader) ownerID() int64 {
 
 func (l *loader) oneOf(name, def string, allowed ...string) string {
 	v := l.str(name, def)
+	if v == emptySetting {
+		l.fail(name, "is set but empty: write "+strings.Join(allowed, " or ")+", or leave the setting out")
+	}
 	if !slices.Contains(allowed, v) {
 		l.fail(name, "must be one of "+strings.Join(allowed, ", "))
 	}

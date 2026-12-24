@@ -221,6 +221,10 @@ func (a admin) revoke(args []string) int {
 	if code, stop := a.parse(fs, args); stop {
 		return code
 	}
+	// An empty --name would otherwise drop out of the count, leaving --desk-all or --duet-all.
+	if empty := emptyFlags(fs); len(empty) > 0 {
+		return a.usageErr("--" + empty[0] + " is empty: give a value, or leave the flag out")
+	}
 	if !oneChosen(*name, *deskAll, *duetAll) {
 		return a.usageErr("give exactly one of --name N (a valid name), --desk-all and --duet-all")
 	}

@@ -75,6 +75,21 @@ func TestServeStopsOnAnEmptySessionTokenSetting(t *testing.T) {
 	}
 }
 
+func TestMainReadsAnEmptySettingFromTheRealEnvironment(t *testing.T) {
+	f := replaceServe(t, nil)
+	m := serveEnv(t)
+	for k, v := range m {
+		t.Setenv(k, v)
+	}
+	t.Setenv("YH_CREW_SESSION_TOKENS", "")
+	var out, errs bytes.Buffer
+	code := Main([]string{"serve"}, &out, &errs)
+	if code != ExitConfig || f.calls != 0 {
+		t.Errorf("exit %d after %d Serve calls, want exit 78 and no call", code, f.calls)
+	}
+	saysEmptySessionTokenSetting(t, errs.String())
+}
+
 func TestAnyOtherEmptySettingMeansNotSet(t *testing.T) {
 	m := required()
 	m["YH_NUDGE_LEVEL"], m["YH_BARK_URL"] = "", ""
