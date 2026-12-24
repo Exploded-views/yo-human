@@ -156,6 +156,10 @@ Export each one in your shell before you start. A `op://` reference names a fiel
 
 Everything below is read from the environment at start. A wrong value makes `serve` exit 78 and name the variable, never the value. The first block has no default and must be set. Set non-secret values under `[env]` in `fly.toml` and secrets with `fly secrets import`; a default you do not set needs no line at all.
 
+A setting that is there but empty counts as not set, with three exceptions, because an unset variable in a deployment must not open something by accident: `YH_WALLED_SWARMS`, `YH_CREW_SESSION_TOKENS` and `YH_DB_PATH`. If one of these is there but empty, `serve` stops with exit 78 (for `YH_DB_PATH`, so does every admin command that would use it). For the default, leave the line out.
+
+When it starts, `serve` says how many crews are walled (`walled crews: 2`, the number only) and, if there was no database file, that it made a new, empty one. Look at both after every deploy: a number you do not expect, or a new database on a bus that had one, means a wrong setting.
+
 | Variable | Value | Why |
 | - | - | - |
 | `YH_PUBLIC_URL` | `https://$MCP_HOST` (required) | The address agents and OAuth clients use. Its host must differ from the approval origin's. |
@@ -164,7 +168,7 @@ Everything below is read from the environment at start. A wrong value makes `ser
 | `YH_GITHUB_CLIENT_SECRET` | (required, secret) | Piped in step 4; never in `fly.toml`. |
 | `YH_WEBAUTHN_RP_ID` | `$APPROVE_HOST` (required) | The exact approval host, never the registrable parent: a passkey scoped to the parent would work on every sibling host. It must match the approval origin's host. |
 | `YH_APPROVE_ORIGIN` | `https://$APPROVE_HOST` (required) | The only origin a passkey assertion is accepted from. |
-| `YH_DB_PATH` | `/data/bus.db` | On the volume, and the path `litestream.yml` and the entrypoint replicate and restore. |
+| `YH_DB_PATH` | `/data/bus.db` | On the volume, and the path `litestream.yml` and the entrypoint replicate and restore. There but empty, or only blanks or quotes, is refused. |
 | `YH_LISTEN_MCP` | `127.0.0.1:8081` | Loopback only, so the one way in is the tunnel in the same machine. `serve` refuses any other address. |
 | `YH_LISTEN_APPROVE` | `:8080` | The only port the platform's proxy routes to. It must differ from the MCP port. |
 | `YH_REDIRECT_ALLOW` | Claude's two OAuth callback URLs (`https://claude.ai/api/mcp/auth_callback` and the `claude.com` one) | A client may only register a redirect here, so a rogue client cannot be sent an authorization code. Each entry is an `https` URL with no wildcard, fragment or userinfo. To be confirmed in the Task 13 drill. |
@@ -178,7 +182,8 @@ Everything below is read from the environment at start. A wrong value makes `ser
 | `YH_NUDGE_LEVEL` | `active` | How a nudge is delivered (`active` or `passive`); `passive` is quieter. A collapsed nudge refuses `time-sensitive` and `critical`. |
 | `YH_ESCALATE_AFTER` | `low=30m,normal=30m,high=30m,critical=30m` | How long before an agent may escalate a blocking first step, per severity, at most `60m`; a non-blocking first step waits 60 minutes, and every escalation waits at least 60 minutes after the item's last one. |
 | `YH_ESCALATE_CRITICAL` | `off` | Set `on` only after the phone test for critical pushes (C1.4) passes; until then no critical escalation is sent. |
-| `YH_WALLED_SWARMS` | empty | Comma-separated crews that are walled. Only this setting can wall one: no agent, node or Duet can set or clear it. |
+| `YH_WALLED_SWARMS` | not set: no crew is walled | Comma-separated crews that are walled. Only this setting can wall one: no agent, node or Duet can set or clear it. There but naming no crew is refused at start. |
+| `YH_CREW_SESSION_TOKENS` | `optional` | `required` refuses a crew's shared token on the crew message tools `send`, `inbox` and `thread`, so every session needs a token of its own. There but empty is refused at start. |
 | `YH_ACCESS_TTL` | `1h` | Duet's access token lifetime: a leaked one acts as Duet for at most this long. |
 | `YH_REFRESH_TTL` | `720h` | How long Duet stays connected without signing in again. |
 | `YH_TOOL_DEADLINE` | `5s` | The cap on a tool call, at most `10s`, so a call that may have committed is never cut off by the server's write timeout. |
