@@ -29,7 +29,7 @@ const (
 	ExitConfig = 78
 )
 
-const usage = "usage: yo-human-hosted <command>\n\ncommands:\n  version    print the version\n  token      create, list and revoke node tokens and desk starters\n  registry   set and list the crews' sessions, prefixes and roles (the bus's registry)\n  check      check the database's integrity and count its rows; exit 1 while delivery is not healthy\n  outbox     outbox test: queue a test push, whose 2xx clears a broken channel\n  serve      run the MCP and approval listeners until SIGTERM or SIGINT\n  selfcheck  post an approval and a question, record Duet's words and read the answer, offline\n"
+const usage = "usage: yo-human-hosted <command>\n\ncommands:\n  version    print the version\n  token      create, rotate, list and revoke node tokens and desk starters\n  registry   set and list the crews' sessions, prefixes and roles (the bus's registry)\n  check      check the database's integrity and count its rows; exit 1 while delivery is not healthy\n  outbox     outbox test: queue a test push, whose 2xx clears a broken channel\n  serve      run the MCP and approval listeners until SIGTERM or SIGINT\n  selfcheck  post an approval and a question, record Duet's words and read the answer, offline\n"
 
 // Run executes yo-human-hosted with args (without the program name), reading configuration
 // through env, and returns the exit code.

@@ -99,7 +99,8 @@ func busProblem(err error, call hostedCall, token string) error {
 
 // sessionHint is the sentence added to a refused send or inbox about how its session was, or was
 // not, named. The wire field (writer or reader) is one the user never typed, so the advice names the
-// flags, and only for the send and inbox verbs, which read them. Any other refusal gets none.
+// flags, and only for the send and inbox verbs, which read them. The advice to use a session token
+// also goes to `call send` and `call inbox`. Any other refusal gets none.
 func sessionHint(be *busclient.Error, call hostedCall) string {
 	field := map[string]string{"send": "writer", "inbox": "reader"}[call.tool]
 	if field == "" {

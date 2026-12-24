@@ -12,7 +12,7 @@ import (
 // the node's only: the crew is the token's swarm, never an argument, and a message of another crew
 // is never returned. The registry is set by the local `registry set` command, never over MCP.
 func (s *service) crewTools(srv *mcp.Server, b *bus.Bus) {
-	addTool(s, srv, "send", "Send an envelope message to a session of your own crew: kinds task, ask, answer, info (with an id and a rev) and ack, done, nack, revoke, blocked (with re, and no id). writer is the sending session, registered in your crew, and an id's prefix must be its own. A higher rev supersedes; the same rev with the same content changes nothing. With a session token the writer is the token's session.",
+	addTool(s, srv, "send", "Send an envelope message to a session of your own crew: kinds task, ask, answer, info (with an id and a rev) and ack, done, nack, revoke, blocked (with re, and no id). writer is the sending session, registered in your crew, and an id's prefix must be its own. A higher rev supersedes; the same rev with the same content changes nothing. With a session token the writer is the token's session. With a session token, a relayed ack, nack, blocked, done or revoke (by with via) is stored but changes no state.",
 		false, nil, func(ctx context.Context, p bus.Principal, in sendIn) (any, error) { return crewSend(ctx, b, p, in) })
 	addTool(s, srv, "inbox", "Read the direct lane of one session of your crew: messages addressed to reader, and replies in threads it wrote, after since (or after its stored cursor). Reading moves nothing; ack moves the reader's stored cursor to that seq, never lower. One call looks at a bounded number of messages and may return none: pass resume as since to carry on (next is the safe point to ack). With wait_seconds it waits for news. With a session token the reader is the token's session.",
 		true, inboxWait, func(ctx context.Context, p bus.Principal, in inboxIn) (any, error) { return crewInbox(ctx, b, p, in) })
@@ -38,7 +38,7 @@ type sendIn struct {
 	Sup    string `json:"sup,omitempty" jsonschema:"the id@rev of a message this supersedes"`
 	Model  string `json:"model,omitempty" jsonschema:"such as opus"`
 	By     string `json:"by,omitempty" jsonschema:"the author: your own writer name, or with via the original author, a session of your crew"`
-	Via    string `json:"via,omitempty" jsonschema:"your own writer name, when by is someone else"`
+	Via    string `json:"via,omitempty" jsonschema:"your own writer name, when by is someone else; with a session token such a relayed short kind changes no state"`
 	Body   string `json:"body,omitempty" jsonschema:"one line, at most 1000 characters; required on a long kind"`
 	Detail string `json:"detail,omitempty" jsonschema:"at most 16384 bytes"`
 }

@@ -22,8 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `blocked`, `done` or `revoke` that it relays for another author (`by` with `via`) is stored and
   shown, and changes nothing. So a relay with its own session token cannot close a task for somebody
   else. With a crew token, `by` decides as before.
-- A session taken out of the registry loses its token on the next call, and registering it again
-  revokes that token for good: mint a new one.
+- A session whose registry row is gone (no command removes one, only a change by hand in the database)
+  loses its token on the next call, and registering it again revokes that token for good: mint a new
+  one.
 - `YH_CREW_SESSION_TOKENS` (`optional`, the default, or `required`). With `required`, the crew message
   tools `send`, `inbox` and `thread` refuse a crew's shared token; the other node tools still take it.
 
@@ -36,8 +37,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
      session token for a full crew token.
   2. Copy the database if you may want to go back: `bus.db` and, if it is there, `bus.db-wal`. A copy
      made while `serve` runs can miss the newest messages. To go back, stop `serve`, move `bus.db`,
-     `bus.db-wal` and `bus.db-shm` of the new version away, and put the copy in their place. All that
-     was sent after the copy is lost.
+     `bus.db-wal` and `bus.db-shm` of the new version away, and put the copy in their place. Then
+     start the earlier version; the new one would upgrade the copy again. All that changed after the
+     copy is lost: messages, tokens and registry rows. A token that was revoked after the copy is live
+     again, so revoke it again.
   3. Run the new version, and only then mint session tokens.
 - Every `yo-human-hosted` admin command now refuses an empty `--db` (exit 64). It used to mean
   `$YH_DB_PATH`, else `/data/bus.db`: a script that passes `--db "$X"` with `X` unset must leave the
