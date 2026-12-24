@@ -110,6 +110,19 @@ func TestSetRegistryThatCannotRevokeRegistersNothing(t *testing.T) {
 	wantLive(t, d, "hash-old")
 }
 
+func TestRotateSessionNodeTellsUnregisteredFromNoLiveToken(t *testing.T) {
+	d, _ := openTemp(t)
+	_, err := d.RotateSessionNode("ghost", "yhn_bbbb", "hash-new", t0)
+	if !errors.Is(err, db.ErrSessionUnregistered) || !errors.Is(err, bus.ErrNotFound) {
+		t.Errorf("no registry row and no token: %v, want ErrSessionUnregistered and bus.ErrNotFound", err)
+	}
+	must(t, d.SetRegistry(reg("s1", "c1", "ss", bus.RoleMember)))
+	_, err = d.RotateSessionNode("s1", "yhn_bbbb", "hash-new", t0)
+	if !errors.Is(err, bus.ErrNotFound) || errors.Is(err, db.ErrSessionUnregistered) {
+		t.Errorf("registered with no live token: %v, want bus.ErrNotFound only", err)
+	}
+}
+
 func TestTokensRefuseADeskStarterWithASession(t *testing.T) {
 	_, path := openTemp(t)
 	raw, err := sql.Open("sqlite", path)

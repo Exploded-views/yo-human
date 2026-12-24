@@ -235,6 +235,15 @@ func TestTokenCreateSessionStoreFailureExitsStore(t *testing.T) {
 	}
 }
 
+func TestUsageNamesTokenRotate(t *testing.T) {
+	_, _, stderr := runApp(nil)
+	_, after, found := strings.Cut(stderr, "\n  token ")
+	line, _, _ := strings.Cut(after, "\n")
+	if !found || !strings.Contains(line, "rotate") {
+		t.Errorf("the usage line of token is %q, want it to name rotate", line)
+	}
+}
+
 func TestTokenListShowsSession(t *testing.T) {
 	a := registered(t, "s1")
 	a.create("token", "create", "--session", "s1")

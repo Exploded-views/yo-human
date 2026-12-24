@@ -129,7 +129,7 @@ func TestNamedSessionRefusedSaysToDropIt(t *testing.T) {
 		t.Setenv("YH_BUS_SESSION", c.env)
 		r := s.do("", c.args...)
 		r.fails(t, c.name, ExitFailed, "forbidden")
-		mustContain(t, c.name+" stderr", r.err, "--as", "YH_BUS_SESSION", "session token")
+		mustContain(t, c.name+" stderr", r.err, "--as", "YH_BUS_SESSION", "what to do; if your token is a session token")
 	}
 }
 
