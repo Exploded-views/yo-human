@@ -99,6 +99,12 @@ func newHarness(t *testing.T, edit ...func(*web.Config)) *harness {
 // a store that fails or blocks between them.
 func newHarnessOver(t *testing.T, wrap func(*db.DB) bus.Store, edit ...func(*web.Config)) *harness {
 	t.Helper()
+	return newHarnessLimits(t, wrap, func(*bus.Limits) {}, edit...)
+}
+
+// newHarnessLimits is newHarnessOver with the bus's limits changed by limit.
+func newHarnessLimits(t *testing.T, wrap func(*db.DB) bus.Store, limit func(*bus.Limits), edit ...func(*web.Config)) *harness {
+	t.Helper()
 	dir := filepath.Join(t.TempDir(), "data")
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatal(err)
@@ -111,9 +117,11 @@ func newHarnessOver(t *testing.T, wrap func(*db.DB) bus.Store, edit ...func(*web
 	clock := time.Date(2026, 10, 28, 9, 30, 0, 0, time.UTC)
 	n := 0
 	now := func() time.Time { n++; return clock.Add(time.Duration(n) * time.Second) }
-	b := bus.New(wrap(d), now, bus.Limits{LinkHosts: []string{"github.com"}, Policy: policy.Policy{V: 1, Rules: []policy.Rule{
+	limits := bus.Limits{LinkHosts: []string{"github.com"}, Policy: policy.Policy{V: 1, Rules: []policy.Rule{
 		{Action: "merge", Repo: "o/r", Ref: "main", Mode: policy.Passkey},
-	}}})
+	}}}
+	limit(&limits)
+	b := bus.New(wrap(d), now, limits)
 	h := &harness{t: t, d: d, b: b}
 	ts := &tokenStore{nodes: map[string]bus.Node{}, access: map[string]bus.Access{}, starters: map[string]bus.Starter{}, desks: map[string]bus.Desk{}, sessions: map[string]bus.Registered{}}
 	var hash string

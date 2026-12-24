@@ -2,10 +2,12 @@ package web_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Exploded-views/yo-human/internal/hosted/auth"
 	"github.com/Exploded-views/yo-human/internal/hosted/bus"
+	"github.com/Exploded-views/yo-human/internal/hosted/db"
 )
 
 // Per-session tokens over MCP: the sender and the reader come from the token, so the tools no
@@ -65,6 +67,67 @@ func TestCrewInboxSchemaReaderOptional(t *testing.T) {
 	if _, ok := props["reader"]; !ok {
 		t.Error("inbox has no reader property: a crew token still names its reader")
 	}
+}
+
+// nodeCall is one node tool with minimal valid arguments, and whether required mode refuses it to
+// a crew token.
+type nodeCall struct {
+	name    string
+	args    obj
+	refused bool
+}
+
+// requiredMode is a harness whose bus requires session tokens, with the node tools' calls: item,
+// reply and relay name an item seeded for them.
+func requiredMode(t *testing.T) (*harness, []nodeCall) {
+	t.Helper()
+	h := newHarnessLimits(t, func(d *db.DB) bus.Store { return d },
+		func(l *bus.Limits) { l.RequireSessionTokens = true }).registerCrews()
+	it := h.seed(nodeP, mergeApproval("m7"))
+	return h, []nodeCall{
+		{"send", taskArgs("a", "aa-1", "b"), true},
+		{"inbox", obj{"reader": "a"}, true},
+		{"thread", obj{"scope": "repo#1"}, true},
+		{"post", obj{"kind": "question", "severity": "normal", "handle": "q1", "title": "Which port?", "action": "none", "urgency": "digest"}, false},
+		{"answers", obj{}, false},
+		{"item", obj{"id": it.ID}, false},
+		{"reply", obj{"thread_id": it.ID, "body": "thanks", "severity": "low", "urgency": "digest"}, false},
+		{"status_push", obj{"swarm": "crew", "sessions": []obj{}, "waiting_on_human": []string{}, "main_health": "ok", "spend": 0, "ts": 1}, false},
+		{"relay", obj{"item_id": it.ID, "revision": it.Revision, "text": "the owner said yes", "human_ts": humanTS}, false},
+	}
+}
+
+func TestRequiredModeByNodeTool(t *testing.T) {
+	t.Run("a crew token", func(t *testing.T) {
+		h, calls := requiredMode(t)
+		cs := h.session(h.node)
+		var names []string
+		for _, c := range calls {
+			names = append(names, c.name)
+		}
+		slices.Sort(names)
+		eq(t, "a new node tool must be put in this table as refused or open in required mode: the node's tools", toolNames(t, cs), names)
+		for _, c := range calls {
+			t.Run(c.name, func(t *testing.T) {
+				if !c.refused {
+					mustOK(t, cs, c.name, c.args)
+					return
+				}
+				e := mustFail(t, cs, c.name, c.args, "forbidden")
+				eq(t, "what", e["what"], "token")
+				if fix, _ := e["fix"].(string); !strings.Contains(fix, "token create --session") {
+					t.Errorf("fix = %q, want it to say token create --session", fix)
+				}
+			})
+		}
+	})
+	t.Run("a session token", func(t *testing.T) {
+		h, calls := requiredMode(t)
+		cs := h.session(h.sessionToken("a"))
+		for _, c := range calls {
+			t.Run(c.name, func(t *testing.T) { mustOK(t, cs, c.name, c.args) })
+		}
+	})
 }
 
 func TestCrewMessageWireHasWriterVerified(t *testing.T) {
