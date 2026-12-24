@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -29,15 +30,21 @@ var paddedPaths = []struct{ val, fault string }{
 	{"zq7.db\u3000", "white space"},
 }
 
-// saysPaddedPath fails unless line names the source of the path, the fault and what to do, and
-// does not repeat the path. A bus that has always run with such a path has its data under the odd
-// name, so the line also says to move the data first.
+// orderWords would read as an order to change the setting or the files at once.
+var orderWords = regexp.MustCompile(`(?i)\b(move|take)\b`)
+
+// saysPaddedPath fails unless line names the source of the path and the fault, sends a bus that has
+// run with such a path to the CHANGELOG for its data, gives no order of its own, and does not
+// repeat the path.
 func saysPaddedPath(t *testing.T, line, source, fault string) {
 	t.Helper()
-	for _, want := range []string{source, fault, "take", "if the bus has run with this path before", "move"} {
+	for _, want := range []string{source, fault, "if the bus has run with this path before", "odd name", "CHANGELOG"} {
 		if !strings.Contains(line, want) {
 			t.Errorf("%q does not say %q", line, want)
 		}
+	}
+	if orderWords.MatchString(line) {
+		t.Errorf("%q says to move or take: followed first, that can overwrite a database", line)
 	}
 	if strings.Contains(line, "zq7") {
 		t.Errorf("%q repeats the path", line)

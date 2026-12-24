@@ -594,3 +594,141 @@ exit=0
 $ go test -count=1 -run 'Program' ./cmd/yo-human-hosted
 ok  	github.com/Exploded-views/yo-human/cmd/yo-human-hosted	0.015s
 exit=0
+
+== 7. The third review: a refusal that names no move, and the order of the steps in the CHANGELOG. Run against the old texts.
+$ go test -count=1 -run 'Padded|Changelog|CHANGELOG|OddPath|OddName' ./internal/hosted/app
+--- FAIL: TestTheChangelogSetsTheCleanPathAsideBeforeTheOddFileMoves (0.00s)
+    changelog_odd_path_test.go:29: CHANGELOG.md has no entry that begins "- A database path with a quote or white space at an end is refused"
+--- FAIL: TestServeRefusesAPaddedDatabasePathSetting (0.00s)
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"'zq7.db'" (0.00s)
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"\"zq7.db\"" (0.00s)
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"'zq7.db" (0.00s)
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"zq7.db'" (0.00s)
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"\"zq7.db" (0.00s)
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"zq7.db\"" (0.00s)
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"_zq7.db" (0.00s)
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"zq7.db_" (0.00s)
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"\tzq7.db" (0.00s)
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"zq7.db\t" (0.00s)
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"zq7.db\n" (0.00s)
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"zq7.db\r\n" (0.00s)
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"\u00a0zq7.db" (0.00s)
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"zq7.db\u3000" (0.00s)
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:66: "yo-human-hosted: serve: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+--- FAIL: TestAnAdminCommandRefusesAPaddedDatabasePathSetting (0.00s)
+    --- FAIL: TestAnAdminCommandRefusesAPaddedDatabasePathSetting/"'zq7.db'" (0.00s)
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestAnAdminCommandRefusesAPaddedDatabasePathSetting/"\"zq7.db\"" (0.00s)
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestAnAdminCommandRefusesAPaddedDatabasePathSetting/"'zq7.db" (0.00s)
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestAnAdminCommandRefusesAPaddedDatabasePathSetting/"zq7.db'" (0.00s)
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestAnAdminCommandRefusesAPaddedDatabasePathSetting/"\"zq7.db" (0.00s)
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestAnAdminCommandRefusesAPaddedDatabasePathSetting/"zq7.db\"" (0.00s)
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestAnAdminCommandRefusesAPaddedDatabasePathSetting/"_zq7.db" (0.00s)
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestAnAdminCommandRefusesAPaddedDatabasePathSetting/"zq7.db_" (0.00s)
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestAnAdminCommandRefusesAPaddedDatabasePathSetting/"\tzq7.db" (0.00s)
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestAnAdminCommandRefusesAPaddedDatabasePathSetting/"zq7.db\t" (0.00s)
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestAnAdminCommandRefusesAPaddedDatabasePathSetting/"zq7.db\n" (0.00s)
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestAnAdminCommandRefusesAPaddedDatabasePathSetting/"zq7.db\r\n" (0.00s)
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestAnAdminCommandRefusesAPaddedDatabasePathSetting/"\u00a0zq7.db" (0.00s)
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestAnAdminCommandRefusesAPaddedDatabasePathSetting/"zq7.db\u3000" (0.00s)
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:82: "yo-human-hosted: token create: YH_DB_PATH: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+--- FAIL: TestAPaddedDatabaseFlagIsRefused (0.00s)
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"'zq7.db'" (0.00s)
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"\"zq7.db\"" (0.00s)
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"'zq7.db" (0.00s)
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"zq7.db'" (0.00s)
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"\"zq7.db" (0.00s)
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"zq7.db\"" (0.00s)
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has quotes at one end or both: take them away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"_zq7.db" (0.00s)
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"zq7.db_" (0.00s)
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"\tzq7.db" (0.00s)
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"zq7.db\t" (0.00s)
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"zq7.db\n" (0.00s)
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"zq7.db\r\n" (0.00s)
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"\u00a0zq7.db" (0.00s)
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"zq7.db\u3000" (0.00s)
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" does not say "odd name"
+        padded_path_test.go:97: "yo-human-hosted: token create: --db: the path has white space at an end: take it away; if the bus has run with this path before, first move its data to the clean path (see the CHANGELOG)\n" says to move or take: followed first, that can overwrite a database
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.024s
+FAIL
+exit=1
