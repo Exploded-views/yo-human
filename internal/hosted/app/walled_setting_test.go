@@ -35,7 +35,8 @@ func saysNobodyIsWalled(t *testing.T, line string) {
 }
 
 func TestAnEmptyWalledSettingStopsTheStart(t *testing.T) {
-	for _, val := range []string{"", " ", ",", " , ,"} {
+	// The quotes are what some container tools pass on for an empty value.
+	for _, val := range []string{"", " ", "\t", ",", " , ,", `""`, "''", `" "`, `"",''`} {
 		_, err := LoadConfig(Env(lookupOf(walledEnv(required(), val))))
 		if err == nil || !strings.HasPrefix(err.Error(), "YH_WALLED_SWARMS:") {
 			t.Errorf("%q: err = %v, want a refusal that starts with the variable", val, err)

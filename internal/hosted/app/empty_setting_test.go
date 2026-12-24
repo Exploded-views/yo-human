@@ -3,8 +3,11 @@ package app
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -170,6 +173,161 @@ func TestAnUnsetDatabasePathSettingKeepsTheDefault(t *testing.T) {
 	cfg, err := LoadConfig(Env(lookupOf(m)))
 	if err != nil || cfg.DBPath != defaultDBPath {
 		t.Errorf("DBPath=%q err=%v, want %s", cfg.DBPath, err, defaultDBPath)
+	}
+}
+
+// blankPaths are database paths that hold nothing but white space and quote characters.
+var blankPaths = []string{" ", "\t", `""`, "''", `" "`}
+
+// inEmptyDir runs the rest of the test in a new 0700 folder and returns a check that it is still
+// empty: a blank path taken as a file name would make its database there.
+func inEmptyDir(t *testing.T) (stillEmpty func()) {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o700); err != nil { //nolint:gosec // what the database asks of its folder
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	return func() {
+		t.Helper()
+		files, err := os.ReadDir(dir)
+		if err != nil || len(files) != 0 {
+			t.Errorf("the working folder holds %d files, err %v, want none", len(files), err)
+		}
+	}
+}
+
+func TestABlankDatabasePathSettingCountsAsEmpty(t *testing.T) {
+	for _, val := range blankPaths {
+		t.Run(fmt.Sprintf("%q", val), func(t *testing.T) {
+			stillEmpty := inEmptyDir(t)
+			m := required()
+			m["YH_DB_PATH"] = val
+			env := awayFromTheDefault(t, m)
+			_, err := LoadConfig(env)
+			if err == nil || !strings.HasPrefix(err.Error(), "YH_DB_PATH:") {
+				t.Errorf("err = %v, want a refusal that starts with the variable", err)
+			}
+			var out, errs bytes.Buffer
+			code := Run([]string{"token", "create", "--name", "n1", "--swarm", "c1"}, env, &out, &errs)
+			if code != ExitConfig || out.Len() != 0 {
+				t.Errorf("token create: exit %d, %d bytes of stdout, want exit 78 and none", code, out.Len())
+			}
+			saysEmptyDatabasePathSetting(t, errs.String())
+			stillEmpty()
+		})
+	}
+}
+
+func TestABlankDatabaseFlagCountsAsEmpty(t *testing.T) {
+	for _, val := range blankPaths {
+		t.Run(fmt.Sprintf("%q", val), func(t *testing.T) {
+			stillEmpty := inEmptyDir(t)
+			a := newAdmin(t)
+			code, out, errs := a.run("token", "create", "--name", "n1", "--swarm", "c1", "--db", val)
+			if code != ExitUsage || out != "" || !strings.Contains(errs, "--db is empty") {
+				t.Errorf("exit %d, %d bytes of stdout, stderr %q, want exit 64 saying --db is empty", code, len(out), errs)
+			}
+			stillEmpty()
+			if _, err := os.Stat(a.path); !errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("stat of the environment's database: %v, want no file", err)
+			}
+		})
+	}
+}
+
+func TestAPathThatMerelyHoldsABlankOrAQuoteWorks(t *testing.T) {
+	create := []string{"token", "create", "--name", "n1", "--swarm", "c1"}
+	bySetting := filepath.Join(t.TempDir(), `bus data's "own"`, "bus.db")
+	byFlag := filepath.Join(t.TempDir(), `bus data's "own"`, "bus.db")
+	for path, c := range map[string]struct {
+		setting string
+		args    []string
+	}{
+		bySetting: {bySetting, create},
+		byFlag:    {newAdmin(t).path, append(slices.Clone(create), "--db", byFlag)},
+	} {
+		var out, errs bytes.Buffer
+		if code := Run(c.args, Env(lookupOf(map[string]string{"YH_DB_PATH": c.setting})), &out, &errs); code != ExitOK {
+			t.Errorf("exit %d, stderr %q, want exit 0", code, errs.String())
+		}
+		if _, err := os.Stat(path); err != nil {
+			t.Errorf("stat of the database: %v, want the file", err)
+		}
+	}
+}
+
+// newDatabaseLine is what a command says when it made the database it opened.
+func newDatabaseLine(command string) string {
+	return "yo-human-hosted: " + command + ": no database was there: made a new, empty one"
+}
+
+// timesSaid counts the lines of text that are exactly line.
+func timesSaid(text, line string) int {
+	n := 0
+	for _, l := range strings.Split(text, "\n") {
+		if l == line {
+			n++
+		}
+	}
+	return n
+}
+
+func TestServeSaysOnceThatItMadeANewDatabase(t *testing.T) {
+	replaceServe(t, nil)
+	m := serveEnv(t)
+	for start, want := range []int{1, 0} {
+		var out, errs bytes.Buffer
+		if code := Run([]string{"serve"}, Env(lookupOf(m)), &out, &errs); code != ExitOK {
+			t.Fatalf("start %d: exit %d, stderr %q", start+1, code, errs.String())
+		}
+		if n := timesSaid(errs.String(), newDatabaseLine("serve")); n != want {
+			t.Errorf("start %d: stderr %q says it made a database %d times, want %d", start+1, errs.String(), n, want)
+		}
+		if all := out.String() + errs.String(); strings.Contains(all, filepath.Dir(m["YH_DB_PATH"])) {
+			t.Errorf("start %d: the output %q names the path", start+1, all)
+		}
+	}
+}
+
+func TestACreatingCommandSaysOnceThatItMadeANewDatabase(t *testing.T) {
+	for _, c := range []struct {
+		command       string
+		first, second []string
+	}{
+		{"token create", []string{"token", "create", "--name", "n1", "--swarm", "c1"},
+			[]string{"token", "create", "--name", "n2", "--swarm", "c1"}},
+		{"token create-desk-starter", []string{"token", "create-desk-starter", "--name", "mac"},
+			[]string{"token", "create-desk-starter", "--name", "pc"}},
+		{"token create-duet", []string{"token", "create-duet", "--name", "portal"},
+			[]string{"token", "create-duet", "--name", "portal", "--replace"}},
+		{"registry set", []string{"registry", "set", "--crew", "c1", "--session", "s1", "--prefix", "ps1", "--role", "member"},
+			[]string{"registry", "set", "--crew", "c1", "--session", "s1", "--prefix", "ps1", "--role", "lead"}},
+	} {
+		t.Run(c.command, func(t *testing.T) {
+			a := newAdmin(t)
+			code, out, errs := a.run(c.first...)
+			if code != ExitOK || errs != newDatabaseLine(c.command)+"\n" {
+				t.Errorf("on a missing file: exit %d, stderr %q, want exit 0 and the one line", code, errs)
+			}
+			if out != "" && (!tokenRE.MatchString(out) || strings.Count(out, "\n") != 1) {
+				t.Errorf("stdout holds %d bytes that are not the token alone", len(out))
+			}
+			if code, _, errs := a.run(c.second...); code != ExitOK || errs != "" {
+				t.Errorf("on the file it made: exit %d, stderr %q, want exit 0 and nothing", code, errs)
+			}
+		})
+	}
+}
+
+func TestAListingOfAMissingDatabaseStillRefuses(t *testing.T) {
+	a := newAdmin(t)
+	code, out, errs := a.run("token", "list")
+	if code != ExitFailed || out != "" || !strings.Contains(errs, "nothing was created") || strings.Contains(errs, "made a new") {
+		t.Errorf("exit %d, stderr %q, want today's refusal", code, errs)
+	}
+	if _, err := os.Stat(a.path); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("stat of the database: %v, want no file", err)
 	}
 }
 
