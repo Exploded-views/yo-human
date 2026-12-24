@@ -15,6 +15,10 @@ import (
 var paddedPaths = []struct{ val, fault string }{
 	{`'zq7.db'`, "quotes"},
 	{`"zq7.db"`, "quotes"},
+	{`'zq7.db`, "quote"},
+	{`zq7.db'`, "quote"},
+	{`"zq7.db`, "quote"},
+	{`zq7.db"`, "quote"},
 	{" zq7.db", "white space"},
 	{"zq7.db ", "white space"},
 	{"\tzq7.db", "white space"},
@@ -26,10 +30,11 @@ var paddedPaths = []struct{ val, fault string }{
 }
 
 // saysPaddedPath fails unless line names the source of the path, the fault and what to do, and
-// does not repeat the path.
+// does not repeat the path. A bus that has always run with such a path has its data under the odd
+// name, so the line also says to move the data first.
 func saysPaddedPath(t *testing.T, line, source, fault string) {
 	t.Helper()
-	for _, want := range []string{source, fault, "take"} {
+	for _, want := range []string{source, fault, "take", "if the bus has run with this path before", "move"} {
 		if !strings.Contains(line, want) {
 			t.Errorf("%q does not say %q", line, want)
 		}

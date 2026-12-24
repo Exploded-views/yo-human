@@ -15,7 +15,8 @@ const runMain = "YH_TEST_RUN_MAIN"
 
 func TestMain(m *testing.M) {
 	if os.Getenv(runMain) == "1" {
-		main() // exits
+		main()     // exits
+		os.Exit(3) // a main that returned must not start the tests again
 	}
 	os.Exit(m.Run())
 }
