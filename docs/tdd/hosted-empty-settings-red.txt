@@ -1,0 +1,195 @@
+== 1. `token revoke` with an empty --name, and YH_CREW_SESSION_TOKENS there but empty.
+
+$ go test -count=1 -timeout 60s -v -run 'EmptyNameRevokes|EveryTaking|EmptySessionTokenSetting|SessionTokenSetting|AnyOtherEmpty|CrewSessionTokensConfig' ./internal/hosted/app
+=== RUN   TestCrewSessionTokensConfig
+--- PASS: TestCrewSessionTokensConfig (0.00s)
+=== RUN   TestAnEmptySessionTokenSettingStopsTheStart
+    empty_setting_test.go:41: err = <nil>, want a refusal that starts with the variable
+--- FAIL: TestAnEmptySessionTokenSettingStopsTheStart (0.00s)
+=== RUN   TestASessionTokenSettingThatIsNotSetOrFilled
+--- PASS: TestASessionTokenSettingThatIsNotSetOrFilled (0.00s)
+=== RUN   TestServeStopsOnAnEmptySessionTokenSetting
+    empty_setting_test.go:70: exit 0 after 1 Serve calls, want exit 78 and no call
+    empty_setting_test.go:72: "yo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "YH_CREW_SESSION_TOKENS:"
+    empty_setting_test.go:72: "yo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "set but empty"
+    empty_setting_test.go:72: "yo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "optional"
+    empty_setting_test.go:72: "yo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "required"
+    empty_setting_test.go:74: stat of the database: <nil>, want no file
+--- FAIL: TestServeStopsOnAnEmptySessionTokenSetting (0.30s)
+=== RUN   TestAnyOtherEmptySettingMeansNotSet
+--- PASS: TestAnyOtherEmptySettingMeansNotSet (0.00s)
+=== RUN   TestTokenRevokeEmptyNameRevokesNothing
+    token_empty_test.go:80: ["token" "revoke" "--name" "" "--desk-all"]: code=0 stdout=0 bytes err="", want usage error 64 saying --name is empty
+    token_empty_test.go:83: ["token" "revoke" "--name" "" "--desk-all"]: live tokens ["n1" "portal"], want all of ["mac" "n1" "portal"]
+    token_empty_test.go:80: ["token" "revoke" "--name=" "--duet-all"]: code=0 stdout=0 bytes err="", want usage error 64 saying --name is empty
+    token_empty_test.go:83: ["token" "revoke" "--name=" "--duet-all"]: live tokens ["mac" "n1"], want all of ["mac" "n1" "portal"]
+    token_empty_test.go:80: ["token" "revoke" "--name" ""]: code=64 stdout=0 bytes err="yo-human-hosted: token revoke: give exactly one of --name N (a valid name), --desk-all and --duet-all\n", want usage error 64 saying --name is empty
+--- FAIL: TestTokenRevokeEmptyNameRevokesNothing (1.97s)
+=== RUN   TestEveryTakingCommandRefusesAnEmptyName
+--- PASS: TestEveryTakingCommandRefusesAnEmptyName (0.48s)
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	2.804s
+FAIL
+exit=1
+
+== 2. YH_DB_PATH there but empty.
+
+$ go test -count=1 -timeout 60s -v -run 'DatabasePathSetting|EmptySetting|GivenDatabaseFlag|UnsetDatabase' ./internal/hosted/app
+=== RUN   TestMainReadsAnEmptySettingFromTheRealEnvironment
+--- PASS: TestMainReadsAnEmptySettingFromTheRealEnvironment (0.00s)
+=== RUN   TestAnEmptyDatabasePathSettingStopsTheStart
+    empty_setting_test.go:127: err = <nil>, want a refusal that starts with the variable
+--- FAIL: TestAnEmptyDatabasePathSettingStopsTheStart (0.00s)
+=== RUN   TestAnEmptyDatabasePathSettingStopsEveryAdminCommand
+    empty_setting_test.go:139: an empty YH_DB_PATH still means /data/bus.db: nothing was run
+--- FAIL: TestAnEmptyDatabasePathSettingStopsEveryAdminCommand (0.00s)
+=== RUN   TestAGivenDatabaseFlagDoesNotUseTheEmptySetting
+--- PASS: TestAGivenDatabaseFlagDoesNotUseTheEmptySetting (0.41s)
+=== RUN   TestAnUnsetDatabasePathSettingKeepsTheDefault
+--- PASS: TestAnUnsetDatabasePathSettingKeepsTheDefault (0.00s)
+=== RUN   TestAnyOtherEmptySettingMeansNotSet
+--- PASS: TestAnyOtherEmptySettingMeansNotSet (0.00s)
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.426s
+FAIL
+exit=1
+
+== 3. YH_WALLED_SWARMS there but naming no crew, and serve saying how many crews are walled.
+
+$ go test -count=1 -timeout 60s -v -run 'Walled' ./internal/hosted/app
+=== RUN   TestAnEmptyWalledSettingStopsTheStart
+    walled_setting_test.go:41: "": err = <nil>, want a refusal that starts with the variable
+    walled_setting_test.go:44: "YH_WALLED_SWARMS: must not have an empty entry" does not name the variable and say to leave the setting out
+    walled_setting_test.go:44: "YH_WALLED_SWARMS: must not have an empty entry" does not say that it names no crew or is set but empty
+    walled_setting_test.go:44: "YH_WALLED_SWARMS: must not have an empty entry" does not name the variable and say to leave the setting out
+    walled_setting_test.go:44: "YH_WALLED_SWARMS: must not have an empty entry" does not say that it names no crew or is set but empty
+    walled_setting_test.go:44: "YH_WALLED_SWARMS: must not have an empty entry" does not name the variable and say to leave the setting out
+    walled_setting_test.go:44: "YH_WALLED_SWARMS: must not have an empty entry" does not say that it names no crew or is set but empty
+--- FAIL: TestAnEmptyWalledSettingStopsTheStart (0.00s)
+=== RUN   TestServeStopsOnAnEmptyWalledSetting
+    walled_setting_test.go:54: exit 0 after 1 Serve calls, want exit 78 and no call
+    walled_setting_test.go:56: "yo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not name the variable and say to leave the setting out
+    walled_setting_test.go:56: "yo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say that it names no crew or is set but empty
+    walled_setting_test.go:58: stat of the database: <nil>, want no file
+--- FAIL: TestServeStopsOnAnEmptyWalledSetting (0.17s)
+=== RUN   TestAWalledSettingThatIsNotSetOrNamesCrews
+--- PASS: TestAWalledSettingThatIsNotSetOrNamesCrews (0.00s)
+=== RUN   TestServeSaysHowManyCrewsAreWalled
+    walled_setting_test.go:105: not set: stderr "yo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" holds the line "yo-human-hosted: serve: walled crews: 0" 0 times, want once
+    walled_setting_test.go:105: two crews: stderr "yo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" holds the line "yo-human-hosted: serve: walled crews: 2" 0 times, want once
+    walled_setting_test.go:105: one crew twice: stderr "yo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" holds the line "yo-human-hosted: serve: walled crews: 1" 0 times, want once
+--- FAIL: TestServeSaysHowManyCrewsAreWalled (0.41s)
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.585s
+FAIL
+exit=1
+
+== 4. A database path of only blanks or quotes, and a new database made without a word.
+
+$ go test -count=1 -timeout 60s -v -run 'Blank|MadeANewDatabase|MerelyHolds|ListingOfAMissing|EmptyWalled' ./internal/hosted/app
+=== RUN   TestABlankDatabasePathSettingCountsAsEmpty
+=== RUN   TestABlankDatabasePathSettingCountsAsEmpty/"_"
+    empty_setting_test.go:209: err = <nil>, want a refusal that starts with the variable
+    empty_setting_test.go:214: token create: exit 0, 57 bytes of stdout, want exit 78 and none
+    empty_setting_test.go:216: "" does not say "YH_DB_PATH"
+    empty_setting_test.go:216: "" does not say "set but empty"
+    empty_setting_test.go:216: "" does not say "path"
+    empty_setting_test.go:216: "" does not say "leave the setting out"
+    empty_setting_test.go:217: the working folder holds 1 files, err <nil>, want none
+=== RUN   TestABlankDatabasePathSettingCountsAsEmpty/"\t"
+    empty_setting_test.go:209: err = <nil>, want a refusal that starts with the variable
+    empty_setting_test.go:214: token create: exit 0, 57 bytes of stdout, want exit 78 and none
+    empty_setting_test.go:216: "" does not say "YH_DB_PATH"
+    empty_setting_test.go:216: "" does not say "set but empty"
+    empty_setting_test.go:216: "" does not say "path"
+    empty_setting_test.go:216: "" does not say "leave the setting out"
+    empty_setting_test.go:217: the working folder holds 1 files, err <nil>, want none
+=== RUN   TestABlankDatabasePathSettingCountsAsEmpty/"\"\""
+    empty_setting_test.go:209: err = <nil>, want a refusal that starts with the variable
+    empty_setting_test.go:214: token create: exit 0, 57 bytes of stdout, want exit 78 and none
+    empty_setting_test.go:216: "" does not say "YH_DB_PATH"
+    empty_setting_test.go:216: "" does not say "set but empty"
+    empty_setting_test.go:216: "" does not say "path"
+    empty_setting_test.go:216: "" does not say "leave the setting out"
+    empty_setting_test.go:217: the working folder holds 1 files, err <nil>, want none
+=== RUN   TestABlankDatabasePathSettingCountsAsEmpty/"''"
+    empty_setting_test.go:209: err = <nil>, want a refusal that starts with the variable
+    empty_setting_test.go:214: token create: exit 0, 57 bytes of stdout, want exit 78 and none
+    empty_setting_test.go:216: "" does not say "YH_DB_PATH"
+    empty_setting_test.go:216: "" does not say "set but empty"
+    empty_setting_test.go:216: "" does not say "path"
+    empty_setting_test.go:216: "" does not say "leave the setting out"
+    empty_setting_test.go:217: the working folder holds 1 files, err <nil>, want none
+=== RUN   TestABlankDatabasePathSettingCountsAsEmpty/"\"_\""
+    empty_setting_test.go:209: err = <nil>, want a refusal that starts with the variable
+    empty_setting_test.go:214: token create: exit 0, 57 bytes of stdout, want exit 78 and none
+    empty_setting_test.go:216: "" does not say "YH_DB_PATH"
+    empty_setting_test.go:216: "" does not say "set but empty"
+    empty_setting_test.go:216: "" does not say "path"
+    empty_setting_test.go:216: "" does not say "leave the setting out"
+    empty_setting_test.go:217: the working folder holds 1 files, err <nil>, want none
+--- FAIL: TestABlankDatabasePathSettingCountsAsEmpty (6.59s)
+    --- FAIL: TestABlankDatabasePathSettingCountsAsEmpty/"_" (2.82s)
+    --- FAIL: TestABlankDatabasePathSettingCountsAsEmpty/"\t" (0.37s)
+    --- FAIL: TestABlankDatabasePathSettingCountsAsEmpty/"\"\"" (1.58s)
+    --- FAIL: TestABlankDatabasePathSettingCountsAsEmpty/"''" (0.84s)
+    --- FAIL: TestABlankDatabasePathSettingCountsAsEmpty/"\"_\"" (0.98s)
+=== RUN   TestABlankDatabaseFlagCountsAsEmpty
+=== RUN   TestABlankDatabaseFlagCountsAsEmpty/"_"
+    empty_setting_test.go:229: exit 0, 57 bytes of stdout, stderr "", want exit 64 saying --db is empty
+    empty_setting_test.go:231: the working folder holds 1 files, err <nil>, want none
+=== RUN   TestABlankDatabaseFlagCountsAsEmpty/"\t"
+    empty_setting_test.go:229: exit 0, 57 bytes of stdout, stderr "", want exit 64 saying --db is empty
+    empty_setting_test.go:231: the working folder holds 1 files, err <nil>, want none
+=== RUN   TestABlankDatabaseFlagCountsAsEmpty/"\"\""
+    empty_setting_test.go:229: exit 0, 57 bytes of stdout, stderr "", want exit 64 saying --db is empty
+    empty_setting_test.go:231: the working folder holds 1 files, err <nil>, want none
+=== RUN   TestABlankDatabaseFlagCountsAsEmpty/"''"
+    empty_setting_test.go:229: exit 0, 57 bytes of stdout, stderr "", want exit 64 saying --db is empty
+    empty_setting_test.go:231: the working folder holds 1 files, err <nil>, want none
+=== RUN   TestABlankDatabaseFlagCountsAsEmpty/"\"_\""
+    empty_setting_test.go:229: exit 0, 57 bytes of stdout, stderr "", want exit 64 saying --db is empty
+    empty_setting_test.go:231: the working folder holds 1 files, err <nil>, want none
+--- FAIL: TestABlankDatabaseFlagCountsAsEmpty (5.35s)
+    --- FAIL: TestABlankDatabaseFlagCountsAsEmpty/"_" (0.58s)
+    --- FAIL: TestABlankDatabaseFlagCountsAsEmpty/"\t" (0.89s)
+    --- FAIL: TestABlankDatabaseFlagCountsAsEmpty/"\"\"" (0.64s)
+    --- FAIL: TestABlankDatabaseFlagCountsAsEmpty/"''" (2.46s)
+    --- FAIL: TestABlankDatabaseFlagCountsAsEmpty/"\"_\"" (0.78s)
+=== RUN   TestAPathThatMerelyHoldsABlankOrAQuoteWorks
+--- PASS: TestAPathThatMerelyHoldsABlankOrAQuoteWorks (1.57s)
+=== RUN   TestServeSaysOnceThatItMadeANewDatabase
+    empty_setting_test.go:285: start 1: stderr "yo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" says it made a database 0 times, want 1
+--- FAIL: TestServeSaysOnceThatItMadeANewDatabase (1.01s)
+=== RUN   TestACreatingCommandSaysOnceThatItMadeANewDatabase
+=== RUN   TestACreatingCommandSaysOnceThatItMadeANewDatabase/token_create
+    empty_setting_test.go:311: on a missing file: exit 0, stderr "", want exit 0 and the one line
+=== RUN   TestACreatingCommandSaysOnceThatItMadeANewDatabase/token_create-desk-starter
+    empty_setting_test.go:311: on a missing file: exit 0, stderr "", want exit 0 and the one line
+=== RUN   TestACreatingCommandSaysOnceThatItMadeANewDatabase/token_create-duet
+    empty_setting_test.go:311: on a missing file: exit 0, stderr "", want exit 0 and the one line
+=== RUN   TestACreatingCommandSaysOnceThatItMadeANewDatabase/registry_set
+    empty_setting_test.go:311: on a missing file: exit 0, stderr "", want exit 0 and the one line
+--- FAIL: TestACreatingCommandSaysOnceThatItMadeANewDatabase (1.89s)
+    --- FAIL: TestACreatingCommandSaysOnceThatItMadeANewDatabase/token_create (0.53s)
+    --- FAIL: TestACreatingCommandSaysOnceThatItMadeANewDatabase/token_create-desk-starter (0.54s)
+    --- FAIL: TestACreatingCommandSaysOnceThatItMadeANewDatabase/token_create-duet (0.35s)
+    --- FAIL: TestACreatingCommandSaysOnceThatItMadeANewDatabase/registry_set (0.47s)
+=== RUN   TestAListingOfAMissingDatabaseStillRefuses
+--- PASS: TestAListingOfAMissingDatabaseStillRefuses (0.00s)
+=== RUN   TestAnEmptyWalledSettingStopsTheStart
+    walled_setting_test.go:45: "YH_WALLED_SWARMS: must be comma-separated swarm names" does not name the variable and say to leave the setting out
+    walled_setting_test.go:45: "YH_WALLED_SWARMS: must be comma-separated swarm names" does not say that it names no crew or is set but empty
+    walled_setting_test.go:45: "YH_WALLED_SWARMS: must be comma-separated swarm names" does not name the variable and say to leave the setting out
+    walled_setting_test.go:45: "YH_WALLED_SWARMS: must be comma-separated swarm names" does not say that it names no crew or is set but empty
+    walled_setting_test.go:45: "YH_WALLED_SWARMS: must be comma-separated swarm names" does not name the variable and say to leave the setting out
+    walled_setting_test.go:45: "YH_WALLED_SWARMS: must be comma-separated swarm names" does not say that it names no crew or is set but empty
+    walled_setting_test.go:45: "YH_WALLED_SWARMS: must be comma-separated swarm names" does not name the variable and say to leave the setting out
+    walled_setting_test.go:45: "YH_WALLED_SWARMS: must be comma-separated swarm names" does not say that it names no crew or is set but empty
+--- FAIL: TestAnEmptyWalledSettingStopsTheStart (0.00s)
+=== RUN   TestServeStopsOnAnEmptyWalledSetting
+--- PASS: TestServeStopsOnAnEmptyWalledSetting (0.00s)
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	16.489s
+FAIL
+exit=1

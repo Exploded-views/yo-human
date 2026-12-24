@@ -33,6 +33,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Every `yo-human-hosted` admin command now refuses an empty `--db` (exit 64). It used to mean
   `$YH_DB_PATH`, else `/data/bus.db`: a script that passes `--db "$X"` with `X` unset must leave the
   flag out for that.
+- `YH_WALLED_SWARMS` that is there but names no crew (empty, or only commas, blanks or quotes) stops
+  `serve` with exit 78. Empty used to be the documented default and meant that no crew is walled, so an
+  unset variable in a deployment could take the client wall away. If no crew is to be walled, leave the
+  setting out.
+- `YH_DB_PATH` that is there but empty stops `serve` and every admin command that would use it (exit
+  78). It used to mean `/data/bus.db`. A path of only blanks or quotes, in the setting or in `--db`,
+  counts as empty; it used to make a new, empty database under that name.
+- `YH_CREW_SESSION_TOKENS` that is there but empty stops `serve` (exit 78) and does not fall back to
+  `optional`.
+- `token revoke` refuses an empty `--name` (exit 64). Together with `--desk-all` or `--duet-all` it used
+  to be ignored, and every token of that kind was revoked.
+- At every start `serve` says how many crews are walled, the number only. `serve` and the admin commands
+  that can create a database say so when they made a new, empty one.
 
 ### Security
 

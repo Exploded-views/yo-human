@@ -1,0 +1,368 @@
+== baseline: the same tests without a mutant
+
+$ go test -count=1 -run '^(TestAnEmptySessionTokenSettingStopsTheStart|TestAnyOtherEmptySettingMeansNotSet|TestMainReadsAnEmptySettingFromTheRealEnvironment|TestServeStopsOnAnEmptySessionTokenSetting|TestTokenRevokeEmptyNameRevokesNothing)$' ./internal/hosted/app
+ok  	github.com/Exploded-views/yo-human/internal/hosted/app	9.224s
+exit=0
+
+== V1 token revoke does not look at empty flags: killed
+internal/hosted/app/token_cmd.go
+- 	// An empty --name would otherwise drop out of the count, leaving --desk-all or --duet-all.
+- 	if empty := emptyFlags(fs); len(empty) > 0 {
++ 	if empty := emptyFlags(fs); len(empty) > 99 {
+$ go test -count=1 -run '^(TestTokenRevokeEmptyNameRevokesNothing)$' ./internal/hosted/app
+--- FAIL: TestTokenRevokeEmptyNameRevokesNothing (2.43s)
+    token_empty_test.go:80: ["token" "revoke" "--name" "" "--desk-all"]: code=0 stdout=0 bytes err="", want usage error 64 saying --name is empty
+    token_empty_test.go:83: ["token" "revoke" "--name" "" "--desk-all"]: live tokens ["n1" "portal"], want all of ["mac" "n1" "portal"]
+    token_empty_test.go:80: ["token" "revoke" "--name=" "--duet-all"]: code=0 stdout=0 bytes err="", want usage error 64 saying --name is empty
+    token_empty_test.go:83: ["token" "revoke" "--name=" "--duet-all"]: live tokens ["mac" "n1"], want all of ["mac" "n1" "portal"]
+    token_empty_test.go:80: ["token" "revoke" "--name" ""]: code=64 stdout=0 bytes err="yo-human-hosted: token revoke: give exactly one of --name N (a valid name), --desk-all and --duet-all\n", want usage error 64 saying --name is empty
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	2.452s
+FAIL
+exit=1
+
+== V2 Env never marks an empty setting: killed
+internal/hosted/app/env.go
+- if ok && v == "" && slices.Contains(strictSettings, name) {
++ if ok && v == "never" && slices.Contains(strictSettings, name) {
+$ go test -count=1 -run '^(TestAnEmptySessionTokenSettingStopsTheStart|TestServeStopsOnAnEmptySessionTokenSetting)$' ./internal/hosted/app
+--- FAIL: TestAnEmptySessionTokenSettingStopsTheStart (0.00s)
+    empty_setting_test.go:41: err = <nil>, want a refusal that starts with the variable
+--- FAIL: TestServeStopsOnAnEmptySessionTokenSetting (0.49s)
+    empty_setting_test.go:70: exit 0 after 1 Serve calls, want exit 78 and no call
+    empty_setting_test.go:72: "yo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "YH_CREW_SESSION_TOKENS:"
+    empty_setting_test.go:72: "yo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "set but empty"
+    empty_setting_test.go:72: "yo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "optional"
+    empty_setting_test.go:72: "yo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "required"
+    empty_setting_test.go:74: stat of the database: <nil>, want no file
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.502s
+FAIL
+exit=1
+
+== V3 Env marks every empty setting: killed
+internal/hosted/app/env.go
+- if ok && v == "" && slices.Contains(strictSettings, name) {
++ if ok && v == "" && !slices.Contains(strictSettings, "") {
+$ go test -count=1 -run '^(TestAnyOtherEmptySettingMeansNotSet)$' ./internal/hosted/app
+--- FAIL: TestAnyOtherEmptySettingMeansNotSet (0.00s)
+    empty_setting_test.go:98: NudgeLevel="" BarkURL set=false err=YH_BARK_URL: must be an absolute https URL with a host and no credentials, query or fragment (http only for a loopback host), want the defaults
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.029s
+FAIL
+exit=1
+
+== V4 the program reads its environment without Env: killed
+internal/hosted/app/env.go
+- return Run(args, Env(os.LookupEnv), stdout, stderr)
++ return Run(args, os.Getenv, stdout, stderr)
+$ go test -count=1 -run '^(TestMainReadsAnEmptySettingFromTheRealEnvironment)$' ./internal/hosted/app
+--- FAIL: TestMainReadsAnEmptySettingFromTheRealEnvironment (2.90s)
+    empty_setting_test.go:88: exit 0 after 1 Serve calls, want exit 78 and no call
+    empty_setting_test.go:90: "yo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "YH_CREW_SESSION_TOKENS:"
+    empty_setting_test.go:90: "yo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "set but empty"
+    empty_setting_test.go:90: "yo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "optional"
+    empty_setting_test.go:90: "yo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "required"
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	2.979s
+FAIL
+exit=1
+== baseline: the same tests without a mutant
+
+$ go test -count=1 -run '^(TestAGivenDatabaseFlagDoesNotUseTheEmptySetting|TestAnEmptyDatabasePathSettingStopsEveryAdminCommand|TestAnEmptyDatabasePathSettingStopsTheStart)$' ./internal/hosted/app
+ok  	github.com/Exploded-views/yo-human/internal/hosted/app	0.700s
+exit=0
+
+== V5 serve does not look at an empty YH_DB_PATH: killed
+internal/hosted/app/env.go
+- if l.env("YH_DB_PATH") == emptySetting {
++ if l.env("YH_DB_PATH") == "never" {
+$ go test -count=1 -run '^(TestAnEmptyDatabasePathSettingStopsTheStart)$' ./internal/hosted/app
+--- FAIL: TestAnEmptyDatabasePathSettingStopsTheStart (0.00s)
+    empty_setting_test.go:127: err = <nil>, want a refusal that starts with the variable
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.023s
+FAIL
+exit=1
+
+== V6 the admin commands do not look at it: killed
+internal/hosted/app/admin.go
+- a.env("YH_DB_PATH") == emptySetting
++ a.env("YH_DB_PATH") == "never"
+$ go test -count=1 -run '^(TestAnEmptyDatabasePathSettingStopsEveryAdminCommand)$' ./internal/hosted/app
+--- FAIL: TestAnEmptyDatabasePathSettingStopsEveryAdminCommand (0.01s)
+    --- FAIL: TestAnEmptyDatabasePathSettingStopsEveryAdminCommand/token_create (0.00s)
+        empty_setting_test.go:145: ["token" "create" "--name" "n1" "--swarm" "c1"]: exit 74, 0 bytes of stdout, want exit 78 and none
+        empty_setting_test.go:147: "yo-human-hosted: db: data directory is 0755, looser than 0700: run chmod 700 on it\n" does not say "YH_DB_PATH"
+        empty_setting_test.go:147: "yo-human-hosted: db: data directory is 0755, looser than 0700: run chmod 700 on it\n" does not say "set but empty"
+        empty_setting_test.go:147: "yo-human-hosted: db: data directory is 0755, looser than 0700: run chmod 700 on it\n" does not say "path"
+        empty_setting_test.go:147: "yo-human-hosted: db: data directory is 0755, looser than 0700: run chmod 700 on it\n" does not say "leave the setting out"
+    --- FAIL: TestAnEmptyDatabasePathSettingStopsEveryAdminCommand/token_create-desk-starter (0.00s)
+        empty_setting_test.go:145: ["token" "create-desk-starter" "--name" "mac"]: exit 74, 0 bytes of stdout, want exit 78 and none
+        empty_setting_test.go:147: "yo-human-hosted: db: data directory is 0755, looser than 0700: run chmod 700 on it\n" does not say "YH_DB_PATH"
+        empty_setting_test.go:147: "yo-human-hosted: db: data directory is 0755, looser than 0700: run chmod 700 on it\n" does not say "set but empty"
+        empty_setting_test.go:147: "yo-human-hosted: db: data directory is 0755, looser than 0700: run chmod 700 on it\n" does not say "path"
+        empty_setting_test.go:147: "yo-human-hosted: db: data directory is 0755, looser than 0700: run chmod 700 on it\n" does not say "leave the setting out"
+    --- FAIL: TestAnEmptyDatabasePathSettingStopsEveryAdminCommand/token_create-duet (0.00s)
+        empty_setting_test.go:145: ["token" "create-duet" "--name" "portal"]: exit 74, 0 bytes of stdout, want exit 78 and none
+        empty_setting_test.go:147: "yo-human-hosted: db: data directory is 0755, looser than 0700: run chmod 700 on it\n" does not say "YH_DB_PATH"
+        empty_setting_test.go:147: "yo-human-hosted: db: data directory is 0755, looser than 0700: run chmod 700 on it\n" does not say "set but empty"
+        empty_setting_test.go:147: "yo-human-hosted: db: data directory is 0755, looser than 0700: run chmod 700 on it\n" does not say "path"
+        empty_setting_test.go:147: "yo-human-hosted: db: data directory is 0755, looser than 0700: run chmod 700 on it\n" does not say "leave the setting out"
+    --- FAIL: TestAnEmptyDatabasePathSettingStopsEveryAdminCommand/token_list (0.00s)
+        empty_setting_test.go:145: ["token" "list"]: exit 69, 0 bytes of stdout, want exit 78 and none
+        empty_setting_test.go:147: "yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n" does not say "YH_DB_PATH"
+        empty_setting_test.go:147: "yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n" does not say "set but empty"
+        empty_setting_test.go:147: "yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n" does not say "leave the setting out"
+    --- FAIL: TestAnEmptyDatabasePathSettingStopsEveryAdminCommand/token_revoke (0.00s)
+        empty_setting_test.go:145: ["token" "revoke" "--name" "n1"]: exit 69, 0 bytes of stdout, want exit 78 and none
+        empty_setting_test.go:147: "yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n" does not say "YH_DB_PATH"
+        empty_setting_test.go:147: "yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n" does not say "set but empty"
+        empty_setting_test.go:147: "yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n" does not say "leave the setting out"
+    --- FAIL: TestAnEmptyDatabasePathSettingStopsEveryAdminCommand/token_rotate (0.00s)
+        empty_setting_test.go:145: ["token" "rotate" "--session" "s1"]: exit 69, 0 bytes of stdout, want exit 78 and none
+        empty_setting_test.go:147: "yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n" does not say "YH_DB_PATH"
+        empty_setting_test.go:147: "yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n" does not say "set but empty"
+        empty_setting_test.go:147: "yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n" does not say "leave the setting out"
+    --- FAIL: TestAnEmptyDatabasePathSettingStopsEveryAdminCommand/registry_set (0.00s)
+        empty_setting_test.go:145: ["registry" "set" "--crew" "c1" "--session" "s1" "--prefix" "ps1" "--role" "member"]: exit 74, 0 bytes of stdout, want exit 78 and none
+        empty_setting_test.go:147: "yo-human-hosted: db: data directory is 0755, looser than 0700: run chmod 700 on it\n" does not say "YH_DB_PATH"
+        empty_setting_test.go:147: "yo-human-hosted: db: data directory is 0755, looser than 0700: run chmod 700 on it\n" does not say "set but empty"
+        empty_setting_test.go:147: "yo-human-hosted: db: data directory is 0755, looser than 0700: run chmod 700 on it\n" does not say "path"
+        empty_setting_test.go:147: "yo-human-hosted: db: data directory is 0755, looser than 0700: run chmod 700 on it\n" does not say "leave the setting out"
+    --- FAIL: TestAnEmptyDatabasePathSettingStopsEveryAdminCommand/registry_list (0.00s)
+        empty_setting_test.go:145: ["registry" "list"]: exit 69, 0 bytes of stdout, want exit 78 and none
+        empty_setting_test.go:147: "yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n" does not say "YH_DB_PATH"
+        empty_setting_test.go:147: "yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n" does not say "set but empty"
+        empty_setting_test.go:147: "yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n" does not say "leave the setting out"
+    --- FAIL: TestAnEmptyDatabasePathSettingStopsEveryAdminCommand/check (0.00s)
+        empty_setting_test.go:145: ["check"]: exit 69, 0 bytes of stdout, want exit 78 and none
+        empty_setting_test.go:147: "yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n" does not say "YH_DB_PATH"
+        empty_setting_test.go:147: "yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n" does not say "set but empty"
+        empty_setting_test.go:147: "yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n" does not say "leave the setting out"
+    --- FAIL: TestAnEmptyDatabasePathSettingStopsEveryAdminCommand/outbox_test (0.00s)
+        empty_setting_test.go:145: ["outbox" "test"]: exit 69, 0 bytes of stdout, want exit 78 and none
+        empty_setting_test.go:147: "yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n" does not say "YH_DB_PATH"
+        empty_setting_test.go:147: "yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n" does not say "set but empty"
+        empty_setting_test.go:147: "yo-human-hosted: no database at the configured path (or it cannot be read); nothing was created\n" does not say "leave the setting out"
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.018s
+FAIL
+exit=1
+
+== V7 a given --db is refused as well: killed
+internal/hosted/app/admin.go
+- return f != nil && f.Value.String() == "" && a.env
++ return f != nil && a.env
+$ go test -count=1 -run '^(TestAGivenDatabaseFlagDoesNotUseTheEmptySetting)$' ./internal/hosted/app
+--- FAIL: TestAGivenDatabaseFlagDoesNotUseTheEmptySetting (0.00s)
+    empty_setting_test.go:162: ["token" "create"]: exit 78, stderr "yo-human-hosted: token create: YH_DB_PATH: is set but empty: write a path, or leave the setting out for /data/bus.db\n", want exit 0
+    empty_setting_test.go:162: ["registry" "list"]: exit 78, stderr "yo-human-hosted: registry list: YH_DB_PATH: is set but empty: write a path, or leave the setting out for /data/bus.db\n", want exit 0
+    empty_setting_test.go:162: ["check" "--db"]: exit 78, stderr "yo-human-hosted: check: YH_DB_PATH: is set but empty: write a path, or leave the setting out for /data/bus.db\n", want exit 0
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.010s
+FAIL
+exit=1
+== baseline: the same tests without a mutant
+
+$ go test -count=1 -run '^(TestAWalledSettingThatIsNotSetOrNamesCrews|TestAnEmptyWalledSettingStopsTheStart|TestServeSaysHowManyCrewsAreWalled|TestServeStopsOnAnEmptyWalledSetting)$' ./internal/hosted/app
+ok  	github.com/Exploded-views/yo-human/internal/hosted/app	9.314s
+exit=0
+
+$ go test -count=1 -run '^(TestWalledCrewsCountsTheSet)$' ./internal/hosted/bus
+ok  	github.com/Exploded-views/yo-human/internal/hosted/bus	0.007s
+exit=0
+
+== W1 an empty wall setting is let through: killed
+internal/hosted/app/env.go
+- "YH_CREW_SESSION_TOKENS", "YH_DB_PATH", "YH_WALLED_SWARMS"}
++ "YH_CREW_SESSION_TOKENS", "YH_DB_PATH"}
+$ go test -count=1 -run '^(TestAnEmptyWalledSettingStopsTheStart|TestServeStopsOnAnEmptyWalledSetting)$' ./internal/hosted/app
+--- FAIL: TestAnEmptyWalledSettingStopsTheStart (0.00s)
+    walled_setting_test.go:41: "": err = <nil>, want a refusal that starts with the variable
+--- FAIL: TestServeStopsOnAnEmptyWalledSetting (0.50s)
+    walled_setting_test.go:54: exit 0 after 1 Serve calls, want exit 78 and no call
+    walled_setting_test.go:56: "yo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not name the variable and say to leave the setting out
+    walled_setting_test.go:56: "yo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say that it names no crew or is set but empty
+    walled_setting_test.go:58: stat of the database: <nil>, want no file
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.520s
+FAIL
+exit=1
+
+== W2 not set is refused as well: killed
+internal/hosted/app/env.go
+- raw == emptySetting || (raw != "" && strings
++ raw == emptySetting || (raw != "never" && strings
+$ go test -count=1 -run '^(TestAWalledSettingThatIsNotSetOrNamesCrews)$' ./internal/hosted/app
+--- FAIL: TestAWalledSettingThatIsNotSetOrNamesCrews (0.00s)
+    walled_setting_test.go:73: not set: WalledSwarms=[] err=YH_WALLED_SWARMS: names no crew: write the walled crews, or leave the setting out when no crew is to be walled, want []
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.024s
+FAIL
+exit=1
+
+== W3 serve counts the setting, not the wall: killed
+internal/hosted/app/serve_cmd.go
+- a.say("serve: walled crews: %d", b.WalledCrews())
++ a.say("serve: walled crews: %d", len(cfg.WalledSwarms))
+$ go test -count=1 -run '^(TestServeSaysHowManyCrewsAreWalled)$' ./internal/hosted/app
+--- FAIL: TestServeSaysHowManyCrewsAreWalled (1.19s)
+    walled_setting_test.go:105: one crew twice: stderr "yo-human-hosted: serve: walled crews: 2\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" holds the line "yo-human-hosted: serve: walled crews: 1" 0 times, want once
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	1.214s
+FAIL
+exit=1
+
+== W4 the bus says a number of its own: killed
+internal/hosted/bus/scope.go
+- return len(b.walled) }
++ return len(b.walled) + 1 }
+$ go test -count=1 -run '^(TestWalledCrewsCountsTheSet)$' ./internal/hosted/bus
+--- FAIL: TestWalledCrewsCountsTheSet (0.00s)
+    wall_test.go:322: WalledCrews() with 0 names = 1, want 0
+    wall_test.go:322: WalledCrews() with 2 names = 2, want 1
+    wall_test.go:322: WalledCrews() with 2 names = 3, want 2
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.023s
+FAIL
+exit=1
+== baseline: the same tests without a mutant
+
+$ go test -count=1 -run '^(TestABlankDatabaseFlagCountsAsEmpty|TestABlankDatabasePathSettingCountsAsEmpty|TestACreatingCommandSaysOnceThatItMadeANewDatabase|TestAPathThatMerelyHoldsABlankOrAQuoteWorks|TestServeSaysOnceThatItMadeANewDatabase)$' ./internal/hosted/app
+ok  	github.com/Exploded-views/yo-human/internal/hosted/app	3.355s
+exit=0
+
+== B1 a blank YH_DB_PATH is a file name again: killed
+internal/hosted/app/env.go
+- (name == "YH_DB_PATH" && blank(v))
++ (name == "YH_DB_PATH" && v == "never")
+$ go test -count=1 -run '^(TestABlankDatabasePathSettingCountsAsEmpty)$' ./internal/hosted/app
+--- FAIL: TestABlankDatabasePathSettingCountsAsEmpty (1.04s)
+    --- FAIL: TestABlankDatabasePathSettingCountsAsEmpty/"_" (0.17s)
+        empty_setting_test.go:209: err = <nil>, want a refusal that starts with the variable
+        empty_setting_test.go:214: token create: exit 0, 57 bytes of stdout, want exit 78 and none
+        empty_setting_test.go:216: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "YH_DB_PATH"
+        empty_setting_test.go:216: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "set but empty"
+        empty_setting_test.go:216: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "path"
+        empty_setting_test.go:216: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "leave the setting out"
+        empty_setting_test.go:217: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestABlankDatabasePathSettingCountsAsEmpty/"\t" (0.14s)
+        empty_setting_test.go:209: err = <nil>, want a refusal that starts with the variable
+        empty_setting_test.go:214: token create: exit 0, 57 bytes of stdout, want exit 78 and none
+        empty_setting_test.go:216: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "YH_DB_PATH"
+        empty_setting_test.go:216: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "set but empty"
+        empty_setting_test.go:216: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "path"
+        empty_setting_test.go:216: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "leave the setting out"
+        empty_setting_test.go:217: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestABlankDatabasePathSettingCountsAsEmpty/"\"\"" (0.18s)
+        empty_setting_test.go:209: err = <nil>, want a refusal that starts with the variable
+        empty_setting_test.go:214: token create: exit 0, 57 bytes of stdout, want exit 78 and none
+        empty_setting_test.go:216: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "YH_DB_PATH"
+        empty_setting_test.go:216: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "set but empty"
+        empty_setting_test.go:216: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "path"
+        empty_setting_test.go:216: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "leave the setting out"
+        empty_setting_test.go:217: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestABlankDatabasePathSettingCountsAsEmpty/"''" (0.30s)
+        empty_setting_test.go:209: err = <nil>, want a refusal that starts with the variable
+        empty_setting_test.go:214: token create: exit 0, 57 bytes of stdout, want exit 78 and none
+        empty_setting_test.go:216: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "YH_DB_PATH"
+        empty_setting_test.go:216: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "set but empty"
+        empty_setting_test.go:216: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "path"
+        empty_setting_test.go:216: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "leave the setting out"
+        empty_setting_test.go:217: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestABlankDatabasePathSettingCountsAsEmpty/"\"_\"" (0.25s)
+        empty_setting_test.go:209: err = <nil>, want a refusal that starts with the variable
+        empty_setting_test.go:214: token create: exit 0, 57 bytes of stdout, want exit 78 and none
+        empty_setting_test.go:216: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "YH_DB_PATH"
+        empty_setting_test.go:216: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "set but empty"
+        empty_setting_test.go:216: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "path"
+        empty_setting_test.go:216: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "leave the setting out"
+        empty_setting_test.go:217: the working folder holds 1 files, err <nil>, want none
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	1.058s
+FAIL
+exit=1
+
+== B2 a blank --db is a file name again: killed
+internal/hosted/app/admin.go
+- (f.Name == "db" && blank(v))
++ (f.Name == "db" && v == "never")
+$ go test -count=1 -run '^(TestABlankDatabaseFlagCountsAsEmpty)$' ./internal/hosted/app
+--- FAIL: TestABlankDatabaseFlagCountsAsEmpty (1.10s)
+    --- FAIL: TestABlankDatabaseFlagCountsAsEmpty/"_" (0.20s)
+        empty_setting_test.go:229: exit 0, 57 bytes of stdout, stderr "yo-human-hosted: token create: no database was there: made a new, empty one\n", want exit 64 saying --db is empty
+        empty_setting_test.go:231: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestABlankDatabaseFlagCountsAsEmpty/"\t" (0.23s)
+        empty_setting_test.go:229: exit 0, 57 bytes of stdout, stderr "yo-human-hosted: token create: no database was there: made a new, empty one\n", want exit 64 saying --db is empty
+        empty_setting_test.go:231: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestABlankDatabaseFlagCountsAsEmpty/"\"\"" (0.19s)
+        empty_setting_test.go:229: exit 0, 57 bytes of stdout, stderr "yo-human-hosted: token create: no database was there: made a new, empty one\n", want exit 64 saying --db is empty
+        empty_setting_test.go:231: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestABlankDatabaseFlagCountsAsEmpty/"''" (0.22s)
+        empty_setting_test.go:229: exit 0, 57 bytes of stdout, stderr "yo-human-hosted: token create: no database was there: made a new, empty one\n", want exit 64 saying --db is empty
+        empty_setting_test.go:231: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestABlankDatabaseFlagCountsAsEmpty/"\"_\"" (0.26s)
+        empty_setting_test.go:229: exit 0, 57 bytes of stdout, stderr "yo-human-hosted: token create: no database was there: made a new, empty one\n", want exit 64 saying --db is empty
+        empty_setting_test.go:231: the working folder holds 1 files, err <nil>, want none
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	1.140s
+FAIL
+exit=1
+
+== B3 a path that holds a blank is refused too: killed
+internal/hosted/app/env.go
+- return strings.TrimFunc(s, func(r rune) bool { return r == '"' || r == '\'' || unicode.IsSpace(r) }) == ""
++ return strings.ContainsFunc(s, func(r rune) bool { return r == '"' || r == '\'' || unicode.IsSpace(r) })
+$ go test -count=1 -run '^(TestAPathThatMerelyHoldsABlankOrAQuoteWorks)$' ./internal/hosted/app
+--- FAIL: TestAPathThatMerelyHoldsABlankOrAQuoteWorks (0.00s)
+    empty_setting_test.go:252: exit 78, stderr "yo-human-hosted: token create: YH_DB_PATH: is set but empty: write a path, or leave the setting out for /data/bus.db\n", want exit 0
+    empty_setting_test.go:255: stat of the database: stat $TMPDIR/TestAPathThatMerelyHoldsABlankOrAQuoteWorks2341837127/001/bus data's "own"/bus.db: no such file or directory, want the file
+    empty_setting_test.go:252: exit 64, stderr "yo-human-hosted: token create: --db is empty: give a path, or leave the flag out for $YH_DB_PATH\n", want exit 0
+    empty_setting_test.go:255: stat of the database: stat $TMPDIR/TestAPathThatMerelyHoldsABlankOrAQuoteWorks2341837127/002/bus data's "own"/bus.db: no such file or directory, want the file
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.012s
+FAIL
+exit=1
+
+== B4 a new database is made in silence: killed
+internal/hosted/app/admin.go
+- if err == nil && errors.Is(before, os.ErrNotExist) {
++ if err != nil && errors.Is(before, os.ErrNotExist) {
+$ go test -count=1 -run '^(TestServeSaysOnceThatItMadeANewDatabase|TestACreatingCommandSaysOnceThatItMadeANewDatabase)$' ./internal/hosted/app
+--- FAIL: TestServeSaysOnceThatItMadeANewDatabase (0.67s)
+    empty_setting_test.go:291: start 1: stderr "yo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" says it made a database 0 times, want 1
+--- FAIL: TestACreatingCommandSaysOnceThatItMadeANewDatabase (2.68s)
+    --- FAIL: TestACreatingCommandSaysOnceThatItMadeANewDatabase/token_create (0.67s)
+        empty_setting_test.go:317: on a missing file: exit 0, stderr "", want exit 0 and the one line
+    --- FAIL: TestACreatingCommandSaysOnceThatItMadeANewDatabase/token_create-desk-starter (0.58s)
+        empty_setting_test.go:317: on a missing file: exit 0, stderr "", want exit 0 and the one line
+    --- FAIL: TestACreatingCommandSaysOnceThatItMadeANewDatabase/token_create-duet (0.76s)
+        empty_setting_test.go:317: on a missing file: exit 0, stderr "", want exit 0 and the one line
+    --- FAIL: TestACreatingCommandSaysOnceThatItMadeANewDatabase/registry_set (0.67s)
+        empty_setting_test.go:317: on a missing file: exit 0, stderr "", want exit 0 and the one line
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	3.383s
+FAIL
+exit=1
+
+== B5 every open says that it made a database: killed
+internal/hosted/app/admin.go
+- if err == nil && errors.Is(before, os.ErrNotExist) {
++ if err == nil && !errors.Is(before, os.ErrExist) {
+$ go test -count=1 -run '^(TestServeSaysOnceThatItMadeANewDatabase|TestACreatingCommandSaysOnceThatItMadeANewDatabase)$' ./internal/hosted/app
+--- FAIL: TestServeSaysOnceThatItMadeANewDatabase (0.74s)
+    empty_setting_test.go:291: start 2: stderr "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" says it made a database 1 times, want 0
+--- FAIL: TestACreatingCommandSaysOnceThatItMadeANewDatabase (2.16s)
+    --- FAIL: TestACreatingCommandSaysOnceThatItMadeANewDatabase/token_create (0.68s)
+        empty_setting_test.go:323: on the file it made: exit 0, stderr "yo-human-hosted: token create: no database was there: made a new, empty one\n", want exit 0 and nothing
+    --- FAIL: TestACreatingCommandSaysOnceThatItMadeANewDatabase/token_create-desk-starter (0.49s)
+        empty_setting_test.go:323: on the file it made: exit 0, stderr "yo-human-hosted: token create-desk-starter: no database was there: made a new, empty one\n", want exit 0 and nothing
+    --- FAIL: TestACreatingCommandSaysOnceThatItMadeANewDatabase/token_create-duet (0.49s)
+        empty_setting_test.go:323: on the file it made: exit 0, stderr "yo-human-hosted: token create-duet: no database was there: made a new, empty one\n", want exit 0 and nothing
+    --- FAIL: TestACreatingCommandSaysOnceThatItMadeANewDatabase/registry_set (0.50s)
+        empty_setting_test.go:323: on the file it made: exit 0, stderr "yo-human-hosted: registry set: no database was there: made a new, empty one\n", want exit 0 and nothing
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	2.934s
+FAIL
+exit=1
