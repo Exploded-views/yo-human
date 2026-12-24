@@ -410,3 +410,12 @@ FAIL
 FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.007s
 FAIL
 exit=1
+
+== 8. The third review: the way back revokes before the earlier serve starts. Run against the old CHANGELOG, which had no such list.
+$ go test -count=1 -run 'Changelog|CHANGELOG|WayBack|GoingBack|GoBack' ./internal/hosted/app
+--- FAIL: TestTheWayBackRevokesBeforeItStartsTheEarlierServe (0.00s)
+    changelog_way_back_test.go:31: CHANGELOG.md has no way back: nothing says "To go back:"
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.010s
+FAIL
+exit=1
