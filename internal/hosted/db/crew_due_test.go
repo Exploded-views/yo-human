@@ -174,6 +174,28 @@ func TestCrewRepliedByMatchesTheAuthorNotTheRelayingWriter(t *testing.T) {
 	})
 }
 
+// A proven writer's word counts only as its own: what it relays for another is not that author's
+// reply.
+func TestCrewRepliedByIgnoresAProvenWritersRelay(t *testing.T) {
+	d, _ := openTemp(t)
+	put(t, d, dueRoot("crew", "a", "aa-1", 1, nil)) // seq 1
+	put(t, d, dueRoot("crew", "a", "aa-2", 1, nil)) // seq 2
+	proven := func(writer, by, via, re string) {
+		m := cmsg("crew", writer, "", 0, bus.MsgAck)
+		m.Re, m.By, m.Via, m.WriterVerified = re, by, via, true
+		put(t, d, m)
+	}
+	proven("r", "c", "r", "aa-1@1") // r relays c's reply
+	proven("c", "c", "", "aa-2@1")  // c replies itself
+	tx(t, d, func(x bus.Tx) error {
+		got, err := x.CrewRepliedBy("crew", "aa-1", "c", 0)
+		eqs(t, "a reply a proven writer relayed", []any{got, err}, []any{false, nil})
+		got, err = x.CrewRepliedBy("crew", "aa-2", "c", 0)
+		eqs(t, "a proven writer's own reply", []any{got, err}, []any{true, nil})
+		return nil
+	})
+}
+
 func TestCrewLeadsListsOnlyLeadsSorted(t *testing.T) {
 	d, _ := openTemp(t)
 	seedRegistry(t, d)

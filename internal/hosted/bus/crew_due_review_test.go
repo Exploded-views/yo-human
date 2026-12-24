@@ -59,6 +59,50 @@ func TestDueSweepAnAnswerRelayedForTheAddresseeCounts(t *testing.T) {
 	}
 }
 
+// With a session token only the session's own word counts (see inert): the addressee's own answer
+// silences the watcher, and an answer a relays in its name does not.
+func TestDueSweepAnAnswerRelayedWithASessionTokenIsNotTheAddresseesReply(t *testing.T) {
+	root := task("b", "bb-1", "c")
+
+	e := newCrews(t)
+	e.send(t, crewTok, root)
+	own := info("c", "cc-1", "b")
+	own.Kind, own.Re = bus.MsgAnswer, "bb-1@1"
+	e.send(t, tokC, own)
+	if got := e.sweep(t, pastDue()); len(got) != 0 {
+		t.Fatalf("to's own answer with its session token: nudged %v, want none", recipients(got))
+	}
+
+	e = newCrews(t)
+	e.send(t, crewTok, root)
+	reply := info("a", "aa-1", "b") // writer a relays c's answer
+	reply.Kind, reply.Re, reply.By, reply.Via = bus.MsgAnswer, "bb-1@1", "c", "a"
+	e.send(t, tokA, reply)
+	got := e.sweep(t, pastDue())
+	wantNudges(t, "answer relayed with a session token", got, root, "c", "a")
+	if got[0].To != "c" || got[1].To != "a" {
+		t.Fatalf("nudge order = %q, %q, want c then a", got[0].To, got[1].To)
+	}
+}
+
+func TestDueNudgeIsNotMarkedVerified(t *testing.T) {
+	e := newCrews(t)
+	e.send(t, crewTok, task("b", "bb-1", "c"))
+	sent := e.sweep(t, pastDue())
+	if len(sent) == 0 {
+		t.Fatal("no nudge sent")
+	}
+	read := e.watcherIn(t, "c")
+	if len(read) != 1 {
+		t.Fatalf("c's inbox holds %d watcher messages, want 1", len(read))
+	}
+	for _, m := range append(sent, read...) {
+		if m.WriterVerified {
+			t.Errorf("nudge %s to %s reads writer_verified, want false", m.ID, m.To)
+		}
+	}
+}
+
 func TestDueSweepRelayingSomeoneElsesAnswerIsNotTheAddresseesReply(t *testing.T) {
 	e := newCrews(t)
 	root := task("b", "bb-1", "c")
