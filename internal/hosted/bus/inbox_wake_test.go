@@ -9,8 +9,8 @@ import (
 	"github.com/Exploded-views/yo-human/internal/hosted/bus"
 )
 
-// afterSecondTx runs a hook once, right after the second transaction it runs has ended. A waiting
-// inbox call opens the reader in the first and reads in the second.
+// afterSecondTx runs a hook once, right after the second transaction it runs has ended, reads
+// counted too. A waiting inbox call opens the reader in the first and reads in the second.
 type afterSecondTx struct {
 	bus.Store
 	ended atomic.Int32
@@ -18,7 +18,15 @@ type afterSecondTx struct {
 }
 
 func (a *afterSecondTx) Tx(ctx context.Context, fn func(bus.Tx) error) error {
-	err := a.Store.Tx(ctx, fn)
+	return a.after(a.Store.Tx(ctx, fn))
+}
+
+func (a *afterSecondTx) Read(ctx context.Context, fn func(bus.Reader) error) error {
+	return a.after(a.Store.Read(ctx, fn))
+}
+
+// after counts an ended transaction and passes its error on.
+func (a *afterSecondTx) after(err error) error {
 	if a.ended.Add(1) == 2 {
 		a.hook()
 	}

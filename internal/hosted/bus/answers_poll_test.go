@@ -130,6 +130,10 @@ func (c countingStore) Tx(ctx context.Context, fn func(bus.Tx) error) error {
 	return c.Store.Tx(ctx, func(x bus.Tx) error { return fn(countingTx{x, c.reads}) })
 }
 
+func (c countingStore) Read(ctx context.Context, fn func(bus.Reader) error) error {
+	return c.Tx(ctx, func(x bus.Tx) error { return fn(x) })
+}
+
 type countingTx struct {
 	bus.Tx
 	reads *atomic.Int32
@@ -307,6 +311,10 @@ func (a *afterFirstTx) Tx(ctx context.Context, fn func(bus.Tx) error) error {
 		a.hook()
 	}
 	return err
+}
+
+func (a *afterFirstTx) Read(ctx context.Context, fn func(bus.Reader) error) error {
+	return a.Tx(ctx, func(x bus.Tx) error { return fn(x) })
 }
 
 // A commit that lands after the waiter's read and before it waits must still wake it: it

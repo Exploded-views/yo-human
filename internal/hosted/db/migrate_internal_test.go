@@ -10,7 +10,7 @@ import (
 
 func rawTemp(t *testing.T) *sql.DB {
 	t.Helper()
-	raw, err := sql.Open("sqlite", dsn(filepath.Join(t.TempDir(), "bus.db")))
+	raw, err := sql.Open("sqlite", dsn(filepath.Join(t.TempDir(), "bus.db"), lockWait))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestFailingMigrationLeavesTheStartingVersion(t *testing.T) {
 // migrated under a write transaction, so a writer holding the lock does not stall the open.
 func TestCurrentDatabaseOpensWithoutTheWriteLock(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "bus.db")
-	first, err := sql.Open("sqlite", dsn(path))
+	first, err := sql.Open("sqlite", dsn(path, lockWait))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func TestCurrentDatabaseOpensWithoutTheWriteLock(t *testing.T) {
 	if _, err := migrate(context.Background(), first); err != nil {
 		t.Fatal(err)
 	}
-	holder, err := sql.Open("sqlite", dsn(path))
+	holder, err := sql.Open("sqlite", dsn(path, lockWait))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestCurrentDatabaseOpensWithoutTheWriteLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = tx.Rollback() })
-	second, err := sql.Open("sqlite", dsn(path))
+	second, err := sql.Open("sqlite", dsn(path, lockWait))
 	if err != nil {
 		t.Fatal(err)
 	}

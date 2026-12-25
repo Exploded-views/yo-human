@@ -89,6 +89,10 @@ func (s *blind) Tx(ctx context.Context, fn func(bus.Tx) error) error {
 	return s.Store.Tx(ctx, func(x bus.Tx) error { return fn(&blindTx{Tx: x, s: s}) })
 }
 
+func (s *blind) Read(ctx context.Context, fn func(bus.Reader) error) error {
+	return s.Tx(ctx, func(x bus.Tx) error { return fn(x) })
+}
+
 type blindTx struct {
 	bus.Tx
 	s *blind

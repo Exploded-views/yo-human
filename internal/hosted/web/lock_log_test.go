@@ -73,14 +73,25 @@ func (s insideTx) Tx(ctx context.Context, _ func(bus.Tx) error) error {
 }
 
 // failedSend is one way a send fails: the store it runs over, what is done just before it, the
-// text the caller must get and the value the log must give waiting_for_lock.
+// tool deadline, the text the caller must get, the value the log must give waiting_for_lock and
+// what the logged cause must hold, if anything in particular.
 type failedSend struct {
-	name    string
-	wrap    func(*db.DB) bus.Store
-	before  func(t *testing.T, h *harness)
-	text    string
-	waiting string
+	name     string
+	wrap     func(*db.DB) bus.Store
+	before   func(t *testing.T, h *harness)
+	deadline time.Duration
+	text     string
+	waiting  string
+	cause    string
 }
+
+const (
+	shortDeadline = 300 * time.Millisecond
+	// pastLockWait is longer than the store waits for the write lock, so the begin gives up first.
+	pastLockWait = 8 * time.Second
+)
+
+func lockHeld(t *testing.T, h *harness) { holdWriteLock(t, h.d) }
 
 func plainStore(d *db.DB) bus.Store { return d }
 
@@ -104,11 +115,12 @@ func stuckInside(release chan struct{}) func(*db.DB) bus.Store {
 func failedSends() []failedSend {
 	release := make(chan struct{})
 	return []failedSend{
-		{"stuck on the write lock", plainStore, func(t *testing.T, h *harness) { holdWriteLock(t, h.d) }, deadlineText, "true"},
-		{"fails after the begin", failsInside, func(*testing.T, *harness) {}, internalText, "false"},
+		{"stuck on the write lock", plainStore, lockHeld, shortDeadline, deadlineText, "true", ""},
+		{"gives up on a busy database", plainStore, lockHeld, pastLockWait, internalText, "true", "database is locked"},
+		{"fails after the begin", failsInside, func(*testing.T, *harness) {}, shortDeadline, internalText, "false", ""},
 		{"outlives its deadline after the begin", stuckInside(release),
-			func(t *testing.T, _ *harness) { t.Cleanup(func() { close(release) }) }, deadlineText, "false"},
-		{"the begin fails on a closed database", plainStore, closeDatabase, internalText, "false"},
+			func(t *testing.T, _ *harness) { t.Cleanup(func() { close(release) }) }, shortDeadline, deadlineText, "false", ""},
+		{"the begin fails on a closed database", plainStore, closeDatabase, shortDeadline, internalText, "false", ""},
 	}
 }
 
@@ -147,15 +159,16 @@ func errorText(t *testing.T, res *mcp.CallToolResult) string {
 func TestFailedCallLogsWhetherItWasWaitingForTheLock(t *testing.T) {
 	for _, c := range failedSends() {
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
 			var logs bytes.Buffer
 			h := newHarnessOver(t, c.wrap, func(cfg *web.Config) {
-				cfg.ToolDeadline = 300 * time.Millisecond
+				cfg.ToolDeadline = c.deadline
 				cfg.Log = slog.New(slog.NewTextHandler(&logs, nil))
 			})
 			registerSenders(t, h.d)
 			cs := h.session(h.node)
 			c.before(t, h)
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 			defer cancel()
 			args := obj{"writer": "a", "id": "aa-1", "rev": 1, "kind": "info", "to": "b", "scope": "repo#1", "needs": "none", "body": "fyi"}
 			res, err := cs.CallTool(ctx, callParams("send", args))
@@ -165,6 +178,9 @@ func TestFailedCallLogsWhetherItWasWaitingForTheLock(t *testing.T) {
 			eq(t, "the text the caller sees", errorText(t, res), c.text)
 			if !strings.Contains(logs.String(), "waiting_for_lock="+c.waiting) {
 				t.Errorf("log = %q, want waiting_for_lock=%s", logs.String(), c.waiting)
+			}
+			if !strings.Contains(logs.String(), c.cause) {
+				t.Errorf("log = %q, want the cause to hold %q", logs.String(), c.cause)
 			}
 		})
 	}

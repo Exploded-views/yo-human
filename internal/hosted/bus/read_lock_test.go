@@ -286,37 +286,46 @@ func TestInboxReadSeesTheCommitBeforeIt(t *testing.T) {
 	}
 }
 
-// openStore counts the transactions that are open, and all that were ever begun.
+// txCount counts the transactions of one kind: those open, and all that were ever begun.
+type txCount struct{ open, begun atomic.Int32 }
+
+func (c *txCount) during(run func() error) error {
+	c.begun.Add(1)
+	c.open.Add(1)
+	defer c.open.Add(-1)
+	return run()
+}
+
+// openStore counts write transactions and read ones, each on their own.
 type openStore struct {
 	bus.Store
-	open, begun *atomic.Int32
+	writes, reads *txCount
 }
 
-func newOpenStore(d *db.DB) openStore {
-	return openStore{d, new(atomic.Int32), new(atomic.Int32)}
-}
+func newOpenStore(d *db.DB) openStore { return openStore{d, &txCount{}, &txCount{}} }
 
 func (s openStore) Tx(ctx context.Context, fn func(bus.Tx) error) error {
-	s.begun.Add(1)
-	s.open.Add(1)
-	defer s.open.Add(-1)
-	return s.Store.Tx(ctx, fn)
+	return s.writes.during(func() error { return s.Store.Tx(ctx, fn) })
+}
+
+func (s openStore) Read(ctx context.Context, fn func(bus.Reader) error) error {
+	return s.reads.during(func() error { return s.Store.Read(ctx, fn) })
 }
 
 // wantAsleep fails the test unless no transaction is open now, and none is open or begun for a while.
 func (s openStore) wantAsleep(t *testing.T) {
 	t.Helper()
-	begun := s.begun.Load()
-	if begun == 0 {
+	writes, reads := s.writes.begun.Load(), s.reads.begun.Load()
+	if reads == 0 {
 		t.Fatal("the waiting call never read the store")
 	}
 	for end := time.Now().Add(200 * time.Millisecond); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
-		if n := s.open.Load(); n != 0 {
-			t.Fatalf("%d transactions open while the call waits, want none", n)
+		if w, r := s.writes.open.Load(), s.reads.open.Load(); w+r != 0 {
+			t.Fatalf("%d writes and %d reads open while the call waits, want none", w, r)
 		}
 	}
-	if n := s.begun.Load(); n != begun {
-		t.Errorf("%d transactions begun while the call waits with no commit, want none", n-begun)
+	if w, r := s.writes.begun.Load(), s.reads.begun.Load(); w != writes || r != reads {
+		t.Errorf("%d writes and %d reads begun while the call waits with no commit, want none", w-writes, r-reads)
 	}
 }
 

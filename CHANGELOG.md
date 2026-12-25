@@ -89,6 +89,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that can create a database say so when they made a new, empty one, also in an empty file that a start
   left when it broke off. The line goes to stderr, so a first `token create` that succeeds is no longer
   silent there.
+- Reading calls no longer wait for a writer.
 
 ## [v0.4.0] - 2026-12-24
 

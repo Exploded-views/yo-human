@@ -99,6 +99,27 @@ func wantTouchRefusedAtOnce(t *testing.T, c touched, at time.Time) {
 	wantUsed(t, c, time.Time{})
 }
 
+func TestCloseEndsTheTouchConnectionToo(t *testing.T) {
+	d, _ := openTemp(t)
+	tokens := touchedTokens(t, d)
+	at := t0.Add(time.Hour)
+	if err := d.TouchNode("n1", at); err != nil { // the touches' own connection is now open
+		t.Fatalf("TouchNode: %v", err)
+	}
+	if err := d.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	for _, c := range tokens {
+		start := time.Now()
+		if err := c.touch(at); err == nil {
+			t.Errorf("%s: the touch succeeded on a closed database", c.name)
+		}
+		if took := time.Since(start); took >= time.Second {
+			t.Errorf("%s: the touch returned after %v, want at once", c.name, took)
+		}
+	}
+}
+
 func TestTouchDoesNotWaitForTheWriteLock(t *testing.T) {
 	d, _ := openTemp(t)
 	tokens := touchedTokens(t, d)

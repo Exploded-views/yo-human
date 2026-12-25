@@ -195,9 +195,10 @@ func parseTimes(a, b, c string) (ta, tb, tc time.Time, err error) {
 	return ta, tb, tc, nil
 }
 
-// TouchNode records that the live node token named name was used at at.
+// TouchNode records that the live node token named name was used at at. It does not wait for the
+// write lock: while another writer holds it, it fails at once.
 func (d *DB) TouchNode(name string, at time.Time) error {
-	_, err := d.sql.ExecContext(context.Background(),
+	_, err := d.touch.ExecContext(context.Background(),
 		`UPDATE tokens SET last_used = ? WHERE name = ? AND kind = 'node' AND revoked = ''`, fmtTime(at), name)
 	if err != nil {
 		return fmt.Errorf("db: touch node: %w", err)

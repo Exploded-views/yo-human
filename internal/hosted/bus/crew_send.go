@@ -92,7 +92,7 @@ func (b *Bus) sendTx(x Tx, m CrewMessage) (SendResult, error) {
 
 // member is the registered session named, if it is registered in crew: a session of another crew
 // and one that does not exist are the same refusal.
-func member(x Tx, crew, session, what string) (Registered, error) {
+func member(x Reader, crew, session, what string) (Registered, error) {
 	r, found, err := x.Registered(session)
 	if err != nil {
 		return Registered{}, err
