@@ -16,6 +16,10 @@ type brokenStore struct{ bus.Store }
 
 func (brokenStore) Tx(context.Context, func(bus.Tx) error) error { return errors.New("store down") }
 
+func (brokenStore) Read(context.Context, func(bus.Reader) error) error {
+	return errors.New("store down")
+}
+
 // TestDueWatcherLogsAFailedSweepAndKeepsGoing runs the watcher on a fake clock (synctest), so the
 // real 60 s tick is crossed without waiting: each tick's sweep fails while ctx is live, each is
 // logged, and the watcher is still running until ctx ends.

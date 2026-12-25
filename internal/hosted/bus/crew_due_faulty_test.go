@@ -30,6 +30,13 @@ func (t *faultyTx) CrewLeads(c string) ([]string, error) {
 	return t.Tx.CrewLeads(c)
 }
 
+func (t *faultyTx) CrewDueNudged(c, id string, rev int, to string) (bool, error) {
+	if err := t.hit("CrewDueNudged"); err != nil {
+		return false, err
+	}
+	return t.Tx.CrewDueNudged(c, id, rev, to)
+}
+
 func (t *faultyTx) CrewDueNudge(c, id string, rev int, to string, at time.Time) (int64, bool, error) {
 	if err := t.hit("CrewDueNudge"); err != nil {
 		return 0, false, err
@@ -39,20 +46,25 @@ func (t *faultyTx) CrewDueNudge(c, id string, rev int, to string, at time.Time) 
 
 // TestDueSweepStoreFailureIsInternalAndStoresNoNudge: every store call a sweep makes can fail;
 // the sweep returns internal with no detail of the cause, and no nudge is left behind, even when
-// an earlier nudge of the same sweep had been inserted.
+// an earlier nudge of the same sweep had been inserted. The first look makes each of its reads once
+// here, as the first line already owes a nudge, so a second call of a read is the transaction's.
 func TestDueSweepStoreFailureIsInternalAndStoresNoNudge(t *testing.T) {
 	for _, c := range []struct {
 		name, method string
 		nth          int
 	}{
-		{"overdue read", "CrewOverdue", 1},
-		{"replied-by read", "CrewRepliedBy", 1},
-		{"leads read", "CrewLeads", 1},
+		{"overdue read of the first look", "CrewOverdue", 1},
+		{"replied-by read of the first look", "CrewRepliedBy", 1},
+		{"leads read of the first look", "CrewLeads", 1},
+		{"marker read of the first look", "CrewDueNudged", 1},
+		{"overdue read", "CrewOverdue", 2},
+		{"replied-by read", "CrewRepliedBy", 2},
+		{"leads read", "CrewLeads", 2},
 		{"marker of the first nudge", "CrewDueNudge", 1},
 		{"marker of the second nudge", "CrewDueNudge", 2},
 		{"insert of the first nudge", "CrewInsert", 1},
 		{"insert of the second nudge", "CrewInsert", 2},
-		{"replied-by read of the second root", "CrewRepliedBy", 2},
+		{"replied-by read of the second root", "CrewRepliedBy", 3},
 	} {
 		e := newCrews(t)
 		e.send(t, crewTok, task("b", "bb-1", "c"))

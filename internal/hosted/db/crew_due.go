@@ -62,6 +62,17 @@ func (x *txn) CrewLeads(crew string) ([]string, error) {
 	return out, rows.Err()
 }
 
+// CrewDueNudged reports whether the nudge of root id at rev to recipient is recorded.
+func (x *txn) CrewDueNudged(crew, id string, rev int, recipient string) (bool, error) {
+	var n int
+	err := x.tx.QueryRowContext(x.ctx, `SELECT COUNT(*) FROM crew_due_nudges WHERE crew = ? AND id = ? AND rev = ?
+		AND recipient = ?`, crew, id, rev, recipient).Scan(&n)
+	if err != nil {
+		return false, fmt.Errorf("db: crew due nudged: %w", err)
+	}
+	return n > 0, nil
+}
+
 // CrewDueNudge records that the root id at rev was nudged to recipient, and returns the row's
 // number. fresh is false, with no error, when the marker already exists.
 func (x *txn) CrewDueNudge(crew, id string, rev int, recipient string, at time.Time) (int64, bool, error) {

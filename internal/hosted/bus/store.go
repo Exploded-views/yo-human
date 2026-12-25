@@ -62,6 +62,18 @@ type Reader interface {
 	CrewReplies(crew, id string, limit int) ([]CrewMessage, error)
 	CrewByScope(crew, scope string, limit int) ([]CrewMessage, error)
 	CrewCursor(crew, reader, lane string) (int64, error)
+
+	// The due watcher's reads (DueSweep). CrewOverdue lists, across all crews, the latest rev of each
+	// task or ask root that is open, has a due from notBefore (inclusive) up to before (exclusive),
+	// does not need the owner and is not addressed to its own author (by), oldest seq first.
+	// CrewRepliedBy says whether author (by, not the relaying writer) sent any message naming that
+	// very rev of the root id, id@rev, in re. A message a session token sent for another author does
+	// not count. CrewLeads lists the crew's lead sessions, sorted. CrewDueNudged says whether the
+	// nudge of (id, rev, recipient) is recorded.
+	CrewOverdue(before, notBefore time.Time) ([]CrewMessage, error)
+	CrewRepliedBy(crew, id string, rev int, author string) (bool, error)
+	CrewLeads(crew string) ([]string, error)
+	CrewDueNudged(crew, id string, rev int, recipient string) (bool, error)
 }
 
 // Tx is one transaction that may write. Not safe for use after fn returns or from another
@@ -130,17 +142,8 @@ type Tx interface {
 	CrewLastSeq(crew string) (int64, error)
 	CrewSetCursor(crew, reader, lane string, seq int64) error
 
-	// The due watcher (DueSweep). CrewOverdue lists, across all crews, the latest rev of each
-	// task or ask root that is open, has a due from notBefore (inclusive) up to before (exclusive),
-	// does not need the owner and is not addressed to its own author (by), oldest seq first.
-	// CrewRepliedBy says whether author (by, not the relaying writer) sent any message naming that
-	// very rev of the root id, id@rev, in re. A message a session token sent for another author does
-	// not count. CrewLeads lists the crew's lead sessions,
-	// sorted. CrewDueNudge records one nudge per (id, rev, recipient) and returns its number n;
-	// fresh is false, with no error, when that nudge was already recorded.
-	CrewOverdue(before, notBefore time.Time) ([]CrewMessage, error)
-	CrewRepliedBy(crew, id string, rev int, author string) (bool, error)
-	CrewLeads(crew string) ([]string, error)
+	// The due watcher's one write (DueSweep). CrewDueNudge records one nudge per (id, rev, recipient)
+	// and returns its number n; fresh is false, with no error, when that nudge was already recorded.
 	CrewDueNudge(crew, id string, rev int, recipient string, at time.Time) (n int64, fresh bool, err error)
 }
 

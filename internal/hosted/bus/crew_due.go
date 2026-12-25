@@ -19,14 +19,25 @@ const MaxDueAge = 24 * time.Hour
 // recipient. A root counts when its due plus grace is before at, it is still open, and its
 // addressee has sent nothing naming its current rev. An answer another session relayed for the
 // addressee with a session token is not the addressee's. The nudges go to the addressee and the
-// crew's leads, and, when the addressee is itself a lead, to the root's author (by). All of one
-// sweep is one transaction; each nudge is an info line written by "watcher". It returns the nudges
-// stored, oldest first.
+// crew's leads, and, when the addressee is itself a lead, to the root's author (by). All that one
+// sweep stores is one transaction; each nudge is an info line written by "watcher". It returns the
+// nudges stored, oldest first.
+//
+// A first look, in a read transaction, asks whether any line owes a nudge that is not recorded, and
+// the sweep ends there when none does. That look only saves the write lock: the transaction looks at
+// everything again under the lock and alone decides what is stored.
 func (b *Bus) DueSweep(ctx context.Context, at time.Time, grace time.Duration) ([]CrewMessage, error) {
+	owed, err := b.anyNudgeOwed(ctx, at, grace)
+	if err != nil {
+		return nil, mapStoreErr(err)
+	}
+	if !owed {
+		return nil, nil
+	}
 	var sent []CrewMessage
-	err := b.s.Tx(ctx, func(x Tx) error {
+	err = b.s.Tx(ctx, func(x Tx) error {
 		sent = nil // a retried transaction starts over
-		roots, err := x.CrewOverdue(at.Add(-grace), at.Add(-grace-MaxDueAge))
+		roots, err := dueRoots(x, at, grace)
 		if err != nil {
 			return err
 		}
@@ -50,6 +61,48 @@ func (b *Bus) DueSweep(ctx context.Context, at time.Time, grace time.Duration) (
 		}
 	}
 	return sent, nil
+}
+
+// dueRoots lists the roots a sweep at at looks at.
+func dueRoots(x Reader, at time.Time, grace time.Duration) ([]CrewMessage, error) {
+	return x.CrewOverdue(at.Add(-grace), at.Add(-grace-MaxDueAge))
+}
+
+// anyNudgeOwed reports, without the write lock, whether a sweep at at has a nudge to store.
+func (b *Bus) anyNudgeOwed(ctx context.Context, at time.Time, grace time.Duration) (bool, error) {
+	var owed bool
+	err := b.s.Read(ctx, func(x Reader) error {
+		owed = false // a retried transaction starts over
+		roots, err := dueRoots(x, at, grace)
+		if err != nil {
+			return err
+		}
+		for _, root := range roots {
+			if owed, err = rootOwesNudge(x, root); err != nil || owed {
+				return err
+			}
+		}
+		return nil
+	})
+	return owed, err
+}
+
+// rootOwesNudge reports whether one of root's recipients has no nudge recorded.
+func rootOwesNudge(x Reader, root CrewMessage) (bool, error) {
+	to, err := nudgeRecipients(x, root)
+	if err != nil {
+		return false, err
+	}
+	for _, r := range to {
+		nudged, err := x.CrewDueNudged(root.Crew, root.ID, root.Rev, r)
+		if err != nil {
+			return false, err
+		}
+		if !nudged {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // nudgeRoot stores the nudges one overdue root is owed and returns them.
@@ -78,7 +131,7 @@ func nudgeRoot(x Tx, root CrewMessage, at time.Time) ([]CrewMessage, error) {
 
 // nudgeRecipients lists who an overdue root owes a nudge, in order: none when its addressee has
 // replied. CrewOverdue returns only open roots, so no state check is needed here.
-func nudgeRecipients(x Tx, root CrewMessage) ([]string, error) {
+func nudgeRecipients(x Reader, root CrewMessage) ([]string, error) {
 	replied, err := x.CrewRepliedBy(root.Crew, root.ID, root.Rev, root.To)
 	if err != nil || replied {
 		return nil, err

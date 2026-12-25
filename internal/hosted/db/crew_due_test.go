@@ -246,6 +246,32 @@ func TestCrewDueNudgeIsOncePerRootRevAndRecipient(t *testing.T) {
 	})
 }
 
+func TestCrewDueNudgedFindsOnlyTheRecordedNudge(t *testing.T) {
+	d, _ := openTemp(t)
+	tx(t, d, func(x bus.Tx) error {
+		got, err := x.CrewDueNudged("crew", "aa-1", 1, "b")
+		eqs(t, "before the nudge is recorded", []any{got, err}, []any{false, nil})
+		_, fresh, err := x.CrewDueNudge("crew", "aa-1", 1, "b", t0)
+		eqs(t, "recording the nudge", []any{fresh, err}, []any{true, nil})
+		for _, c := range []struct {
+			name, crew, id string
+			rev            int
+			to             string
+			want           bool
+		}{
+			{"the recorded nudge", "crew", "aa-1", 1, "b", true},
+			{"another recipient", "crew", "aa-1", 1, "a", false},
+			{"another rev", "crew", "aa-1", 2, "b", false},
+			{"another id", "crew", "aa-2", 1, "b", false},
+			{"another crew", "other", "aa-1", 1, "b", false},
+		} {
+			got, err := x.CrewDueNudged(c.crew, c.id, c.rev, c.to)
+			eqs(t, c.name, []any{got, err}, []any{c.want, nil})
+		}
+		return nil
+	})
+}
+
 func TestCrewDueQueriesReportStoreFailures(t *testing.T) {
 	d, path := openTemp(t)
 	rawExec(t, path, "DROP TABLE crew_due_nudges", "DROP TABLE crew_registry", "DROP TABLE crew_messages")
@@ -254,6 +280,7 @@ func TestCrewDueQueriesReportStoreFailures(t *testing.T) {
 		"CrewRepliedBy": func(x bus.Tx) error { _, err := x.CrewRepliedBy("crew", "aa-1", 1, "b"); return err },
 		"CrewLeads":     func(x bus.Tx) error { _, err := x.CrewLeads("crew"); return err },
 		"CrewDueNudge":  func(x bus.Tx) error { _, _, err := x.CrewDueNudge("crew", "aa-1", 1, "b", t0); return err },
+		"CrewDueNudged": func(x bus.Tx) error { _, err := x.CrewDueNudged("crew", "aa-1", 1, "b"); return err },
 	}
 	for name, call := range calls {
 		if err := d.Tx(context.Background(), call); err == nil {
