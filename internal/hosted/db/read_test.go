@@ -12,9 +12,22 @@ import (
 	"github.com/Exploded-views/yo-human/internal/hosted/db"
 )
 
-// truncateWAL checkpoints the database at path on a connection of its own, which waits for nobody,
-// and fails the test unless the checkpoint was not held up and left the wal file empty.
+// truncateWAL checkpoints the database at path and fails the test unless the checkpoint was not
+// held up and left the wal file empty.
 func truncateWAL(t *testing.T, path string) {
+	t.Helper()
+	busy, left := checkpointWAL(t, path)
+	if busy != 0 {
+		t.Errorf("wal_checkpoint: busy = %d, want 0: a transaction is still open", busy)
+	}
+	if left != 0 {
+		t.Errorf("the wal file has %d bytes after the checkpoint, want 0", left)
+	}
+}
+
+// checkpointWAL checkpoints the database at path on a connection of its own, which waits for
+// nobody. The checkpoint went through when busy and left, the bytes still in the wal file, are 0.
+func checkpointWAL(t *testing.T, path string) (busy int, left int64) {
 	t.Helper()
 	raw, err := sql.Open("sqlite", path)
 	if err != nil {
@@ -23,16 +36,11 @@ func truncateWAL(t *testing.T, path string) {
 	defer func() { _ = raw.Close() }()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	var busy, frames, moved int
+	var frames, moved int
 	if err := raw.QueryRowContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)").Scan(&busy, &frames, &moved); err != nil {
 		t.Fatalf("wal_checkpoint: %v", err)
 	}
-	if busy != 0 {
-		t.Errorf("wal_checkpoint: busy = %d, want 0: a transaction is still open", busy)
-	}
-	if n := walSize(t, path); n != 0 {
-		t.Errorf("the wal file has %d bytes after the checkpoint, want 0", n)
-	}
+	return busy, walSize(t, path)
 }
 
 func walSize(t *testing.T, path string) int64 {
@@ -77,6 +85,44 @@ func TestReadEndsItsTransactionOnAnErrorAndAPanic(t *testing.T) {
 		}
 		insertItem(t, d, item(c.id, "crew", c.id))
 		truncateWAL(t, path)
+	}
+}
+
+// The rollback of a read whose context ended may run in a goroutine of its own, so the checkpoint
+// is tried until it goes through.
+func TestReadEndsItsTransactionWhenItsContextEnds(t *testing.T) {
+	d, path := openTemp(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	err := d.Read(ctx, func(x bus.Reader) error {
+		if _, _, err := x.ItemByID("itm_none"); err != nil {
+			return err
+		}
+		cancel()
+		return ctx.Err()
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("err = %v, want context.Canceled", err)
+	}
+	insertItem(t, d, item("itm_1", "crew", "h1"))
+	busy, left := checkpointWAL(t, path)
+	for end := time.Now().Add(5 * time.Second); (busy != 0 || left != 0) && time.Now().Before(end); {
+		time.Sleep(20 * time.Millisecond)
+		busy, left = checkpointWAL(t, path)
+	}
+	if busy != 0 || left != 0 {
+		t.Errorf("wal_checkpoint: busy = %d with %d bytes left, want 0 and 0: the read is still open", busy, left)
+	}
+}
+
+func TestDeliveryDoesNotWaitForTheWriteLock(t *testing.T) {
+	d, _ := openTemp(t)
+	holdWriteLock(t, d)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	ds, err := d.Delivery(ctx, t0)
+	if err != nil || ds != nil {
+		t.Errorf("Delivery = %v, %v, want nil, nil", ds, err)
 	}
 }
 

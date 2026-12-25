@@ -85,10 +85,14 @@ type failedSend struct {
 	cause    string
 }
 
+// The tool deadlines, by where in the call each is to end it.
 const (
-	shortDeadline = 300 * time.Millisecond
-	// pastLockWait is longer than the store waits for the write lock, so the begin gives up first.
-	pastLockWait = 8 * time.Second
+	deadlineDuringTheWait = 300 * time.Millisecond
+	// deadlineAfterTheBegin leaves the begin of a free database ample time to be over.
+	deadlineAfterTheBegin = 2 * time.Second
+	// deadlineNotReached is for a call that fails on its own. It is longer than the store waits
+	// for the write lock.
+	deadlineNotReached = 8 * time.Second
 )
 
 func lockHeld(t *testing.T, h *harness) { holdWriteLock(t, h.d) }
@@ -115,12 +119,12 @@ func stuckInside(release chan struct{}) func(*db.DB) bus.Store {
 func failedSends() []failedSend {
 	release := make(chan struct{})
 	return []failedSend{
-		{"stuck on the write lock", plainStore, lockHeld, shortDeadline, deadlineText, "true", ""},
-		{"gives up on a busy database", plainStore, lockHeld, pastLockWait, internalText, "true", "database is locked"},
-		{"fails after the begin", failsInside, func(*testing.T, *harness) {}, shortDeadline, internalText, "false", ""},
+		{"stuck on the write lock", plainStore, lockHeld, deadlineDuringTheWait, deadlineText, "true", ""},
+		{"gives up on a busy database", plainStore, lockHeld, deadlineNotReached, internalText, "true", "database is locked"},
+		{"fails after the begin", failsInside, func(*testing.T, *harness) {}, deadlineNotReached, internalText, "false", ""},
 		{"outlives its deadline after the begin", stuckInside(release),
-			func(t *testing.T, _ *harness) { t.Cleanup(func() { close(release) }) }, shortDeadline, deadlineText, "false", ""},
-		{"the begin fails on a closed database", plainStore, closeDatabase, shortDeadline, internalText, "false", ""},
+			func(t *testing.T, _ *harness) { t.Cleanup(func() { close(release) }) }, deadlineAfterTheBegin, deadlineText, "false", ""},
+		{"the begin fails on a closed database", plainStore, closeDatabase, deadlineNotReached, internalText, "false", ""},
 	}
 }
 
@@ -156,32 +160,68 @@ func errorText(t *testing.T, res *mcp.CallToolResult) string {
 	return c.Text
 }
 
+// loggedHarness is a harness over wrap with the senders registered, the given tool deadline and
+// its log in logs.
+func loggedHarness(t *testing.T, wrap func(*db.DB) bus.Store, deadline time.Duration, logs *bytes.Buffer) *harness {
+	t.Helper()
+	h := newHarnessOver(t, wrap, func(cfg *web.Config) {
+		cfg.ToolDeadline = deadline
+		cfg.Log = slog.New(slog.NewTextHandler(logs, nil))
+	})
+	registerSenders(t, h.d)
+	return h
+}
+
+// failedText calls the tool, which must fail, and returns the text the caller sees.
+func failedText(t *testing.T, cs *mcp.ClientSession, tool string, args obj) string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	res, err := cs.CallTool(ctx, callParams(tool, args))
+	if err != nil {
+		t.Fatalf("%s: %v", tool, err)
+	}
+	return errorText(t, res)
+}
+
+// wantLogged fails the test unless the log gives waiting_for_lock the value waiting and holds cause.
+func wantLogged(t *testing.T, logs, waiting, cause string) {
+	t.Helper()
+	if !strings.Contains(logs, "waiting_for_lock="+waiting) {
+		t.Errorf("log = %q, want waiting_for_lock=%s", logs, waiting)
+	}
+	if !strings.Contains(logs, cause) {
+		t.Errorf("log = %q, want the cause to hold %q", logs, cause)
+	}
+}
+
 func TestFailedCallLogsWhetherItWasWaitingForTheLock(t *testing.T) {
 	for _, c := range failedSends() {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			var logs bytes.Buffer
-			h := newHarnessOver(t, c.wrap, func(cfg *web.Config) {
-				cfg.ToolDeadline = c.deadline
-				cfg.Log = slog.New(slog.NewTextHandler(&logs, nil))
-			})
-			registerSenders(t, h.d)
+			h := loggedHarness(t, c.wrap, c.deadline, &logs)
 			cs := h.session(h.node)
 			c.before(t, h)
-			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-			defer cancel()
 			args := obj{"writer": "a", "id": "aa-1", "rev": 1, "kind": "info", "to": "b", "scope": "repo#1", "needs": "none", "body": "fyi"}
-			res, err := cs.CallTool(ctx, callParams("send", args))
-			if err != nil {
-				t.Fatalf("send: %v", err)
-			}
-			eq(t, "the text the caller sees", errorText(t, res), c.text)
-			if !strings.Contains(logs.String(), "waiting_for_lock="+c.waiting) {
-				t.Errorf("log = %q, want waiting_for_lock=%s", logs.String(), c.waiting)
-			}
-			if !strings.Contains(logs.String(), c.cause) {
-				t.Errorf("log = %q, want the cause to hold %q", logs.String(), c.cause)
-			}
+			eq(t, "the text the caller sees", failedText(t, cs, "send", args), c.text)
+			wantLogged(t, logs.String(), c.waiting, c.cause)
 		})
 	}
+}
+
+// insideRead begins a real read transaction and fails inside it.
+type insideRead struct{ *db.DB }
+
+func (s insideRead) Read(ctx context.Context, _ func(bus.Reader) error) error {
+	return s.DB.Read(ctx, func(bus.Reader) error { return errors.New("failed inside the read") })
+}
+
+func TestFailedReadIsNotLoggedAsWaitingForTheLock(t *testing.T) {
+	var logs bytes.Buffer
+	h := loggedHarness(t, func(d *db.DB) bus.Store { return insideRead{d} }, deadlineNotReached, &logs)
+	cs := h.session(h.node)
+	holdWriteLock(t, h.d)
+	eq(t, "the text the caller sees", failedText(t, cs, "inbox", obj{"reader": "a"}), internalText)
+	wantLogged(t, logs.String(), "false", "failed inside the read")
 }
