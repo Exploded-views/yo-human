@@ -13,7 +13,7 @@ import (
 	"github.com/Exploded-views/yo-human/internal/hosted/db"
 )
 
-// The 8 to 9 upgrade of a bus that already carries crew messages: nothing of them changes, they
+// The upgrade from schema 8 of a bus that already carries crew messages: nothing of them changes, they
 // read as claimed, they stay append-only, and an upgrade that stops half way leaves schema 8.
 
 // v8Insert writes a crew message with the schema-8 columns.
@@ -113,7 +113,7 @@ func scalar(t *testing.T, path, query string) string {
 	return v
 }
 
-// upgrade opens the database, which migrates it, and checks it landed on schema 9.
+// upgrade opens the database, which migrates it, and checks it landed on schema 10.
 func upgrade(t *testing.T, path string) *db.DB {
 	t.Helper()
 	d, err := db.Open(path)
@@ -121,8 +121,8 @@ func upgrade(t *testing.T, path string) *db.DB {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = d.Close() })
-	if v := userVersion(t, path); v != 9 {
-		t.Fatalf("user_version = %d, want 9", v)
+	if v := userVersion(t, path); v != 10 {
+		t.Fatalf("user_version = %d, want 10", v)
 	}
 	return d
 }

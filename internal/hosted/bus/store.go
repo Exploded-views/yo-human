@@ -50,11 +50,11 @@ type Reader interface {
 	// caller's crew and returns only that crew's rows: that is the one visibility rule.
 	// Registered finds a session by name, in any crew (the caller compares the crew). CrewLatest
 	// is the highest rev of a root. CrewInbox lists a reader's messages (addressed to it, or naming
-	// a root it wrote in re) after a seq, oldest first, never ones it wrote itself, looking at no
-	// more than Scan of the crew's messages (InboxPage says how far it got). CrewReplies lists the
-	// messages naming root id in re, oldest first; CrewReplyCount counts them. CrewByScope lists the
-	// latest rev of the roots with a scope, newest first. CrewCursor is a reader's stored cursor on
-	// a lane, 0 for none.
+	// a root it wrote in re, except the due watcher's lines to others) after a seq, oldest first,
+	// never ones it wrote itself, looking at no more than Scan of the crew's messages (InboxPage
+	// says how far it got). CrewReplies lists the messages naming root id in re, oldest first;
+	// CrewReplyCount counts them. CrewByScope lists the latest rev of the roots with a scope, newest
+	// first. CrewCursor is a reader's stored cursor on a lane, 0 for none.
 	Registered(session string) (Registered, bool, error)
 	CrewLatest(crew, id string) (CrewMessage, bool, error)
 	CrewInbox(InboxRead) (InboxPage, error)
@@ -129,6 +129,19 @@ type Tx interface {
 	CrewSetState(crew, id string, rev int, s RootState) error
 	CrewLastSeq(crew string) (int64, error)
 	CrewSetCursor(crew, reader, lane string, seq int64) error
+
+	// The due watcher (DueSweep). CrewOverdue lists, across all crews, the latest rev of each
+	// task or ask root that is open, has a due from notBefore (inclusive) up to before (exclusive),
+	// does not need the owner and is not addressed to its own author (by), oldest seq first.
+	// CrewRepliedBy says whether author (by, not the relaying writer) sent any message naming that
+	// very rev of the root id, id@rev, in re. A message a session token sent for another author does
+	// not count. CrewLeads lists the crew's lead sessions,
+	// sorted. CrewDueNudge records one nudge per (id, rev, recipient) and returns its number n;
+	// fresh is false, with no error, when that nudge was already recorded.
+	CrewOverdue(before, notBefore time.Time) ([]CrewMessage, error)
+	CrewRepliedBy(crew, id string, rev int, author string) (bool, error)
+	CrewLeads(crew string) ([]string, error)
+	CrewDueNudge(crew, id string, rev int, recipient string, at time.Time) (n int64, fresh bool, err error)
 }
 
 // Relay is the owner's words passed on by a node. Its actor kind is always agent, and it
