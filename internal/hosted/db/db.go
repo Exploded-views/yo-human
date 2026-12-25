@@ -161,7 +161,8 @@ func (d *DB) Read(ctx context.Context, fn func(bus.Reader) error) error {
 }
 
 // transact begins a transaction, runs fn in it, and commits it, or rolls it back on an error or a
-// panic. watch, if not nil, stays marked when the begin ended while still waiting for the lock.
+// panic. watch, if not nil, stays marked when the call was in the begin when it failed, as
+// endedWaiting judges it: nearly always that is waiting for the write lock.
 func (d *DB) transact(ctx context.Context, opts *sql.TxOptions, watch *bus.LockWatch, fn func(*txn) error) error {
 	watch.Set(true)
 	t, err := d.sql.BeginTx(ctx, opts)
@@ -185,8 +186,8 @@ func (d *DB) transact(ctx context.Context, opts *sql.TxOptions, watch *bus.LockW
 	return nil
 }
 
-// endedWaiting reports whether a failed begin was still waiting for the lock: the database stayed
-// busy, or the context ended.
+// endedWaiting reports whether a failed begin counts as waiting for the lock: the database stayed
+// busy, or the context ended. A context that had already ended before the begin counts too.
 func endedWaiting(err error) bool {
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return true

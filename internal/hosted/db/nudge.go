@@ -158,7 +158,7 @@ func (x *txn) countFailed(ds *bus.DeliveryState, cutoff string) error {
 
 // Delivery is DeliveryState read outside a transaction of the caller's, for `check`.
 func (d *DB) Delivery(ctx context.Context, now time.Time) (ds *bus.DeliveryState, err error) {
-	err = d.Tx(ctx, func(x bus.Tx) (err error) { ds, err = x.DeliveryState(now); return })
+	err = d.Read(ctx, func(x bus.Reader) (err error) { ds, err = x.DeliveryState(now); return })
 	return ds, err
 }
 
