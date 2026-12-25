@@ -1,0 +1,52 @@
+package bus_test
+
+import (
+	"context"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/Exploded-views/yo-human/internal/hosted/bus"
+)
+
+// afterSecondTx runs a hook once, right after the second transaction it runs has ended. A waiting
+// inbox call opens the reader in the first and reads in the second.
+type afterSecondTx struct {
+	bus.Store
+	ended atomic.Int32
+	hook  func()
+}
+
+func (a *afterSecondTx) Tx(ctx context.Context, fn func(bus.Tx) error) error {
+	err := a.Store.Tx(ctx, fn)
+	if a.ended.Add(1) == 2 {
+		a.hook()
+	}
+	return err
+}
+
+// A send that lands after the waiting call's read and before it waits must still wake it: it
+// subscribes before it reads. The send here runs synchronously between the two, and the timer
+// never fires, so only the wake can end the call.
+func TestInboxLongPollCommitAfterReadBeforeWait(t *testing.T) {
+	e := newCrews(t)
+	w := &afterSecondTx{Store: e.d}
+	b := bus.New(w, e.now, e.l)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	w.hook = func() {
+		if _, err := b.Send(ctx, crewTok, task("a", "aa-1", "b")); err != nil {
+			t.Error(err)
+		}
+	}
+	ft := newFakeTimer(t, b)
+	q := read("b")
+	q.Wait = 20 * time.Second
+	r := inboxWithin(t, pollInbox(b, ctx, q), "waiter")
+	if r.err != nil || len(r.r.Messages) != 1 || r.r.Messages[0].ID != "aa-1" {
+		t.Errorf("result = %+v, want the message sent between the read and the wait", r)
+	}
+	if started, stopped := len(ft.started), ft.stopped.Load(); started != 1 || stopped != 1 {
+		t.Errorf("timer started %d times and stopped %d, want 1 and 1: the first read must find nothing and the wake end the wait", started, stopped)
+	}
+}
