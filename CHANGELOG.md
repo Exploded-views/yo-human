@@ -89,6 +89,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that can create a database say so when they made a new, empty one, also in an empty file that a start
   left when it broke off. The line goes to stderr, so a first `token create` that succeeds is no longer
   silent there.
+- Calls that only read, and the `check` command, no longer wait for the database's write lock, so they
+  no longer fail with `database is locked` while something else writes. Sending, and an inbox call with
+  an `ack`, still wait for it, up to 5 seconds.
+- `LAST_USED` in `token list` can be older than a token's real last use: while the database is busy the
+  time is not written, and the next call with that token tries again. Do not revoke a token because of
+  that column alone.
+- When a tool call fails inside the server, its log line has a new field, `waiting_for_lock`: whether
+  the call was still waiting for the write lock.
 
 ## [v0.4.0] - 2026-12-24
 

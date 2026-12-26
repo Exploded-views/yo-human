@@ -10,15 +10,14 @@ import (
 // commits when fn returns nil and rolls back otherwise. internal/hosted/db implements it.
 type Store interface {
 	Tx(ctx context.Context, fn func(Tx) error) error
+	// Read runs fn in one read-only transaction that sees one fixed state and waits for no writer.
+	Read(ctx context.Context, fn func(Reader) error) error
 }
 
-// Tx is one transaction. Not safe for use after fn returns or from another goroutine.
-type Tx interface {
+// Reader is what a call that only reads may do in its transaction. Not safe for use after fn
+// returns or from another goroutine.
+type Reader interface {
 	ItemByID(id string) (Item, bool, error)
-	ItemByHandle(swarm, handle string) (Item, bool, error)
-	InsertItem(Item) error
-	UpdateItem(Item) error
-	ListOpenForHuman() ([]Item, error)
 	// ListThreadItems returns the items Duet started (from_kind duet, addressed to a swarm), open
 	// or decided, whose last_seq is above both since and acked_seq, in last_seq order.
 	ListThreadItems(since int64) ([]Item, error)
@@ -35,6 +34,46 @@ type Tx interface {
 	// same transaction with Event.Created equal to the record's Recorded. Answers finds the record an
 	// event wrote by that equality, because an event names no revision.
 	DecisionRecorded(itemID string, kind RecordKind, recorded time.Time) (Record, bool, error)
+
+	Messages(threadID string) ([]Message, error)
+
+	// EventsSince returns events with seq greater than since, in seq order, at most limit; an
+	// empty swarm means all.
+	EventsSince(swarm string, since int64, limit int) ([]Event, error)
+
+	Statuses(swarm string) ([]StatusDoc, error)
+
+	// DeliveryState is nil while delivery is healthy.
+	DeliveryState(now time.Time) (*DeliveryState, error)
+
+	// The crew registry and the crew messages (M3.5 slice s1). Every message read takes the
+	// caller's crew and returns only that crew's rows: that is the one visibility rule.
+	// Registered finds a session by name, in any crew (the caller compares the crew). CrewLatest
+	// is the highest rev of a root. CrewInbox lists a reader's messages (addressed to it, or naming
+	// a root it wrote in re) after a seq, oldest first, never ones it wrote itself, looking at no
+	// more than Scan of the crew's messages (InboxPage says how far it got). CrewReplies lists the
+	// messages naming root id in re, oldest first; CrewReplyCount counts them. CrewByScope lists the
+	// latest rev of the roots with a scope, newest first. CrewCursor is a reader's stored cursor on
+	// a lane, 0 for none.
+	Registered(session string) (Registered, bool, error)
+	CrewLatest(crew, id string) (CrewMessage, bool, error)
+	CrewInbox(InboxRead) (InboxPage, error)
+	CrewReplyCount(crew, id string) (int, error)
+	CrewReplies(crew, id string, limit int) ([]CrewMessage, error)
+	CrewByScope(crew, scope string, limit int) ([]CrewMessage, error)
+	CrewCursor(crew, reader, lane string) (int64, error)
+}
+
+// Tx is one transaction that may write. Not safe for use after fn returns or from another
+// goroutine.
+type Tx interface {
+	Reader
+
+	ItemByHandle(swarm, handle string) (Item, bool, error)
+	InsertItem(Item) error
+	UpdateItem(Item) error
+	ListOpenForHuman() ([]Item, error)
+
 	// InsertDecision stores a decision row. Convention for readers of the event log: the event
 	// the bus appends for a row (answer_recorded, approval_recorded, words_relayed for a relay)
 	// has Created equal to the row's Recorded, and answer_superseded has Created equal to the
@@ -47,15 +86,11 @@ type Tx interface {
 	Relays(itemID string) ([]Relay, error)
 
 	InsertMessage(Message) error
-	Messages(threadID string) ([]Message, error)
 
-	// AppendEvent returns the new event's seq. EventsSince returns events with seq greater
-	// than since, in seq order, at most limit; an empty swarm means all.
+	// AppendEvent returns the new event's seq.
 	AppendEvent(Event) (int64, error)
-	EventsSince(swarm string, since int64, limit int) ([]Event, error)
 
 	PutStatus(StatusDoc) error
-	Statuses(swarm string) ([]StatusDoc, error)
 
 	// The outbox, the owner-push ledger, the nudge's memory and the delivery flag (Task 11).
 	// InsertOutbox returns the new row's id. PendingOutbox returns the pending rows whose NextAt
@@ -64,7 +99,6 @@ type Tx interface {
 	// whose FailedAt is not before since. LastPush is the newest ledger time for the item, at any
 	// revision; LastPageSent is the newest SentAt of a page row of the swarm. A zero NudgeState
 	// and BrokenFlag are what nothing has written yet. PutDeferred inserts or replaces.
-	// DeliveryState is nil while delivery is healthy.
 	InsertOutbox(OutboxRow) (int64, error)
 	UpdateOutbox(OutboxRow) error
 	PendingOutbox(now time.Time, limit int) ([]OutboxRow, error)
@@ -83,32 +117,17 @@ type Tx interface {
 	DeleteDeferred(itemID string) error
 	BrokenFlag() (BrokenFlag, error)
 	PutBrokenFlag(BrokenFlag) error
-	DeliveryState(now time.Time) (*DeliveryState, error)
 
-	// The crew registry and the crew messages (M3.5 slice s1). Every message read takes the
-	// caller's crew and returns only that crew's rows: that is the one visibility rule.
-	// Registered finds a session by name, in any crew (the caller compares the crew).
-	// CrewInsert stores a message and returns its seq; a long kind is stored with the state it
-	// carries. CrewLatest is the highest rev of a root and CrewAt one rev of it. CrewLatestShort
-	// is the newest short message with the key (writer, kind, re). CrewSetState rewrites only a
-	// root's derived state. CrewInbox lists a reader's messages (addressed to it, or naming a root
-	// it wrote in re) after a seq, oldest first, never ones it wrote itself, looking at no more than
-	// Scan of the crew's messages (InboxPage says how far it got). CrewReplies lists the messages
-	// naming root id in re, oldest first; CrewReplyCount counts them. CrewByScope lists the latest rev of the roots
-	// with a scope, newest first. CrewLastSeq is the crew's newest seq, 0 for none. CrewCursor is a
-	// reader's stored cursor on a lane, 0 for none; CrewSetCursor only ever raises it.
-	Registered(session string) (Registered, bool, error)
+	// The crew writes, and the reads that only a write needs. CrewInsert stores a message and
+	// returns its seq; a long kind is stored with the state it carries. CrewAt is one rev of a
+	// root. CrewLatestShort is the newest short message with the key (writer, kind, re).
+	// CrewSetState rewrites only a root's derived state. CrewLastSeq is the crew's newest seq, 0
+	// for none. CrewSetCursor only ever raises a reader's stored cursor.
 	CrewInsert(CrewMessage) (int64, error)
-	CrewLatest(crew, id string) (CrewMessage, bool, error)
 	CrewAt(crew, id string, rev int) (CrewMessage, bool, error)
 	CrewLatestShort(crew, writer string, kind MsgKind, re string) (CrewMessage, bool, error)
 	CrewSetState(crew, id string, rev int, s RootState) error
-	CrewInbox(InboxRead) (InboxPage, error)
-	CrewReplyCount(crew, id string) (int, error)
-	CrewReplies(crew, id string, limit int) ([]CrewMessage, error)
-	CrewByScope(crew, scope string, limit int) ([]CrewMessage, error)
 	CrewLastSeq(crew string) (int64, error)
-	CrewCursor(crew, reader, lane string) (int64, error)
 	CrewSetCursor(crew, reader, lane string, seq int64) error
 }
 

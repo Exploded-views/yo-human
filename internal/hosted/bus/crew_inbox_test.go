@@ -162,6 +162,24 @@ func TestInboxAckAndSinceMustBeSane(t *testing.T) {
 	}
 }
 
+func TestCrewInboxAckFromAnUnknownReaderIsRefused(t *testing.T) {
+	e := newCrews(t)
+	last := e.send(t, crewTok, task("a", "aa-1", "b")).Message.Seq
+	q := read("nobody")
+	plain := errWithCode(t, errOf(e.b.CrewInbox(context.Background(), crewTok, q)), bus.CodeForbidden)
+	q.Ack = &last
+	acking := errWithCode(t, errOf(e.b.CrewInbox(context.Background(), crewTok, q)), bus.CodeForbidden)
+	same(t, "What with an ack", acking.What, plain.What)
+	err := e.d.Tx(context.Background(), func(x bus.Tx) error {
+		cursor, err := x.CrewCursor("crew", "nobody", bus.LaneDirect)
+		same(t, "the cursor stored for the unknown reader", cursor, int64(0))
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestInboxPageHoldsAtMostMaxInbox(t *testing.T) {
 	e := newCrews(t)
 	for i := range bus.MaxInbox + 5 {

@@ -21,7 +21,7 @@ func heldWALFile(t *testing.T) (string, *sql.Tx) {
 	if err := os.WriteFile(path, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := sql.Open("sqlite", dsn(path))
+	raw, err := sql.Open("sqlite", dsn(path, lockWait))
 	if err != nil {
 		t.Fatal(err)
 	}

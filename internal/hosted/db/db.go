@@ -40,9 +40,13 @@ func parseTime(s string) (time.Time, error) {
 
 // DB is the store. It is safe for concurrent use; writers are serialized by the database.
 type DB struct {
-	sql  *sql.DB
-	made bool // see New
+	sql   *sql.DB
+	touch *sql.DB // for the last-used times only: it never waits for a lock
+	made  bool    // see New
 }
+
+// lockWait is how long a connection waits for a lock another holds.
+const lockWait = 5 * time.Second
 
 var _ bus.Store = (*DB)(nil)
 
@@ -70,7 +74,7 @@ func Open(path string) (*DB, error) {
 	if err := f.Close(); err != nil {
 		return nil, fmt.Errorf("db: create database file: %w", err)
 	}
-	raw, err := sql.Open("sqlite", dsn(path))
+	raw, err := sql.Open("sqlite", dsn(path, lockWait))
 	if err != nil {
 		return nil, fmt.Errorf("db: open: %w", err)
 	}
@@ -79,14 +83,22 @@ func Open(path string) (*DB, error) {
 		_ = raw.Close()
 		return nil, err
 	}
-	return &DB{sql: raw, made: made}, nil
+	// A token's last-used time is written before a call, and is only a convenience: waiting for
+	// the write lock to store it would delay every call. So it is written at once or not at all.
+	touch, err := sql.Open("sqlite", dsn(path, 0))
+	if err != nil {
+		_ = raw.Close()
+		return nil, fmt.Errorf("db: open: %w", err)
+	}
+	touch.SetMaxOpenConns(1)
+	return &DB{sql: raw, touch: touch, made: made}, nil
 }
 
-// dsn gives every pooled connection WAL, a 5 s busy timeout, foreign keys, and BEGIN IMMEDIATE.
-func dsn(path string) string {
+// dsn gives every pooled connection WAL, the busy timeout wait, foreign keys, and BEGIN IMMEDIATE.
+func dsn(path string, wait time.Duration) string {
 	u := url.URL{Path: path}
 	q := url.Values{}
-	q.Add("_pragma", "busy_timeout(5000)")
+	q.Add("_pragma", fmt.Sprintf("busy_timeout(%d)", wait.Milliseconds()))
 	q.Add("_pragma", "journal_mode(WAL)")
 	q.Add("_pragma", "foreign_keys(1)")
 	q.Set("_txlock", "immediate")
@@ -133,12 +145,28 @@ func checkFile(path string) error {
 }
 
 // Close closes the database.
-func (d *DB) Close() error { return d.sql.Close() }
+func (d *DB) Close() error { return errors.Join(d.touch.Close(), d.sql.Close()) }
 
 // Tx runs fn in one transaction, started with BEGIN IMMEDIATE. It commits if fn returns nil and
-// rolls back on an error or a panic.
-func (d *DB) Tx(ctx context.Context, fn func(bus.Tx) error) (err error) {
-	t, err := d.sql.BeginTx(ctx, nil)
+// rolls back on an error or a panic. A bus.LockWatch in ctx is marked while the begin waits.
+func (d *DB) Tx(ctx context.Context, fn func(bus.Tx) error) error {
+	return d.transact(ctx, nil, bus.LockWatchOf(ctx), func(x *txn) error { return fn(x) })
+}
+
+// Read runs fn in one read-only transaction: it sees one fixed state and waits for no writer. The
+// driver starts it with a plain BEGIN, whatever _txlock says. That forbids no write: bus.Reader
+// is what keeps fn from writing.
+func (d *DB) Read(ctx context.Context, fn func(bus.Reader) error) error {
+	return d.transact(ctx, &sql.TxOptions{ReadOnly: true}, nil, func(x *txn) error { return fn(x) })
+}
+
+// transact begins a transaction, runs fn in it, and commits it, or rolls it back on an error or a
+// panic. watch, if not nil, stays marked when the call was in the begin when it failed, as
+// endedWaiting judges it: nearly always that is waiting for the write lock.
+func (d *DB) transact(ctx context.Context, opts *sql.TxOptions, watch *bus.LockWatch, fn func(*txn) error) error {
+	watch.Set(true)
+	t, err := d.sql.BeginTx(ctx, opts)
+	watch.Set(err != nil && endedWaiting(err))
 	if err != nil {
 		return fmt.Errorf("db: begin: %w", err)
 	}
@@ -156,6 +184,17 @@ func (d *DB) Tx(ctx context.Context, fn func(bus.Tx) error) (err error) {
 		return fmt.Errorf("db: commit: %w", err)
 	}
 	return nil
+}
+
+// endedWaiting reports whether a failed begin counts as waiting for the lock: the database stayed
+// busy, or the context ended. A context that had already ended before the begin counts too.
+func endedWaiting(err error) bool {
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	const busy = 5 // SQLITE_BUSY, the low byte of each of its extended codes
+	var se interface{ Code() int }
+	return errors.As(err, &se) && se.Code()&0xff == busy
 }
 
 // txn is one transaction; it implements bus.Tx.

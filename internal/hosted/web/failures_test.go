@@ -28,6 +28,10 @@ func (s failingStore) Tx(context.Context, func(bus.Tx) error) error {
 	return errors.New("disk I/O " + causeMarker)
 }
 
+func (s failingStore) Read(ctx context.Context, _ func(bus.Reader) error) error {
+	return s.Tx(ctx, nil)
+}
+
 // everyToolArgs is a valid call of every tool, for both principals.
 func everyToolArgs() (duet, node map[string]obj) {
 	draft := obj{"kind": "notice", "severity": "low", "to": "crew", "handle": "n1", "title": "t", "action": "none", "urgency": "digest"}

@@ -61,28 +61,43 @@ func (b *Bus) crewInbox(ctx context.Context, crew string, q InboxQuery) (InboxRe
 	return b.waitInbox(ctx, r, min(max(q.Wait, 0), MaxWait))
 }
 
-// openReader checks the reader, applies the ack and returns the seq to read after.
+// openReader checks the reader, applies the ack and returns the seq to read after. Only a call
+// with an ack writes, so only that one takes the write lock.
 func (b *Bus) openReader(ctx context.Context, crew string, q InboxQuery) (after int64, err error) {
-	err = b.s.Tx(ctx, func(x Tx) error {
-		if _, err := member(x, crew, q.Reader, "reader"); err != nil {
+	if q.Ack == nil {
+		err = b.s.Read(ctx, func(x Reader) error {
+			cursor, err := readerCursor(x, crew, q.Reader)
+			after = startAfter(cursor, q.Since)
 			return err
-		}
-		cursor, err := x.CrewCursor(crew, q.Reader, LaneDirect)
+		})
+		return after, err
+	}
+	err = b.s.Tx(ctx, func(x Tx) error {
+		cursor, err := readerCursor(x, crew, q.Reader)
 		if err != nil {
 			return err
 		}
-		if q.Ack != nil {
-			if cursor, err = ackCursor(x, crew, q.Reader, cursor, *q.Ack); err != nil {
-				return err
-			}
-		}
-		after = cursor
-		if q.Since != nil {
-			after = *q.Since
-		}
-		return nil
+		cursor, err = ackCursor(x, crew, q.Reader, cursor, *q.Ack)
+		after = startAfter(cursor, q.Since)
+		return err
 	})
 	return after, err
+}
+
+// readerCursor checks that the reader is a session of crew and returns its stored cursor.
+func readerCursor(x Reader, crew, reader string) (int64, error) {
+	if _, err := member(x, crew, reader, "reader"); err != nil {
+		return 0, err
+	}
+	return x.CrewCursor(crew, reader, LaneDirect)
+}
+
+// startAfter is since when the caller set it, else the stored cursor.
+func startAfter(cursor int64, since *int64) int64 {
+	if since != nil {
+		return *since
+	}
+	return cursor
 }
 
 // ackCursor raises the stored cursor to ack, which may not be past the crew's newest message: a
@@ -149,7 +164,7 @@ func inboxResultOf(msgs []CrewMessage, through, start int64, r InboxRead) InboxR
 }
 
 func (b *Bus) readInbox(ctx context.Context, r InboxRead) (page InboxPage, err error) {
-	err = b.s.Tx(ctx, func(x Tx) (err error) {
+	err = b.s.Read(ctx, func(x Reader) (err error) {
 		page, err = x.CrewInbox(r)
 		return err
 	})

@@ -2,7 +2,7 @@ package bus
 
 // eventReader turns the events of one page into updates, reading each item and thread once.
 type eventReader struct {
-	x     Tx
+	x     Reader
 	p     Principal
 	items map[string]*Item
 	msgs  map[string][]Message
@@ -87,7 +87,7 @@ func (r *eventReader) messageEvent(e Event) (Update, bool, error) {
 }
 
 // recordEvent attaches the answer or approval the event wrote: the item's record of the event's
-// kind whose Recorded time is the event's Created time (the convention on Tx.DecisionRecorded).
+// kind whose Recorded time is the event's Created time (the convention on Reader.DecisionRecorded).
 // An event names no revision, so Revision is the record's own when one is found.
 func (r *eventReader) recordEvent(e Event) (Update, bool, error) {
 	it, err := r.item(e.ItemID)

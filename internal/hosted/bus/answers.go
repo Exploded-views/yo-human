@@ -106,7 +106,7 @@ func (b *Bus) readUpdates(ctx context.Context, p Principal, cursor int64) ([]Upd
 	ups := []Update{}
 	next := cursor
 	scanned := 0
-	err := b.s.Tx(ctx, func(x Tx) error {
+	err := b.s.Read(ctx, func(x Reader) error {
 		r := &eventReader{x: x, p: p, items: map[string]*Item{}, msgs: map[string][]Message{}}
 		for len(ups) < MaxUpdates && scanned < MaxScan {
 			limit := min(MaxUpdates, MaxScan-scanned)

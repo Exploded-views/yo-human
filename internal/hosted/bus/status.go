@@ -88,7 +88,7 @@ func (b *Bus) SwarmStatus(ctx context.Context, p Principal, swarm string) ([]Sta
 		return nil, invalid("swarm", "a swarm name, or empty for every swarm")
 	}
 	var out []StatusDoc
-	err := b.s.Tx(ctx, func(x Tx) (err error) {
+	err := b.s.Read(ctx, func(x Reader) (err error) {
 		out, err = x.Statuses(swarm)
 		return err
 	})
