@@ -115,6 +115,38 @@ func TestReadEndsItsTransactionWhenItsContextEnds(t *testing.T) {
 	}
 }
 
+// A context that has ended fails both calls at the begin. Only Tx marks the watch for it: a read
+// waits for no write lock.
+func TestAReadLeavesTheLockWatchAlone(t *testing.T) {
+	d, _ := openTemp(t)
+	ended, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	ctx, watch := bus.WatchLock(ended)
+	err := d.Read(ctx, func(bus.Reader) error {
+		t.Error("Read ran its function on an ended context")
+		return nil
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("Read: err = %v, want context.Canceled", err)
+	}
+	if watch.Waiting() {
+		t.Error("Read marked the lock watch")
+	}
+
+	ctx, watch = bus.WatchLock(ended)
+	err = d.Tx(ctx, func(bus.Tx) error {
+		t.Error("Tx ran its function on an ended context")
+		return nil
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("Tx: err = %v, want context.Canceled", err)
+	}
+	if !watch.Waiting() {
+		t.Error("Tx did not leave the lock watch marked")
+	}
+}
+
 func TestDeliveryDoesNotWaitForTheWriteLock(t *testing.T) {
 	d, _ := openTemp(t)
 	holdWriteLock(t, d)

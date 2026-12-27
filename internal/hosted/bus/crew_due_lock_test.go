@@ -89,6 +89,21 @@ func TestASweepSendsOnlyTheNudgeThatIsStillOwed(t *testing.T) {
 	wantNudges(t, "sweep after b became a lead", e.sweep(t, pastDue()), root, "b")
 }
 
+// The sweep's first look goes through the overdue lines oldest first: one that owes nothing must not
+// end it.
+func TestASweepLooksPastALineWhoseNudgesWereAllSent(t *testing.T) {
+	e := newCrews(t)
+	done := task("b", "bb-1", "c")
+	e.send(t, crewTok, done)
+	wantNudges(t, "the first sweep", e.sweep(t, pastDue()), done, "c", "a")
+	owed := task("c", "cc-1", "b")
+	e.send(t, crewTok, owed)
+	wantNudges(t, "the sweep after the second line", e.sweep(t, pastDue()), owed, "b", "a")
+	if again := e.sweep(t, pastDue()); len(again) != 0 {
+		t.Fatalf("the sweep after that: nudged %v, want none", recipients(again))
+	}
+}
+
 // afterReadStore runs hook once, after the first Read through it has ended.
 type afterReadStore struct {
 	bus.Store
