@@ -47,7 +47,8 @@ type Reader interface {
 	DeliveryState(now time.Time) (*DeliveryState, error)
 
 	// The crew registry and the crew messages (M3.5 slice s1). Every message read takes the
-	// caller's crew and returns only that crew's rows: that is the one visibility rule.
+	// caller's crew and returns only that crew's rows, except the due watcher's CrewOverdue: that
+	// is the one visibility rule.
 	// Registered finds a session by name, in any crew (the caller compares the crew). CrewLatest
 	// is the highest rev of a root. CrewInbox lists a reader's messages (addressed to it, or naming
 	// a root it wrote in re, except the due watcher's lines to others) after a seq, oldest first,

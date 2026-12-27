@@ -191,3 +191,50 @@ func TestALineThatFallsDueAfterTheFirstLookIsNotLost(t *testing.T) {
 	t.Run("nothing else is owed", lateLineAlone)
 	t.Run("another line is owed", lateLineBesideAnOwedOne)
 }
+
+// The timer never fires, so only the wake of the sweep's commit can end the waiting call.
+func TestASweepWakesAWaitingInbox(t *testing.T) {
+	e := newCrews(t)
+	e.send(t, crewTok, task("b", "bb-1", "c"))
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	ft := newFakeTimer(t, e.b)
+	q := read("a")
+	q.Wait = 20 * time.Second
+	res := pollInbox(e.b, ctx, q)
+	ft.waitStarted(t) // the call has read, found nothing and started its wait
+	if _, err := sweepWithin(e.b, 10*time.Second); err != nil {
+		t.Fatalf("DueSweep: %v (cause: %v)", err, causeOf(err))
+	}
+	r := inboxWithin(t, res, "waiter")
+	if r.err != nil || len(r.r.Messages) != 1 || r.r.Messages[0].Writer != "watcher" || r.r.Messages[0].To != "a" {
+		t.Errorf("result = %+v, want the one nudge to a", r)
+	}
+}
+
+func revisedBetweenTheLooks(t *testing.T) {
+	e := newCrews(t)
+	e.send(t, crewTok, task("b", "bb-1", "c"))
+	rev2 := task("b", "bb-1", "c")
+	rev2.Rev, rev2.Due, rev2.Eta, rev2.Body = 2, later().Add(2*time.Hour), later().Add(3*time.Hour), "new words"
+	if got := e.sweepWithHook(t, func() { e.send(t, crewTok, rev2) }); len(got) != 0 {
+		t.Fatalf("revised before the transaction: nudged %v, want none", recipients(got))
+	}
+}
+
+func newLeadBetweenTheLooks(t *testing.T) {
+	e := newCrews(t)
+	root := task("b", "bb-1", "c")
+	e.send(t, crewTok, root)
+	got := e.sweepWithHook(t, func() {
+		if err := e.d.SetRegistry(bus.Registered{Session: "b", Crew: "crew", Prefix: "bb", Role: bus.RoleLead}); err != nil {
+			t.Fatalf("SetRegistry: %v", err)
+		}
+	})
+	wantNudges(t, "b became a lead before the transaction", got, root, "c", "a", "b")
+}
+
+func TestASweepSeesWhatChangedBetweenItsTwoLooks(t *testing.T) {
+	t.Run("the line is revised", revisedBetweenTheLooks)
+	t.Run("the crew gets a new lead", newLeadBetweenTheLooks)
+}
