@@ -1,0 +1,69 @@
+2026-12-25T05:37:04Z
+4ca7753
+=== RUN   TestInboxReadBesideAnOpenSendIsWokenByItsCommit
+--- PASS: TestInboxReadBesideAnOpenSendIsWokenByItsCommit (0.61s)
+=== RUN   TestInboxLongPollCommitAfterReadBeforeWait
+--- PASS: TestInboxLongPollCommitAfterReadBeforeWait (0.59s)
+PASS
+ok  	github.com/Exploded-views/yo-human/internal/hosted/bus	1.216s
+=== RUN   TestDeliveryStateIsNilWhenHealthy
+--- PASS: TestDeliveryStateIsNilWhenHealthy (0.46s)
+=== RUN   TestDeliveryStateBrokenCarriesSinceAndStatus
+--- PASS: TestDeliveryStateBrokenCarriesSinceAndStatus (0.34s)
+=== RUN   TestDeliveryStateFailedAgesOutAfter24Hours
+--- PASS: TestDeliveryStateFailedAgesOutAfter24Hours (0.34s)
+=== RUN   TestDeliveryStateCountsARefusedNudge
+--- PASS: TestDeliveryStateCountsARefusedNudge (0.19s)
+=== RUN   TestDeliveryStatePendingIsOverdueAfterTenMinutes
+--- PASS: TestDeliveryStatePendingIsOverdueAfterTenMinutes (0.28s)
+=== RUN   TestDeliveryStateCountsARowStillRetryingAfterTenMinutes
+--- PASS: TestDeliveryStateCountsARowStillRetryingAfterTenMinutes (0.20s)
+=== RUN   TestDeliveryStateCountsANudgeThatKeepsFailing
+--- PASS: TestDeliveryStateCountsANudgeThatKeepsFailing (0.25s)
+=== RUN   TestReadEndsItsTransactionOnAnErrorAndAPanic
+--- PASS: TestReadEndsItsTransactionOnAnErrorAndAPanic (0.25s)
+=== RUN   TestReadEndsItsTransactionWhenItsContextEnds
+--- PASS: TestReadEndsItsTransactionWhenItsContextEnds (0.17s)
+=== RUN   TestDeliveryDoesNotWaitForTheWriteLock
+    read_test.go:125: Delivery = <nil>, db: begin: context deadline exceeded, want nil, nil
+--- FAIL: TestDeliveryDoesNotWaitForTheWriteLock (2.24s)
+=== RUN   TestReadKeepsOneState
+--- PASS: TestReadKeepsOneState (0.24s)
+=== RUN   TestAWaitingCallLetsTheWalShrink
+--- PASS: TestAWaitingCallLetsTheWalShrink (0.28s)
+=== RUN   TestDeliveryIsNilWhileDeliveryIsHealthy
+--- PASS: TestDeliveryIsNilWhileDeliveryIsHealthy (0.23s)
+=== RUN   TestDeliveryReportsQueryFailures
+--- PASS: TestDeliveryReportsQueryFailures (0.21s)
+=== RUN   TestDeliveryReportsUnreadableStatuses
+--- PASS: TestDeliveryReportsUnreadableStatuses (0.20s)
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	5.909s
+=== RUN   TestFailedCallLogsWhetherItWasWaitingForTheLock
+=== RUN   TestFailedCallLogsWhetherItWasWaitingForTheLock/stuck_on_the_write_lock
+=== PAUSE TestFailedCallLogsWhetherItWasWaitingForTheLock/stuck_on_the_write_lock
+=== RUN   TestFailedCallLogsWhetherItWasWaitingForTheLock/gives_up_on_a_busy_database
+=== PAUSE TestFailedCallLogsWhetherItWasWaitingForTheLock/gives_up_on_a_busy_database
+=== RUN   TestFailedCallLogsWhetherItWasWaitingForTheLock/fails_after_the_begin
+=== PAUSE TestFailedCallLogsWhetherItWasWaitingForTheLock/fails_after_the_begin
+=== RUN   TestFailedCallLogsWhetherItWasWaitingForTheLock/outlives_its_deadline_after_the_begin
+=== PAUSE TestFailedCallLogsWhetherItWasWaitingForTheLock/outlives_its_deadline_after_the_begin
+=== RUN   TestFailedCallLogsWhetherItWasWaitingForTheLock/the_begin_fails_on_a_closed_database
+=== PAUSE TestFailedCallLogsWhetherItWasWaitingForTheLock/the_begin_fails_on_a_closed_database
+=== CONT  TestFailedCallLogsWhetherItWasWaitingForTheLock/stuck_on_the_write_lock
+=== CONT  TestFailedCallLogsWhetherItWasWaitingForTheLock/outlives_its_deadline_after_the_begin
+=== CONT  TestFailedCallLogsWhetherItWasWaitingForTheLock/fails_after_the_begin
+=== CONT  TestFailedCallLogsWhetherItWasWaitingForTheLock/gives_up_on_a_busy_database
+=== CONT  TestFailedCallLogsWhetherItWasWaitingForTheLock/the_begin_fails_on_a_closed_database
+--- PASS: TestFailedCallLogsWhetherItWasWaitingForTheLock (0.00s)
+    --- PASS: TestFailedCallLogsWhetherItWasWaitingForTheLock/stuck_on_the_write_lock (0.59s)
+    --- PASS: TestFailedCallLogsWhetherItWasWaitingForTheLock/fails_after_the_begin (0.27s)
+    --- PASS: TestFailedCallLogsWhetherItWasWaitingForTheLock/outlives_its_deadline_after_the_begin (2.36s)
+    --- PASS: TestFailedCallLogsWhetherItWasWaitingForTheLock/the_begin_fails_on_a_closed_database (0.33s)
+    --- PASS: TestFailedCallLogsWhetherItWasWaitingForTheLock/gives_up_on_a_busy_database (5.32s)
+=== RUN   TestFailedReadIsNotLoggedAsWaitingForTheLock
+--- PASS: TestFailedReadIsNotLoggedAsWaitingForTheLock (0.30s)
+PASS
+ok  	github.com/Exploded-views/yo-human/internal/hosted/web	6.483s
+FAIL
+test rc=1

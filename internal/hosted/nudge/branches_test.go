@@ -19,6 +19,10 @@ func (s noMessages) Tx(ctx context.Context, fn func(bus.Tx) error) error {
 	return s.Store.Tx(ctx, func(x bus.Tx) error { return fn(emptyThread{x}) })
 }
 
+func (s noMessages) Read(ctx context.Context, fn func(bus.Reader) error) error {
+	return s.Tx(ctx, func(x bus.Tx) error { return fn(x) })
+}
+
 type emptyThread struct{ bus.Tx }
 
 func (emptyThread) Messages(string) ([]bus.Message, error) { return nil, nil }

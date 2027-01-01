@@ -1,0 +1,93 @@
+== L1 a read begins like a write: killed
+   internal/hosted/db/db.go: '&sql.TxOptions{ReadOnly: true}' -> 'nil'
+   go test -count=1 -timeout 200s -run ^(TestReadingCallsDoNotWaitForTheWriteLock)$ ./internal/hosted/bus: exit 1
+   failing: TestReadingCallsDoNotWaitForTheWriteLock, TestReadingCallsDoNotWaitForTheWriteLock/Duet's_inbox, TestReadingCallsDoNotWaitForTheWriteLock/answers_without_a_wait, TestReadingCallsDoNotWaitForTheWriteLock/crew_inbox_with_a_wait_and_a_message_there, TestReadingCallsDoNotWaitForTheWriteLock/crew_inbox_with_since, TestReadingCallsDoNotWaitForTheWriteLock/crew_inbox_without_ack, TestReadingCallsDoNotWaitForTheWriteLock/item_as_Duet, TestReadingCallsDoNotWaitForTheWriteLock/item_as_a_node, TestReadingCallsDoNotWaitForTheWriteLock/swarm_status, TestReadingCallsDoNotWaitForTheWriteLock/threads_by_id, TestReadingCallsDoNotWaitForTheWriteLock/threads_by_scope, TestReadingCallsDoNotWaitForTheWriteLock/waiting_count
+== L2 an ack is dropped, every inbox call only reads: killed
+   internal/hosted/bus/crew_inbox.go: 'if q.Ack == nil {' -> 'if q.Ack == nil || true {'
+   go test -count=1 -timeout 200s -run ^(TestInboxWithAnAckStillNeedsTheWriteLock)$ ./internal/hosted/bus: exit 1
+   failing: TestInboxWithAnAckStillNeedsTheWriteLock
+== L3 opening the reader is a write again: killed
+   internal/hosted/bus/crew_inbox.go: 'b.s.Read(ctx, func(x Reader) error {\n\t\t\tcursor, err := readerCursor' -> 'b.s.Tx(ctx, func(x Tx) error {\n\t\t\tcursor, err := readerCursor'
+   go test -count=1 -timeout 200s -run ^(TestReadingCallsDoNotWaitForTheWriteLock)$ ./internal/hosted/bus: exit 1
+   failing: TestReadingCallsDoNotWaitForTheWriteLock, TestReadingCallsDoNotWaitForTheWriteLock/crew_inbox_with_a_wait_and_a_message_there, TestReadingCallsDoNotWaitForTheWriteLock/crew_inbox_with_since, TestReadingCallsDoNotWaitForTheWriteLock/crew_inbox_without_ack
+== L4 the inbox read is a write again: killed
+   internal/hosted/bus/crew_inbox.go: 'b.s.Read(ctx, func(x Reader) (err error) {\n\t\tpage, err = x.CrewInbox(r)' -> 'b.s.Tx(ctx, func(x Tx) (err error) {\n\t\tpage, err = x.CrewInbox(r)'
+   go test -count=1 -timeout 200s -run ^(TestReadingCallsDoNotWaitForTheWriteLock)$ ./internal/hosted/bus: exit 1
+   failing: TestReadingCallsDoNotWaitForTheWriteLock, TestReadingCallsDoNotWaitForTheWriteLock/crew_inbox_with_a_wait_and_a_message_there, TestReadingCallsDoNotWaitForTheWriteLock/crew_inbox_with_since, TestReadingCallsDoNotWaitForTheWriteLock/crew_inbox_without_ack
+== L5 threads: killed
+   internal/hosted/bus/crew_thread.go: 'b.s.Read(ctx, func(x Reader) (err error) {\n\t\tout, err = threads(' -> 'b.s.Tx(ctx, func(x Tx) (err error) {\n\t\tout, err = threads('
+   go test -count=1 -timeout 200s -run ^(TestReadingCallsDoNotWaitForTheWriteLock)$ ./internal/hosted/bus: exit 1
+   failing: TestReadingCallsDoNotWaitForTheWriteLock, TestReadingCallsDoNotWaitForTheWriteLock/threads_by_id, TestReadingCallsDoNotWaitForTheWriteLock/threads_by_scope
+== L6 answers: killed
+   internal/hosted/bus/answers.go: 'b.s.Read(ctx, func(x Reader) error {\n\t\tr := &eventReader{' -> 'b.s.Tx(ctx, func(x Tx) error {\n\t\tr := &eventReader{'
+   go test -count=1 -timeout 200s -run ^(TestReadingCallsDoNotWaitForTheWriteLock)$ ./internal/hosted/bus: exit 1
+   failing: TestReadingCallsDoNotWaitForTheWriteLock, TestReadingCallsDoNotWaitForTheWriteLock/answers_without_a_wait
+== L7 Duet's inbox: killed
+   internal/hosted/bus/read.go: 'b.s.Read(ctx, func(x Reader) error {\n\t\tvar err error\n' -> 'b.s.Tx(ctx, func(x Tx) error {\n\t\tvar err error\n'
+   go test -count=1 -timeout 200s -run ^(TestReadingCallsDoNotWaitForTheWriteLock)$ ./internal/hosted/bus: exit 1
+   failing: TestReadingCallsDoNotWaitForTheWriteLock, TestReadingCallsDoNotWaitForTheWriteLock/Duet's_inbox
+== L8 item: killed
+   internal/hosted/bus/read.go: 'b.s.Read(ctx, func(x Reader) error {\n\t\tit, found, err := x.ItemByID(id)' -> 'b.s.Tx(ctx, func(x Tx) error {\n\t\tit, found, err := x.ItemByID(id)'
+   go test -count=1 -timeout 200s -run ^(TestReadingCallsDoNotWaitForTheWriteLock)$ ./internal/hosted/bus: exit 1
+   failing: TestReadingCallsDoNotWaitForTheWriteLock, TestReadingCallsDoNotWaitForTheWriteLock/item_as_Duet, TestReadingCallsDoNotWaitForTheWriteLock/item_as_a_node
+== L9 waiting count: killed
+   internal/hosted/bus/read.go: 'b.s.Read(ctx, func(x Reader) error {\n\t\topen, err := x.ListInboxItems(0)' -> 'b.s.Tx(ctx, func(x Tx) error {\n\t\topen, err := x.ListInboxItems(0)'
+   go test -count=1 -timeout 200s -run ^(TestReadingCallsDoNotWaitForTheWriteLock)$ ./internal/hosted/bus: exit 1
+   failing: TestReadingCallsDoNotWaitForTheWriteLock, TestReadingCallsDoNotWaitForTheWriteLock/waiting_count
+== L10 swarm status: killed
+   internal/hosted/bus/status.go: 'b.s.Read(ctx, func(x Reader) (err error) {\n\t\tout, err = x.Statuses(swarm)' -> 'b.s.Tx(ctx, func(x Tx) (err error) {\n\t\tout, err = x.Statuses(swarm)'
+   go test -count=1 -timeout 200s -run ^(TestReadingCallsDoNotWaitForTheWriteLock)$ ./internal/hosted/bus: exit 1
+   failing: TestReadingCallsDoNotWaitForTheWriteLock, TestReadingCallsDoNotWaitForTheWriteLock/swarm_status
+== L11 the touch connection waits 5 s: killed
+   internal/hosted/db/db.go: 'dsn(path, 0)' -> 'dsn(path, lockWait)'
+   go test -count=1 -timeout 200s -run ^(TestTouchDoesNotWaitForTheWriteLock)$ ./internal/hosted/db: exit 1
+   failing: TestTouchDoesNotWaitForTheWriteLock
+== L12 a node's touch uses the main pool: killed
+   internal/hosted/db/tokens.go: 'd.touch.ExecContext(' -> 'd.sql.ExecContext('
+   go test -count=1 -timeout 200s -run ^(TestACallWithAnOldTokenTimeDoesNotWaitForTheWriteLock)$ ./internal/hosted/app: exit 1
+   failing: TestACallWithAnOldTokenTimeDoesNotWaitForTheWriteLock
+== L13 the portal's touch uses the main pool: killed
+   internal/hosted/db/portal.go: 'd.touch.ExecContext(' -> 'd.sql.ExecContext('
+   go test -count=1 -timeout 200s -run ^(TestTouchDoesNotWaitForTheWriteLock)$ ./internal/hosted/db: exit 1
+   failing: TestTouchDoesNotWaitForTheWriteLock
+== L14 Close leaves the touch connection open: killed
+   internal/hosted/db/db.go: 'errors.Join(d.touch.Close(), d.sql.Close())' -> 'd.sql.Close()'
+   go test -count=1 -timeout 200s -run ^(TestCloseEndsTheTouchConnectionToo)$ ./internal/hosted/db: exit 1
+   failing: TestCloseEndsTheTouchConnectionToo
+== L15 the watch is never set: killed
+   internal/hosted/db/db.go: '\twatch.Set(true)\n' -> '\twatch.Set(false)\n'
+   go test -count=1 -timeout 200s -run ^(TestFailedCallLogsWhetherItWasWaitingForTheLock)$ ./internal/hosted/web: exit 1
+   failing: TestFailedCallLogsWhetherItWasWaitingForTheLock, TestFailedCallLogsWhetherItWasWaitingForTheLock/stuck_on_the_write_lock
+== L16 the watch is never cleared: killed
+   internal/hosted/db/db.go: 'watch.Set(err != nil && endedWaiting(err))' -> '_ = endedWaiting'
+   go test -count=1 -timeout 200s -run ^(TestFailedCallLogsWhetherItWasWaitingForTheLock)$ ./internal/hosted/web: exit 1
+   failing: TestFailedCallLogsWhetherItWasWaitingForTheLock, TestFailedCallLogsWhetherItWasWaitingForTheLock/fails_after_the_begin, TestFailedCallLogsWhetherItWasWaitingForTheLock/outlives_its_deadline_after_the_begin, TestFailedCallLogsWhetherItWasWaitingForTheLock/the_begin_fails_on_a_closed_database
+== L17 every failed begin counts as waiting: killed
+   internal/hosted/db/db.go: 'watch.Set(err != nil && endedWaiting(err))' -> 'watch.Set(err != nil)'
+   go test -count=1 -timeout 200s -run ^(TestFailedCallLogsWhetherItWasWaitingForTheLock)$ ./internal/hosted/web: exit 1
+   failing: TestFailedCallLogsWhetherItWasWaitingForTheLock, TestFailedCallLogsWhetherItWasWaitingForTheLock/the_begin_fails_on_a_closed_database
+== L18 a busy database does not count as waiting: killed
+   internal/hosted/db/db.go: 'return errors.As(err, &se) && se.Code()&0xff == busy' -> 'return errors.As(err, &se) && se.Code()&0xff == busy && false'
+   go test -count=1 -timeout 200s -run ^(TestFailedCallLogsWhetherItWasWaitingForTheLock)$ ./internal/hosted/web: exit 1
+   failing: TestFailedCallLogsWhetherItWasWaitingForTheLock, TestFailedCallLogsWhetherItWasWaitingForTheLock/gives_up_on_a_busy_database
+== L19 the inbox subscribes after its read: killed
+   internal/hosted/bus/crew_inbox.go: '\t\twake := b.wakes.subscribe(r.Crew)\n\t\tpage, err := b.readInbox(ctx, r)\n' -> '\t\tpage, err := b.readInbox(ctx, r)\n\t\twake := b.wakes.subscribe(r.Crew)\n'
+   go test -count=1 -timeout 200s -run ^(TestInboxLongPollCommitAfterReadBeforeWait)$ ./internal/hosted/bus: exit 1
+   failing: TestInboxLongPollCommitAfterReadBeforeWait
+== L20 a failed function leaves its transaction open: killed
+   internal/hosted/db/db.go: '\t\t_ = t.Rollback()\n\t\treturn err\n' -> '\t\treturn err\n'
+   go test -count=1 -timeout 200s -run ^(TestReadEndsItsTransactionOnAnErrorAndAPanic)$ ./internal/hosted/db: exit 1
+   failing: TestReadEndsItsTransactionOnAnErrorAndAPanic
+== L21 a panic leaves its transaction open: killed
+   internal/hosted/db/db.go: '\t\t\t_ = t.Rollback()\n\t\t\tpanic(p)\n' -> '\t\t\tpanic(p)\n'
+   go test -count=1 -timeout 200s -run ^(TestReadEndsItsTransactionOnAnErrorAndAPanic)$ ./internal/hosted/db: exit 1
+   failing: TestReadEndsItsTransactionOnAnErrorAndAPanic
+== L22 the check command's delivery state is a write again: killed
+   internal/hosted/db/nudge.go: 'err = d.Read(ctx, func(x bus.Reader) (err error) { ds,' -> 'err = d.Tx(ctx, func(x bus.Tx) (err error) { ds,'
+   go test -count=1 -timeout 200s -run ^(TestDeliveryDoesNotWaitForTheWriteLock)$ ./internal/hosted/db: exit 1
+   failing: TestDeliveryDoesNotWaitForTheWriteLock
+== L23 a send wakes the waiting calls before its commit: killed
+   internal/hosted/bus/crew_send.go: '\t\tres, err = b.sendTx(x, m)\n\t\treturn err\n\t})\n\tif err != nil {\n\t\treturn SendResult{}, mapStoreErr(err)\n\t}\n\tif res.Outcome != OutcomeUnchanged {\n\t\tb.committed(m.Crew)\n\t}\n' -> '\t\tres, err = b.sendTx(x, m)\n\t\tb.committed(m.Crew)\n\t\treturn err\n\t})\n\tif err != nil {\n\t\treturn SendResult{}, mapStoreErr(err)\n\t}\n'
+   go test -count=1 -timeout 200s -run ^(TestInboxReadBesideAnOpenSendIsWokenByItsCommit)$ ./internal/hosted/bus: exit 1
+   failing: TestInboxReadBesideAnOpenSendIsWokenByItsCommit
+killed 23 of 23

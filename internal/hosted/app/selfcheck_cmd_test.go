@@ -84,6 +84,10 @@ func (f *flaky) Tx(ctx context.Context, fn func(bus.Tx) error) error {
 	return f.Store.Tx(ctx, fn)
 }
 
+func (f *flaky) Read(ctx context.Context, fn func(bus.Reader) error) error {
+	return f.Tx(ctx, func(x bus.Tx) error { return fn(x) })
+}
+
 func TestExerciseBusStepsEachFailLoudly(t *testing.T) {
 	for _, c := range []struct {
 		name string

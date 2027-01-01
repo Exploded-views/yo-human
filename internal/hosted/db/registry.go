@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/Exploded-views/yo-human/internal/hosted/bus"
 )
@@ -44,7 +45,9 @@ func (x *txn) Registered(session string) (bus.Registered, bool, error) {
 
 // SetRegistry registers a session, or changes the role of one already registered with the same
 // crew and prefix. A prefix another session owns is ErrPrefixTaken; a session with another crew or
-// prefix is ErrSessionFixed. The check and the write share one write transaction.
+// prefix is ErrSessionFixed. A session that gets a new row has any live token revoked: one left
+// from a removed row does not come back. A role change or a repeated row touches no token. The
+// check, the revocation and the write share one write transaction.
 func (d *DB) SetRegistry(r bus.Registered) error {
 	ctx := context.Background()
 	tx, err := d.sql.BeginTx(ctx, nil)
@@ -70,7 +73,7 @@ func setRegistry(ctx context.Context, tx *sql.Tx, r bus.Registered) error {
 		return ErrSessionFixed
 	}
 	if !found {
-		if err := prefixFree(ctx, tx, r.Prefix); err != nil {
+		if err := admitNew(ctx, tx, r); err != nil {
 			return err
 		}
 	}
@@ -78,6 +81,19 @@ func setRegistry(ctx context.Context, tx *sql.Tx, r bus.Registered) error {
 		ON CONFLICT (session) DO UPDATE SET role = excluded.role`, r.Session, r.Crew, r.Prefix, r.Role)
 	if err != nil {
 		return fmt.Errorf("db: set registry: %w", err)
+	}
+	return nil
+}
+
+// admitNew prepares for a session's new row: its prefix must be free, and a live token still bound
+// to the session is revoked.
+func admitNew(ctx context.Context, tx *sql.Tx, r bus.Registered) error {
+	if err := prefixFree(ctx, tx, r.Prefix); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE tokens SET revoked = ? WHERE session = ? AND kind = 'node' AND revoked = ''`,
+		fmtTime(time.Now().UTC()), r.Session); err != nil {
+		return fmt.Errorf("db: set registry: revoke the session's old token: %w", err)
 	}
 	return nil
 }

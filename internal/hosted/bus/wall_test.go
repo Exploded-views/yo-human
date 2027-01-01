@@ -315,6 +315,15 @@ func TestWalledListOnlyFromConfig(t *testing.T) {
 	}
 }
 
+// The count is of the walled set, so a name written twice is one crew.
+func TestWalledCrewsCountsTheSet(t *testing.T) {
+	for want, names := range [][]string{nil, {"client", "client"}, {"client", "other"}} {
+		if got := bus.New(nil, nil, bus.Limits{WalledSwarms: names}).WalledCrews(); got != want {
+			t.Errorf("WalledCrews() with %d names = %d, want %d", len(names), got, want)
+		}
+	}
+}
+
 // cn is the walled codename owner: a repo cn/<x> is refused from every node, walled or not, so an
 // unwalled crew can't post an approval gated by the policy rule that belongs to a codename (round 4,
 // L1). Owners that merely contain cn stay valid.

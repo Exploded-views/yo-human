@@ -87,6 +87,10 @@ func (f failing) Tx(ctx context.Context, fn func(bus.Tx) error) error {
 	return f.Store.Tx(ctx, func(x bus.Tx) error { return fn(failingTx{x, f}) })
 }
 
+func (f failing) Read(ctx context.Context, fn func(bus.Reader) error) error {
+	return f.Tx(ctx, func(x bus.Tx) error { return fn(x) })
+}
+
 func (t failingTx) DeliveryState(now time.Time) (*bus.DeliveryState, error) {
 	if t.f.delivery {
 		return nil, errDisk

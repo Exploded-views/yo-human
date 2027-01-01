@@ -47,7 +47,7 @@ func runServe(args []string, env func(string) string, stdout, stderr io.Writer) 
 		a.say("serve: %v", err)
 		return ExitConfig
 	}
-	d, err := db.Open(cfg.DBPath)
+	d, err := a.openDB(cfg.DBPath)
 	if err != nil {
 		a.say("serve: %v", err)
 		return ExitStore
@@ -66,6 +66,7 @@ func runServe(args []string, env func(string) string, stdout, stderr io.Writer) 
 	// land. Until then Duet cannot connect and no approval is on the policy.
 	var k kicker
 	b := bus.New(d, now, busLimits(cfg, &k))
+	a.say("serve: walled crews: %d", b.WalledCrews()) // the number only: a crew's name is never printed
 	h := web.New(b, auth.NewVerifier(d, now, cfg.DeskTTL),
 		webConfig(cfg, slog.New(slog.NewTextHandler(stderr, nil))), nil)
 	ctx, stop := notifyContext()
@@ -74,9 +75,11 @@ func runServe(args []string, env func(string) string, stdout, stderr io.Writer) 
 	context.AfterFunc(ctx, stop)
 	wctx, cancel := context.WithCancel(ctx)
 	wait := a.startWorker(wctx, cfg, ch, b, d, &k, stderr)
+	waitDue := a.startDueWatcher(wctx, cfg, b, stderr)
 	code := a.served(serveFn(ctx, h, web.ServeConfig{MCPAddr: cfg.ListenMCP, ApproveAddr: cfg.ListenApprove, Grace: serveGrace}))
 	cancel() // the worker stops before the database closes
 	wait()
+	waitDue()
 	return code
 }
 
@@ -103,5 +106,5 @@ func webConfig(cfg Config, log *slog.Logger) web.Config {
 // busLimits is the bus's settings from the configuration. The bus kicks the worker after every
 // commit.
 func busLimits(cfg Config, k *kicker) bus.Limits {
-	return bus.Limits{LinkHosts: cfg.LinkHosts, WalledSwarms: cfg.WalledSwarms, OnCommit: k.kick, NoDuetReplyPush: !cfg.DuetReplyPush}
+	return bus.Limits{LinkHosts: cfg.LinkHosts, WalledSwarms: cfg.WalledSwarms, OnCommit: k.kick, NoDuetReplyPush: !cfg.DuetReplyPush, RequireSessionTokens: cfg.CrewSessionTokens}
 }
