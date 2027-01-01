@@ -1,0 +1,115 @@
+2026-12-25T05:02:52Z
+cdef79f
+vet rc=0
+=== RUN   TestInboxLongPollCommitAfterReadBeforeWait
+--- PASS: TestInboxLongPollCommitAfterReadBeforeWait (0.42s)
+=== RUN   TestReadingCallsDoNotWaitForTheWriteLock
+=== RUN   TestReadingCallsDoNotWaitForTheWriteLock/crew_inbox_without_ack
+=== PAUSE TestReadingCallsDoNotWaitForTheWriteLock/crew_inbox_without_ack
+=== RUN   TestReadingCallsDoNotWaitForTheWriteLock/crew_inbox_with_since
+=== PAUSE TestReadingCallsDoNotWaitForTheWriteLock/crew_inbox_with_since
+=== RUN   TestReadingCallsDoNotWaitForTheWriteLock/crew_inbox_with_a_wait_and_a_message_there
+=== PAUSE TestReadingCallsDoNotWaitForTheWriteLock/crew_inbox_with_a_wait_and_a_message_there
+=== RUN   TestReadingCallsDoNotWaitForTheWriteLock/threads_by_id
+=== PAUSE TestReadingCallsDoNotWaitForTheWriteLock/threads_by_id
+=== RUN   TestReadingCallsDoNotWaitForTheWriteLock/threads_by_scope
+=== PAUSE TestReadingCallsDoNotWaitForTheWriteLock/threads_by_scope
+=== RUN   TestReadingCallsDoNotWaitForTheWriteLock/answers_without_a_wait
+=== PAUSE TestReadingCallsDoNotWaitForTheWriteLock/answers_without_a_wait
+=== RUN   TestReadingCallsDoNotWaitForTheWriteLock/item_as_a_node
+=== PAUSE TestReadingCallsDoNotWaitForTheWriteLock/item_as_a_node
+=== RUN   TestReadingCallsDoNotWaitForTheWriteLock/item_as_Duet
+=== PAUSE TestReadingCallsDoNotWaitForTheWriteLock/item_as_Duet
+=== RUN   TestReadingCallsDoNotWaitForTheWriteLock/Duet's_inbox
+=== PAUSE TestReadingCallsDoNotWaitForTheWriteLock/Duet's_inbox
+=== RUN   TestReadingCallsDoNotWaitForTheWriteLock/swarm_status
+=== PAUSE TestReadingCallsDoNotWaitForTheWriteLock/swarm_status
+=== RUN   TestReadingCallsDoNotWaitForTheWriteLock/waiting_count
+=== PAUSE TestReadingCallsDoNotWaitForTheWriteLock/waiting_count
+=== CONT  TestReadingCallsDoNotWaitForTheWriteLock/crew_inbox_without_ack
+=== CONT  TestReadingCallsDoNotWaitForTheWriteLock/item_as_a_node
+=== CONT  TestReadingCallsDoNotWaitForTheWriteLock/threads_by_id
+=== CONT  TestReadingCallsDoNotWaitForTheWriteLock/swarm_status
+=== CONT  TestReadingCallsDoNotWaitForTheWriteLock/Duet's_inbox
+=== CONT  TestReadingCallsDoNotWaitForTheWriteLock/answers_without_a_wait
+=== NAME  TestReadingCallsDoNotWaitForTheWriteLock/crew_inbox_without_ack
+    read_lock_test.go:247: with the write lock held: context deadline exceeded (cause: <nil>)
+=== NAME  TestReadingCallsDoNotWaitForTheWriteLock/swarm_status
+    read_lock_test.go:247: with the write lock held: internal: the bus (valid: a retry) (cause: db: begin: context deadline exceeded)
+=== CONT  TestReadingCallsDoNotWaitForTheWriteLock/crew_inbox_with_a_wait_and_a_message_there
+=== CONT  TestReadingCallsDoNotWaitForTheWriteLock/crew_inbox_with_since
+=== NAME  TestReadingCallsDoNotWaitForTheWriteLock/threads_by_id
+    read_lock_test.go:247: with the write lock held: internal: the bus (valid: a retry) (cause: db: begin: context deadline exceeded)
+=== CONT  TestReadingCallsDoNotWaitForTheWriteLock/threads_by_scope
+=== NAME  TestReadingCallsDoNotWaitForTheWriteLock/answers_without_a_wait
+    read_lock_test.go:247: with the write lock held: context deadline exceeded (cause: <nil>)
+=== CONT  TestReadingCallsDoNotWaitForTheWriteLock/waiting_count
+=== NAME  TestReadingCallsDoNotWaitForTheWriteLock/Duet's_inbox
+    read_lock_test.go:247: with the write lock held: internal: the bus (valid: a retry) (cause: db: begin: context deadline exceeded)
+=== NAME  TestReadingCallsDoNotWaitForTheWriteLock/item_as_a_node
+    read_lock_test.go:247: with the write lock held: internal: the bus (valid: a retry) (cause: db: begin: context deadline exceeded)
+=== CONT  TestReadingCallsDoNotWaitForTheWriteLock/item_as_Duet
+=== NAME  TestReadingCallsDoNotWaitForTheWriteLock/crew_inbox_with_a_wait_and_a_message_there
+    read_lock_test.go:247: with the write lock held: context deadline exceeded (cause: <nil>)
+=== NAME  TestReadingCallsDoNotWaitForTheWriteLock/crew_inbox_with_since
+    read_lock_test.go:247: with the write lock held: context deadline exceeded (cause: <nil>)
+=== NAME  TestReadingCallsDoNotWaitForTheWriteLock/threads_by_scope
+    read_lock_test.go:247: with the write lock held: internal: the bus (valid: a retry) (cause: db: begin: context deadline exceeded)
+=== NAME  TestReadingCallsDoNotWaitForTheWriteLock/waiting_count
+    read_lock_test.go:247: with the write lock held: internal: the bus (valid: a retry) (cause: db: begin: context deadline exceeded)
+=== NAME  TestReadingCallsDoNotWaitForTheWriteLock/item_as_Duet
+    read_lock_test.go:247: with the write lock held: internal: the bus (valid: a retry) (cause: db: begin: context deadline exceeded)
+--- FAIL: TestReadingCallsDoNotWaitForTheWriteLock (0.00s)
+    --- FAIL: TestReadingCallsDoNotWaitForTheWriteLock/crew_inbox_without_ack (2.68s)
+    --- FAIL: TestReadingCallsDoNotWaitForTheWriteLock/swarm_status (2.68s)
+    --- FAIL: TestReadingCallsDoNotWaitForTheWriteLock/threads_by_id (2.76s)
+    --- FAIL: TestReadingCallsDoNotWaitForTheWriteLock/answers_without_a_wait (2.83s)
+    --- FAIL: TestReadingCallsDoNotWaitForTheWriteLock/Duet's_inbox (2.89s)
+    --- FAIL: TestReadingCallsDoNotWaitForTheWriteLock/item_as_a_node (2.90s)
+    --- FAIL: TestReadingCallsDoNotWaitForTheWriteLock/crew_inbox_with_a_wait_and_a_message_there (2.50s)
+    --- FAIL: TestReadingCallsDoNotWaitForTheWriteLock/crew_inbox_with_since (2.62s)
+    --- FAIL: TestReadingCallsDoNotWaitForTheWriteLock/threads_by_scope (2.66s)
+    --- FAIL: TestReadingCallsDoNotWaitForTheWriteLock/waiting_count (2.69s)
+    --- FAIL: TestReadingCallsDoNotWaitForTheWriteLock/item_as_Duet (2.68s)
+=== RUN   TestInboxWithAnAckStillNeedsTheWriteLock
+--- PASS: TestInboxWithAnAckStillNeedsTheWriteLock (0.92s)
+=== RUN   TestInboxReadSeesTheCommitBeforeIt
+--- PASS: TestInboxReadSeesTheCommitBeforeIt (1.60s)
+=== RUN   TestAWaitingCallHoldsNoTransaction
+=== RUN   TestAWaitingCallHoldsNoTransaction/crew_inbox
+=== RUN   TestAWaitingCallHoldsNoTransaction/answers
+--- PASS: TestAWaitingCallHoldsNoTransaction (0.62s)
+    --- PASS: TestAWaitingCallHoldsNoTransaction/crew_inbox (0.33s)
+    --- PASS: TestAWaitingCallHoldsNoTransaction/answers (0.29s)
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	9.146s
+=== RUN   TestTouchDoesNotWaitForTheWriteLock
+    touch_lock_test.go:108: node: the touch returned after 5.008795591s, want under 1s
+    touch_lock_test.go:108: portal: the touch returned after 5.010242838s, want under 1s
+--- FAIL: TestTouchDoesNotWaitForTheWriteLock (10.37s)
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	10.388s
+=== RUN   TestFailedCallLogsWhetherItWasWaitingForTheLock
+=== RUN   TestFailedCallLogsWhetherItWasWaitingForTheLock/stuck_on_the_write_lock
+    lock_log_test.go:167: log = "time=2026-12-25T05:03:08.518Z level=ERROR msg=\"tool failed\" tool=send cause=\"internal: the call outlived its deadline (valid: a retry)\"\n", want waiting_for_lock=true
+=== RUN   TestFailedCallLogsWhetherItWasWaitingForTheLock/fails_after_the_begin
+    lock_log_test.go:167: log = "time=2026-12-25T05:03:08.742Z level=ERROR msg=\"tool failed\" tool=send cause=\"failed inside the transaction\"\n", want waiting_for_lock=false
+=== RUN   TestFailedCallLogsWhetherItWasWaitingForTheLock/outlives_its_deadline_after_the_begin
+    lock_log_test.go:167: log = "time=2026-12-25T05:03:09.204Z level=ERROR msg=\"tool failed\" tool=send cause=\"internal: the call outlived its deadline (valid: a retry)\"\n", want waiting_for_lock=false
+=== RUN   TestFailedCallLogsWhetherItWasWaitingForTheLock/the_begin_fails_on_a_closed_database
+    lock_log_test.go:167: log = "time=2026-12-25T05:03:09.606Z level=ERROR msg=\"tool failed\" tool=send cause=\"db: begin: sql: database is closed\"\n", want waiting_for_lock=false
+--- FAIL: TestFailedCallLogsWhetherItWasWaitingForTheLock (1.55s)
+    --- FAIL: TestFailedCallLogsWhetherItWasWaitingForTheLock/stuck_on_the_write_lock (0.50s)
+    --- FAIL: TestFailedCallLogsWhetherItWasWaitingForTheLock/fails_after_the_begin (0.21s)
+    --- FAIL: TestFailedCallLogsWhetherItWasWaitingForTheLock/outlives_its_deadline_after_the_begin (0.46s)
+    --- FAIL: TestFailedCallLogsWhetherItWasWaitingForTheLock/the_begin_fails_on_a_closed_database (0.38s)
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/web	1.560s
+=== RUN   TestACallWithAnOldTokenTimeDoesNotWaitForTheWriteLock
+    token_touch_test.go:142: node: Verify returned after 5.009373365s, want under 1s
+    token_touch_test.go:142: portal: Verify returned after 5.010243839s, want under 1s
+--- FAIL: TestACallWithAnOldTokenTimeDoesNotWaitForTheWriteLock (10.47s)
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	10.484s
+FAIL
+test rc=1

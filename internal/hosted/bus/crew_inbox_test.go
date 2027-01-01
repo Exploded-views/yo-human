@@ -59,8 +59,12 @@ func TestInboxHoldsRepliesInThreadsTheReaderWrote(t *testing.T) {
 func TestInboxReaderMustBeASessionOfTheCallersCrew(t *testing.T) {
 	e := newCrews(t)
 	e.send(t, crewTok, task("a", "aa-1", "b"))
-	for _, r := range []string{"x", "nobody", ""} {
+	for _, r := range []string{"x", "nobody"} {
 		wantCode(t, errOf(e.b.CrewInbox(context.Background(), crewTok, read(r))), bus.CodeForbidden)
+	}
+	// A crew token must name its reader: an empty one is invalid, not forbidden.
+	if be := errWithCode(t, errOf(e.b.CrewInbox(context.Background(), crewTok, read(""))), bus.CodeInvalid); be.What != "reader" {
+		t.Errorf("an empty reader: What = %q, want reader", be.What)
 	}
 	wantCode(t, errOf(e.b.CrewInbox(context.Background(), otherTok, read("b"))), bus.CodeForbidden)
 	wantCode(t, errOf(e.b.CrewInbox(context.Background(), duet, read("b"))), bus.CodeForbidden)
@@ -155,6 +159,24 @@ func TestInboxAckAndSinceMustBeSane(t *testing.T) {
 	e.crewInbox(t, crewTok, q) // the newest seq of the crew is a valid ack
 	if got := e.crewInbox(t, crewTok, read("b")); len(got.Messages) != 0 {
 		t.Errorf("inbox after acking everything has %d", len(got.Messages))
+	}
+}
+
+func TestCrewInboxAckFromAnUnknownReaderIsRefused(t *testing.T) {
+	e := newCrews(t)
+	last := e.send(t, crewTok, task("a", "aa-1", "b")).Message.Seq
+	q := read("nobody")
+	plain := errWithCode(t, errOf(e.b.CrewInbox(context.Background(), crewTok, q)), bus.CodeForbidden)
+	q.Ack = &last
+	acking := errWithCode(t, errOf(e.b.CrewInbox(context.Background(), crewTok, q)), bus.CodeForbidden)
+	same(t, "What with an ack", acking.What, plain.What)
+	err := e.d.Tx(context.Background(), func(x bus.Tx) error {
+		cursor, err := x.CrewCursor("crew", "nobody", bus.LaneDirect)
+		same(t, "the cursor stored for the unknown reader", cursor, int64(0))
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 

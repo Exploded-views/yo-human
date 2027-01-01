@@ -79,6 +79,7 @@ func (s *service) run(ctx context.Context, req *mcp.CallToolRequest, tool string
 	}
 	ctx, cancel := context.WithTimeout(ctx, s.cfg.ToolDeadline+wait)
 	defer cancel()
+	ctx, watch := bus.WatchLock(ctx)
 	done := make(chan outcome, 1)
 	go func() {
 		defer func() {
@@ -92,22 +93,24 @@ func (s *service) run(ctx context.Context, req *mcp.CallToolRequest, tool string
 	select {
 	case o := <-done:
 		if o.err != nil {
-			return s.fail(tool, o.err), nil, nil
+			return s.fail(tool, o.err, watch), nil, nil
 		}
 		return nil, o.out, nil
 	case <-ctx.Done():
-		return s.fail(tool, errDeadline), nil, nil
+		return s.fail(tool, errDeadline, watch), nil, nil
 	}
 }
 
-func (s *service) fail(tool string, err error) *mcp.CallToolResult {
+// fail is err as the caller's result. An internal error is logged with its cause and with whether
+// the call was still waiting for the write lock.
+func (s *service) fail(tool string, err error, watch *bus.LockWatch) *mcp.CallToolResult {
 	e := asBusError(err)
 	if e.Code == bus.CodeInternal && s.cfg.Log != nil {
 		cause := e.Cause()
 		if cause == nil {
 			cause = err
 		}
-		s.cfg.Log.Error("tool failed", slog.String("tool", tool), slog.Any("cause", cause))
+		s.cfg.Log.Error("tool failed", slog.String("tool", tool), slog.Any("cause", cause), slog.Bool("waiting_for_lock", watch.Waiting()))
 	}
 	return errorResult(e)
 }

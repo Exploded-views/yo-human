@@ -164,6 +164,8 @@ func TestCrewStoreFailureIsInternalAndRollsBack(t *testing.T) {
 		{"short: fold, state", "CrewSetState", 1, sendOp(ack), true},
 		{"inbox: reader", "Registered", 1, inbox(read("b")), false},
 		{"inbox: cursor", "CrewCursor", 1, inbox(read("b")), false},
+		{"inbox with an ack: reader", "Registered", 1, inbox(bus.InboxQuery{Reader: "b", Ack: &acked}), false},
+		{"inbox with an ack: cursor", "CrewCursor", 1, inbox(bus.InboxQuery{Reader: "b", Ack: &acked}), false},
 		{"inbox: ack bound", "CrewLastSeq", 1, inbox(bus.InboxQuery{Reader: "b", Ack: &acked}), false},
 		{"inbox: ack store", "CrewSetCursor", 1, inbox(bus.InboxQuery{Reader: "b", Ack: &acked}), false},
 		{"inbox: read", "CrewInbox", 1, inbox(read("b")), false},

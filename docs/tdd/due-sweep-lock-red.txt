@@ -1,0 +1,47 @@
+2026-12-25T09:47:07Z
+7d02f24
+=== RUN   TestASweepWithNothingToSendDoesNotWaitForTheWriteLock
+=== RUN   TestASweepWithNothingToSendDoesNotWaitForTheWriteLock/no_overdue_line
+=== PAUSE TestASweepWithNothingToSendDoesNotWaitForTheWriteLock/no_overdue_line
+=== RUN   TestASweepWithNothingToSendDoesNotWaitForTheWriteLock/an_answered_line_that_is_still_open
+=== PAUSE TestASweepWithNothingToSendDoesNotWaitForTheWriteLock/an_answered_line_that_is_still_open
+=== RUN   TestASweepWithNothingToSendDoesNotWaitForTheWriteLock/a_line_whose_nudges_were_all_sent
+=== PAUSE TestASweepWithNothingToSendDoesNotWaitForTheWriteLock/a_line_whose_nudges_were_all_sent
+=== RUN   TestASweepWithNothingToSendDoesNotWaitForTheWriteLock/a_line_to_a_lead_whose_nudges_were_all_sent
+=== PAUSE TestASweepWithNothingToSendDoesNotWaitForTheWriteLock/a_line_to_a_lead_whose_nudges_were_all_sent
+=== CONT  TestASweepWithNothingToSendDoesNotWaitForTheWriteLock/no_overdue_line
+=== CONT  TestASweepWithNothingToSendDoesNotWaitForTheWriteLock/a_line_whose_nudges_were_all_sent
+=== NAME  TestASweepWithNothingToSendDoesNotWaitForTheWriteLock/no_overdue_line
+    crew_due_lock_test.go:60: with the write lock held: internal: the bus (valid: a retry) (cause: db: begin: context deadline exceeded)
+=== CONT  TestASweepWithNothingToSendDoesNotWaitForTheWriteLock/a_line_to_a_lead_whose_nudges_were_all_sent
+=== NAME  TestASweepWithNothingToSendDoesNotWaitForTheWriteLock/a_line_whose_nudges_were_all_sent
+    crew_due_lock_test.go:60: with the write lock held: internal: the bus (valid: a retry) (cause: db: begin: context deadline exceeded)
+=== CONT  TestASweepWithNothingToSendDoesNotWaitForTheWriteLock/an_answered_line_that_is_still_open
+=== NAME  TestASweepWithNothingToSendDoesNotWaitForTheWriteLock/a_line_to_a_lead_whose_nudges_were_all_sent
+    crew_due_lock_test.go:60: with the write lock held: internal: the bus (valid: a retry) (cause: db: begin: context deadline exceeded)
+=== NAME  TestASweepWithNothingToSendDoesNotWaitForTheWriteLock/an_answered_line_that_is_still_open
+    crew_due_lock_test.go:60: with the write lock held: internal: the bus (valid: a retry) (cause: db: begin: context deadline exceeded)
+--- FAIL: TestASweepWithNothingToSendDoesNotWaitForTheWriteLock (0.00s)
+    --- FAIL: TestASweepWithNothingToSendDoesNotWaitForTheWriteLock/no_overdue_line (2.60s)
+    --- FAIL: TestASweepWithNothingToSendDoesNotWaitForTheWriteLock/a_line_whose_nudges_were_all_sent (2.67s)
+    --- FAIL: TestASweepWithNothingToSendDoesNotWaitForTheWriteLock/a_line_to_a_lead_whose_nudges_were_all_sent (2.38s)
+    --- FAIL: TestASweepWithNothingToSendDoesNotWaitForTheWriteLock/an_answered_line_that_is_still_open (2.40s)
+=== RUN   TestASweepWithANudgeToSendNeedsTheWriteLock
+--- PASS: TestASweepWithANudgeToSendNeedsTheWriteLock (0.54s)
+=== RUN   TestASweepSendsOnlyTheNudgeThatIsStillOwed
+--- PASS: TestASweepSendsOnlyTheNudgeThatIsStillOwed (0.31s)
+=== RUN   TestASweepDecidesUnderTheWriteLock
+    crew_due_lock_test.go:126: the sweep made no Read, so nothing happened between its first look and its transaction
+--- FAIL: TestASweepDecidesUnderTheWriteLock (0.27s)
+=== RUN   TestALineThatFallsDueAfterTheFirstLookIsNotLost
+=== RUN   TestALineThatFallsDueAfterTheFirstLookIsNotLost/nothing_else_is_owed
+    crew_due_lock_test.go:151: the sweep made no Read, so nothing happened between its first look and its transaction
+=== RUN   TestALineThatFallsDueAfterTheFirstLookIsNotLost/another_line_is_owed
+    crew_due_lock_test.go:164: the sweep made no Read, so nothing happened between its first look and its transaction
+--- FAIL: TestALineThatFallsDueAfterTheFirstLookIsNotLost (0.51s)
+    --- FAIL: TestALineThatFallsDueAfterTheFirstLookIsNotLost/nothing_else_is_owed (0.21s)
+    --- FAIL: TestALineThatFallsDueAfterTheFirstLookIsNotLost/another_line_is_owed (0.30s)
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	6.703s
+FAIL
+test rc=1

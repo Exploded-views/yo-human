@@ -53,6 +53,13 @@ type Config struct {
 	DuetReplyPush bool
 	// CrewTools: the node server carries the crew message tools (YH_CREW_TOOLS). Off by default.
 	CrewTools bool
+	// CrewSessionTokens: send, inbox and thread refuse a crew token (YH_CREW_SESSION_TOKENS, optional|required;
+	// default optional, so false).
+	CrewSessionTokens bool
+	// DueNudge: the bus nudges the sessions waiting on an overdue task or ask (YH_DUE_NUDGE), after
+	// DueNudgeGrace (YH_DUE_NUDGE_GRACE). Off by default; it needs CrewTools.
+	DueNudge      bool
+	DueNudgeGrace time.Duration
 }
 
 // The ceilings the plan puts on three durations.
@@ -72,7 +79,7 @@ var severities = []string{"low", "normal", "high", "critical"}
 func LoadConfig(env func(string) string) (Config, error) {
 	l := &loader{env: env}
 	c := Config{
-		DBPath:             dbPath(env, ""),
+		DBPath:             l.databasePath(),
 		PublicURL:          l.origin("YH_PUBLIC_URL", l.required("YH_PUBLIC_URL")),
 		OwnerGitHubID:      l.ownerID(),
 		GitHubClientID:     l.required("YH_GITHUB_CLIENT_ID"),
@@ -99,8 +106,10 @@ func LoadConfig(env func(string) string) (Config, error) {
 		DeskTTL:            l.dur("YH_DESK_TTL", "15m", maxDeskTTL),
 		DuetReplyPush:      l.oneOf("YH_DUET_REPLY_PUSH", "on", "on", "off") == "on",
 		CrewTools:          l.oneOf("YH_CREW_TOOLS", "off", "off", "on") == "on",
+		CrewSessionTokens:  l.oneOf("YH_CREW_SESSION_TOKENS", "optional", "optional", "required") == "required",
 	}
 	c.WalledSwarms = l.walled()
+	c.DueNudge, c.DueNudgeGrace = l.dueNudge(c.CrewTools)
 	c.ListenMCP, c.ListenApprove = l.listeners()
 	l.distinctHosts(c.PublicURL, c.ApproveOrigin)
 	l.rpIDMatches(c.WebAuthnRPID, c.ApproveOrigin)
@@ -147,6 +156,9 @@ func (l *loader) ownerID() int64 {
 
 func (l *loader) oneOf(name, def string, allowed ...string) string {
 	v := l.str(name, def)
+	if v == emptySetting {
+		l.fail(name, "is set but empty: write "+strings.Join(allowed, " or ")+", or leave the setting out")
+	}
 	if !slices.Contains(allowed, v) {
 		l.fail(name, "must be one of "+strings.Join(allowed, ", "))
 	}
@@ -254,6 +266,10 @@ func browserOrigin(s string) bool {
 }
 
 func (l *loader) walled() []string {
+	if namesNobody(l.env("YH_WALLED_SWARMS")) {
+		l.fail("YH_WALLED_SWARMS", "names no crew: write the walled crews, or leave the setting out when no crew is to be walled")
+		return nil
+	}
 	names := l.list("YH_WALLED_SWARMS", "")
 	for _, n := range names {
 		if !bus.ValidSwarm(n) {
@@ -331,7 +347,8 @@ func isOrigin(raw string) bool {
 
 // listeners reads the two listen addresses. The MCP one must be a literal loopback IP and a
 // port, because the tunnel connector reaches it from the same machine; the approval one is a
-// port, with or without an IP. They must not share a port.
+// port, with or without an IP, and defaults to loopback (127.0.0.1:8082): a deployment behind a
+// proxy sets it to the address the proxy reaches. They must not share a port.
 func (l *loader) listeners() (mcp, approve string) {
 	mcp = l.str("YH_LISTEN_MCP", "127.0.0.1:8081")
 	ap, err := netip.ParseAddrPort(mcp)
@@ -339,7 +356,7 @@ func (l *loader) listeners() (mcp, approve string) {
 	if err != nil || ap.Port() == 0 || !a.IsLoopback() || a.Is4In6() || a.Zone() != "" {
 		l.fail("YH_LISTEN_MCP", "must be a literal loopback IP address and a port, such as 127.0.0.1:8081")
 	}
-	approve = l.str("YH_LISTEN_APPROVE", ":8080")
+	approve = l.str("YH_LISTEN_APPROVE", "127.0.0.1:8082")
 	port, ok := listenPort(approve)
 	if !ok {
 		l.fail("YH_LISTEN_APPROVE", "must be a port, optionally after a literal IP address")
@@ -368,15 +385,4 @@ func (l *loader) distinctHosts(public, approve string) {
 	if l.err == nil && hostname.Normalise(pu.Host) == hostname.Normalise(au.Host) {
 		l.fail("YH_PUBLIC_URL", "and YH_APPROVE_ORIGIN must be on different hosts")
 	}
-}
-
-// dbPath is the database path: the --db flag, else YH_DB_PATH, else /data/bus.db.
-func dbPath(env func(string) string, flagValue string) string {
-	if flagValue != "" {
-		return flagValue
-	}
-	if v := env("YH_DB_PATH"); v != "" {
-		return v
-	}
-	return "/data/bus.db"
 }

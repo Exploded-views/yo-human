@@ -121,6 +121,10 @@ func (f failingOutbox) Tx(ctx context.Context, fn func(bus.Tx) error) error {
 	return f.Store.Tx(ctx, func(x bus.Tx) error { return fn(failingOutboxTx{x}) })
 }
 
+func (f failingOutbox) Read(ctx context.Context, fn func(bus.Reader) error) error {
+	return f.Tx(ctx, func(x bus.Tx) error { return fn(x) })
+}
+
 func (failingOutboxTx) InsertOutbox(bus.OutboxRow) (int64, error) { return 0, errOutbox }
 
 func TestOutboxRowIsInTheSameTransactionAsThePost(t *testing.T) {
