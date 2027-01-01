@@ -120,6 +120,10 @@ func (s blockingStore) Tx(context.Context, func(bus.Tx) error) error {
 	return nil
 }
 
+func (s blockingStore) Read(ctx context.Context, _ func(bus.Reader) error) error {
+	return s.Tx(ctx, nil)
+}
+
 func TestDeadlineBoundsToolCall(t *testing.T) {
 	release := make(chan struct{})
 	const deadline = 300 * time.Millisecond

@@ -37,13 +37,22 @@ func contentOf(m CrewMessage) content {
 // sameContent reports whether a and b say the same thing.
 func sameContent(a, b CrewMessage) bool { return contentOf(a) == contentOf(b) }
 
+// inert reports whether s can move nothing: root's state is final, or a proven writer relays
+// another's word.
+func inert(root, s CrewMessage) bool {
+	final := root.State == StateRootDone || root.State == StateRootRevoked
+	return final || (s.WriterVerified && s.By != s.Writer)
+}
+
 // nextState is the derived state of root after the short message s, which names root's current rev
 // (design 8, PROTOCOL 5.1a). ack, nack and blocked count only from the root's to (each moves open
 // to acked), and a done only from the to: the attribution is by, never the writer alone. The
 // sender closes it only with a revoke, or with a higher rev (which is a new row), and a sender who
-// is also the to closes it as the to. done and revoked are final.
+// is also the to closes it as the to. done and revoked are final. With a proven writer (a session
+// token) only the session's own word counts: a relayed one is stored and shown (via marks it) and
+// changes nothing. With a crew token by decides.
 func nextState(root, s CrewMessage) RootState {
-	if root.State == StateRootDone || root.State == StateRootRevoked {
+	if inert(root, s) {
 		return root.State
 	}
 	switch s.Kind {

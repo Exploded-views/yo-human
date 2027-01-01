@@ -1,0 +1,362 @@
+== baseline: the same tests without a mutant
+$ go test -count=1 -run '^(TestARelayedWordFromAProvenWriterChangesNoState|TestInboxSessionTokenOwnLaneOnly|TestSendSessionTokenOtherWriterForbidden|TestStateIsAttributedToByNotWriter|TestTheOwnersWordStillCountsAfterAForgery)$' ./internal/hosted/bus
+ok  	github.com/Exploded-views/yo-human/internal/hosted/bus	0.351s
+exit=0
+
+$ go test -count=1 -run '^(TestVerifySessionTokenMovedCrewIsInvalid)$' ./internal/hosted/auth
+ok  	github.com/Exploded-views/yo-human/internal/hosted/auth	0.008s
+exit=0
+
+$ go test -count=1 -run '^(TestAnUpgradeKilledHalfWayStartsAgain|TestNewIsFalseForAnUpgrade|TestNewIsTrueForAnEmptyFile|TestNewIsTrueForOneOfTwoOpensAtOnce|TestNewIsTrueOnlyForTheFirstOpen|TestRegisteringARemovedSessionAgainRevokesItsOldToken|TestRotateSessionNodeFailedInsertKeepsTheOldToken|TestRotateSessionNodeUnregisteredChangesNothing)$' ./internal/hosted/db
+ok  	github.com/Exploded-views/yo-human/internal/hosted/db	0.262s
+exit=0
+
+$ go test -count=1 -run '^(TestACreatingCommandSaysItMadeADatabaseOfAnEmptyFile|TestAGivenDatabaseFlagDoesNotUseTheEmptySetting|TestAPaddedDatabaseFlagIsRefused|TestAPathThatMerelyHoldsABlankOrAQuoteWorks|TestServeRefusesAPaddedDatabasePathSetting|TestServeSaysItMadeADatabaseOfAnEmptyFile|TestTokenCreateSessionMissingDatabaseIsRefusedLikeRotate)$' ./internal/hosted/app
+ok  	github.com/Exploded-views/yo-human/internal/hosted/app	0.125s
+exit=0
+
+$ go test -count=1 -run '^(TestCallSendNamingAWriterGetsNoFlagAdvice|TestCallSendRefusedForWantOfASessionTokenSaysSo|TestSessionHintOnlyWhenNoSessionNamed|TestSessionTokenIsAdvisedOnce)$' ./internal/cli
+ok  	github.com/Exploded-views/yo-human/internal/cli	0.022s
+exit=0
+
+$ go test -count=1 -run '^(TestTheProgramRefusesAnEmptyStrictSetting)$' ./cmd/yo-human-hosted
+ok  	github.com/Exploded-views/yo-human/cmd/yo-human-hosted	0.020s
+exit=0
+
+== N1 a word relayed by a proven writer counts again: killed
+internal/hosted/bus/crew_rules.go
+- (s.WriterVerified && s.By != s.Writer)
++ (s.WriterVerified && false)
+$ go test -count=1 -run '^(TestARelayedWordFromAProvenWriterChangesNoState|TestTheOwnersWordStillCountsAfterAForgery)$' ./internal/hosted/bus
+--- FAIL: TestARelayedWordFromAProvenWriterChangesNoState (0.21s)
+    --- FAIL: TestARelayedWordFromAProvenWriterChangesNoState/optional/done (0.03s)
+        crew_relay_test.go:89: state = done, root.State = done, want open
+    --- FAIL: TestARelayedWordFromAProvenWriterChangesNoState/optional/ack (0.02s)
+        crew_relay_test.go:89: state = acked, root.State = acked, want open
+    --- FAIL: TestARelayedWordFromAProvenWriterChangesNoState/optional/nack (0.02s)
+        crew_relay_test.go:89: state = acked, root.State = acked, want open
+    --- FAIL: TestARelayedWordFromAProvenWriterChangesNoState/optional/blocked (0.02s)
+        crew_relay_test.go:89: state = acked, root.State = acked, want open
+    --- FAIL: TestARelayedWordFromAProvenWriterChangesNoState/optional/revoke (0.02s)
+        crew_relay_test.go:89: state = revoked, root.State = revoked, want open
+    --- FAIL: TestARelayedWordFromAProvenWriterChangesNoState/required/done (0.02s)
+        crew_relay_test.go:89: state = done, root.State = done, want open
+    --- FAIL: TestARelayedWordFromAProvenWriterChangesNoState/required/ack (0.02s)
+        crew_relay_test.go:89: state = acked, root.State = acked, want open
+    --- FAIL: TestARelayedWordFromAProvenWriterChangesNoState/required/nack (0.02s)
+        crew_relay_test.go:89: state = acked, root.State = acked, want open
+    --- FAIL: TestARelayedWordFromAProvenWriterChangesNoState/required/blocked (0.02s)
+        crew_relay_test.go:89: state = acked, root.State = acked, want open
+    --- FAIL: TestARelayedWordFromAProvenWriterChangesNoState/required/revoke (0.02s)
+        crew_relay_test.go:89: state = revoked, root.State = revoked, want open
+--- FAIL: TestTheOwnersWordStillCountsAfterAForgery (0.08s)
+    --- FAIL: TestTheOwnersWordStillCountsAfterAForgery/optional (0.04s)
+        crew_relay_test.go:114: after a forged done: done, want open
+        crew_relay_test.go:115: after a forged revoke: revoked, want open
+    --- FAIL: TestTheOwnersWordStillCountsAfterAForgery/required (0.04s)
+        crew_relay_test.go:114: after a forged done: done, want open
+        crew_relay_test.go:115: after a forged revoke: revoked, want open
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.316s
+FAIL
+exit=1
+
+== N2 a word relayed with a crew token no longer counts: killed
+internal/hosted/bus/crew_rules.go
+- (s.WriterVerified && s.By != s.Writer)
++ (s.By != s.Writer)
+$ go test -count=1 -run '^(TestStateIsAttributedToByNotWriter)$' ./internal/hosted/bus
+--- FAIL: TestStateIsAttributedToByNotWriter (0.04s)
+    crew_state_test.go:138: a done by=b via=c: open, want done (it counts as b's)
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.049s
+FAIL
+exit=1
+
+== N3 a session token may name another writer: killed
+internal/hosted/bus/crew_send.go
+- if name != "" && name != p.Session {
++ if name == "?" && name != p.Session {
+$ go test -count=1 -run '^(TestSendSessionTokenOtherWriterForbidden|TestInboxSessionTokenOwnLaneOnly)$' ./internal/hosted/bus
+--- FAIL: TestSendSessionTokenOtherWriterForbidden (0.02s)
+    crew_session_test.go:55: code = prefix_not_writer (id), want forbidden
+--- FAIL: TestInboxSessionTokenOwnLaneOnly (0.02s)
+    crew_session_test.go:110: err = <nil> (<nil>), want a *bus.Error with code forbidden
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/bus	0.046s
+FAIL
+exit=1
+
+== N5 rotate does not mind a missing registry row: killed
+internal/hosted/db/tokens.go
+- if !found {
+- 		return "", fmt.Errorf("db: rotate session token: %w: %w"
++ if !found && session == "?" {
++ 		return "", fmt.Errorf("db: rotate session token: %w: %w"
+$ go test -count=1 -run '^(TestRotateSessionNodeUnregisteredChangesNothing)$' ./internal/hosted/db
+--- FAIL: TestRotateSessionNodeUnregisteredChangesNothing (0.02s)
+    session_rotate_test.go:42: a rotate for an unregistered session: db: rotate session token: constraint failed: CHECK constraint failed: (kind = 'node' AND swarm <> '') OR (kind IN ('desk-starter', 'duet-portal') AND swarm = '') (275), want bus.ErrNotFound
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	0.033s
+FAIL
+exit=1
+
+== N6 a rotate that fails keeps its revocation: killed
+internal/hosted/db/tokens.go
+- revoked, err = rotateIn(ctx, tx, session, shown, hash, at)
+- 	if err != nil {
+- 		_ = tx.Rollback()
++ revoked, err = rotateIn(ctx, tx, session, shown, hash, at)
++ 	if err != nil {
++ 		_ = tx.Commit()
+$ go test -count=1 -run '^(TestRotateSessionNodeFailedInsertKeepsTheOldToken)$' ./internal/hosted/db
+--- FAIL: TestRotateSessionNodeFailedInsertKeepsTheOldToken (0.02s)
+    session_rotate_test.go:68: hash-old: row = {Name:s1 Swarm:c1 Created:2026-10-28 09:30:15.123456 +0000 UTC LastUsed:0001-01-01 00:00:00 +0000 UTC Revoked:2026-10-28 10:30:15.123456 +0000 UTC Session:s1} ok=true err=<nil>, want it live
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	0.028s
+FAIL
+exit=1
+
+== N7 registering again leaves the old token live: killed
+internal/hosted/db/registry.go
+- WHERE session = ? AND kind = 'node' AND revoked = ''`,
++ WHERE session = ? AND kind = 'none' AND revoked = ''`,
+$ go test -count=1 -run '^(TestRegisteringARemovedSessionAgainRevokesItsOldToken)$' ./internal/hosted/db
+--- FAIL: TestRegisteringARemovedSessionAgainRevokesItsOldToken (0.02s)
+    session_rotate_test.go:78: the old row = {Name:s1 Swarm:c1 Created:2026-10-28 09:30:15.123456 +0000 UTC LastUsed:0001-01-01 00:00:00 +0000 UTC Revoked:0001-01-01 00:00:00 +0000 UTC Session:s1} ok=true err=<nil>, want it revoked
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	0.031s
+FAIL
+exit=1
+
+== N8 token create --session makes a database: killed
+internal/hosted/app/token_cmd.go
+- true, func(d *db.DB) error {
+- 		token, hash, _ := auth.Mint(auth.PrefixNode) // a fixed, valid prefix: Mint cannot fail
+- 		err := d.InsertSessionNode(
++ false, func(d *db.DB) error {
++ 		token, hash, _ := auth.Mint(auth.PrefixNode) // a fixed, valid prefix: Mint cannot fail
++ 		err := d.InsertSessionNode(
+$ go test -count=1 -run '^(TestTokenCreateSessionMissingDatabaseIsRefusedLikeRotate)$' ./internal/hosted/app
+--- FAIL: TestTokenCreateSessionMissingDatabaseIsRefusedLikeRotate (0.02s)
+    token_session_db_test.go:40: create err="yo-human-hosted: token create: no database was there: made a new, empty one\nyo-human-hosted: session s1 is not registered: register it first with registry set\n" rotate err="yo-human-hosted: no database at the configured path (or it cannot be read); noth
+    token_session_db_test.go:43: stat of the database's directory: <nil>, want nothing created
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.028s
+FAIL
+exit=1
+
+== N9 call send is told about flags it does not have: killed
+internal/cli/hostedbus.go
+- if flags && be.Code == "forbidden"
++ if be.Code == "forbidden"
+$ go test -count=1 -run '^(TestCallSendNamingAWriterGetsNoFlagAdvice)$' ./internal/cli
+--- FAIL: TestCallSendNamingAWriterGetsNoFlagAdvice (0.00s)
+    hostedcrew_session_test.go:140: stderr = "error: bus forbidden: writer\nvalid: a session name\nfix: what to do; if your token is a session token, it already names its session: drop --as and unset YH_BUS_SESSION\n", must not contain "--as"
+    hostedcrew_session_test.go:140: stderr = "error: bus forbidden: writer\nvalid: a session name\nfix: what to do; if your token is a session token, it already names its session: drop --as and unset YH_BUS_SESSION\n", must not contain "YH_BUS_SESSION"
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/cli	0.012s
+FAIL
+exit=1
+
+== N10 the session token is advised twice: killed
+internal/cli/hostedbus.go
+-  && !strings.Contains(be.Fix, "token create --session"):
++  && !strings.Contains(be.Fix, "?"):
+$ go test -count=1 -run '^(TestSessionTokenIsAdvisedOnce)$' ./internal/cli
+--- FAIL: TestSessionTokenIsAdvisedOnce (0.00s)
+    hostedcrew_session_test.go:157: stderr "error: bus forbidden: token\nvalid: a session token\nfix: use a session token instead of the crew's shared one; whoever runs the bus mints it: token create --session <name>; use a session token (token create --session <name>)\n", want the fix to name the s
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/cli	0.016s
+FAIL
+exit=1
+
+== M7 call send gets no hint about session tokens: killed
+internal/cli/hostedbus.go
+- case be.Code == "forbidden" && be.What == "token"
++ case flags && be.Code == "forbidden" && be.What == "token"
+$ go test -count=1 -run '^(TestCallSendRefusedForWantOfASessionTokenSaysSo)$' ./internal/cli
+--- FAIL: TestCallSendRefusedForWantOfASessionTokenSaysSo (0.00s)
+    hostedcrew_session_test.go:165: stderr = "error: bus forbidden: token\nvalid: a session name\nfix: what to do\n", want it to contain "use a session token"
+    hostedcrew_session_test.go:165: stderr = "error: bus forbidden: token\nvalid: a session name\nfix: what to do\n", want it to contain "token create --session"
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/cli	0.014s
+FAIL
+exit=1
+
+== M8 call send gets the hint about --as: killed
+internal/cli/hostedbus.go
+- be.What == field && flags:
++ be.What == field:
+$ go test -count=1 -run '^(TestSessionHintOnlyWhenNoSessionNamed)$' ./internal/cli
+--- FAIL: TestSessionHintOnlyWhenNoSessionNamed (0.01s)
+    hostedcrew_session_test.go:109: call verb, invalid writer: stderr "error: bus invalid: writer\nvalid: a session name\nfix: what to do; no session was named: pass --as <session> or export YH_BUS_SESSION, or use a session token\n" carries the session hint, want none
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/cli	0.023s
+FAIL
+exit=1
+
+== K1 an upgrade that starts again after a kill calls old messages proven: killed
+internal/hosted/db/migrations/0009_session_tokens.sql
+- TEXT NOT NULL DEFAULT 'claimed'
++ TEXT NOT NULL DEFAULT 'token'
+$ go test -count=1 -run '^(TestAnUpgradeKilledHalfWayStartsAgain)$' ./internal/hosted/db
+--- FAIL: TestAnUpgradeKilledHalfWayStartsAgain (0.08s)
+    upgrade_crew_test.go:297: rows not marked claimed = 4, want 0
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	0.085s
+FAIL
+exit=1
+
+== U1 an upgrade counts as a new database: killed
+internal/hosted/db/migrate.go
+- return have == 0, nil
++ return have >= 0, nil
+$ go test -count=1 -run '^(TestNewIsFalseForAnUpgrade)$' ./internal/hosted/db
+--- FAIL: TestNewIsFalseForAnUpgrade (0.06s)
+    new_database_test.go:57: the open that upgraded an older schema: New() = true, want false
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	0.067s
+FAIL
+exit=1
+
+== U2 no open counts as a new database: killed
+internal/hosted/db/migrate.go
+- return have == 0, nil
++ return have < 0, nil
+$ go test -count=1 -run '^(TestNewIsTrueOnlyForTheFirstOpen|TestNewIsTrueForAnEmptyFile|TestNewIsTrueForOneOfTwoOpensAtOnce)$' ./internal/hosted/db
+--- FAIL: TestNewIsTrueOnlyForTheFirstOpen (0.02s)
+    new_database_test.go:38: the open of a missing file: New() = false, want true
+--- FAIL: TestNewIsTrueForAnEmptyFile (0.02s)
+    new_database_test.go:51: the open of a zero-byte file: New() = false, want true
+--- FAIL: TestNewIsTrueForOneOfTwoOpensAtOnce (0.03s)
+    new_database_test.go:104: 0 of two opens say New, want 1
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/db	0.074s
+FAIL
+exit=1
+
+== U3 a new database is made in silence: killed
+internal/hosted/app/admin.go
+- if err == nil && d.New() {
++ if err == nil && d.New() && path == "" {
+$ go test -count=1 -run '^(TestACreatingCommandSaysItMadeADatabaseOfAnEmptyFile|TestServeSaysItMadeADatabaseOfAnEmptyFile)$' ./internal/hosted/app
+--- FAIL: TestACreatingCommandSaysItMadeADatabaseOfAnEmptyFile (0.02s)
+    new_database_test.go:33: on an empty file: exit 0, stderr "", want exit 0 and the one line
+--- FAIL: TestServeSaysItMadeADatabaseOfAnEmptyFile (0.03s)
+    new_database_test.go:50: start 1: stderr "yo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" says it made a database 0 times, want 1
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.060s
+FAIL
+exit=1
+
+== U4 only one kind of quote is seen: killed
+internal/hosted/app/env.go
+- (p[0] == '"' || p[0] == '\'')
++ (p[0] == '"')
+$ go test -count=1 -run '^(TestAPaddedDatabaseFlagIsRefused|TestServeRefusesAPaddedDatabasePathSetting)$' ./internal/hosted/app
+--- FAIL: TestServeRefusesAPaddedDatabasePathSetting (0.03s)
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"'zq7.db'" (0.02s)
+        padded_path_test.go:52: exit 0 after 1 Serve calls, want exit 78 and no call
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "YH_DB_PATH"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "quotes"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "take"
+        padded_path_test.go:55: the working folder holds 1 files, err <nil>, want none
+--- FAIL: TestAPaddedDatabaseFlagIsRefused (0.02s)
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"'zq7.db'" (0.02s)
+        padded_path_test.go:83: exit 0, 57 bytes of stdout, want exit 64 and none
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "--db"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "quotes"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "take"
+        padded_path_test.go:86: the working folder holds 1 files, err <nil>, want none
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.064s
+FAIL
+exit=1
+
+== U5 only a blank and a tab count as white space at an end: killed
+internal/hosted/app/env.go
+- if strings.TrimSpace(p) != p {
++ if strings.Trim(p, " \t") != p {
+$ go test -count=1 -run '^(TestAPaddedDatabaseFlagIsRefused|TestServeRefusesAPaddedDatabasePathSetting)$' ./internal/hosted/app
+--- FAIL: TestServeRefusesAPaddedDatabasePathSetting (0.10s)
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"zq7.db\n" (0.03s)
+        padded_path_test.go:52: exit 0 after 1 Serve calls, want exit 78 and no call
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "YH_DB_PATH"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "white space"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "take"
+        padded_path_test.go:55: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"zq7.db\r\n" (0.02s)
+        padded_path_test.go:52: exit 0 after 1 Serve calls, want exit 78 and no call
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "YH_DB_PATH"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "white space"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "take"
+        padded_path_test.go:55: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"\u00a0zq7.db" (0.02s)
+        padded_path_test.go:52: exit 0 after 1 Serve calls, want exit 78 and no call
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "YH_DB_PATH"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "white space"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "take"
+        padded_path_test.go:55: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestServeRefusesAPaddedDatabasePathSetting/"zq7.db\u3000" (0.02s)
+        padded_path_test.go:52: exit 0 after 1 Serve calls, want exit 78 and no call
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "YH_DB_PATH"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "white space"
+        padded_path_test.go:54: "yo-human-hosted: serve: no database was there: made a new, empty one\nyo-human-hosted: serve: walled crews: 0\nyo-human-hosted: serve: YH_BARK_URL is not set: no push will be sent\n" does not say "take"
+        padded_path_test.go:55: the working folder holds 1 files, err <nil>, want none
+--- FAIL: TestAPaddedDatabaseFlagIsRefused (0.06s)
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"zq7.db\n" (0.02s)
+        padded_path_test.go:83: exit 0, 57 bytes of stdout, want exit 64 and none
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "--db"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "white space"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "take"
+        padded_path_test.go:86: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"zq7.db\r\n" (0.01s)
+        padded_path_test.go:83: exit 0, 57 bytes of stdout, want exit 64 and none
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "--db"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "white space"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "take"
+        padded_path_test.go:86: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"\u00a0zq7.db" (0.01s)
+        padded_path_test.go:83: exit 0, 57 bytes of stdout, want exit 64 and none
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "--db"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "white space"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "take"
+        padded_path_test.go:86: the working folder holds 1 files, err <nil>, want none
+    --- FAIL: TestAPaddedDatabaseFlagIsRefused/"zq7.db\u3000" (0.01s)
+        padded_path_test.go:83: exit 0, 57 bytes of stdout, want exit 64 and none
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "--db"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "white space"
+        padded_path_test.go:85: "yo-human-hosted: token create: no database was there: made a new, empty one\n" does not say "take"
+        padded_path_test.go:86: the working folder holds 1 files, err <nil>, want none
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.177s
+FAIL
+exit=1
+
+== U7 a bad setting stops a command that has its own --db: killed
+internal/hosted/app/admin.go
+- given == "" && why != ""
++ why != ""
+$ go test -count=1 -run '^(TestAGivenDatabaseFlagDoesNotUseTheEmptySetting)$' ./internal/hosted/app
+--- FAIL: TestAGivenDatabaseFlagDoesNotUseTheEmptySetting (0.00s)
+    empty_setting_test.go:165: ["token" "create"]: exit 78, stderr "yo-human-hosted: token create: YH_DB_PATH: is set but empty: write a path, or leave the setting out for /data/bus.db\n", want exit 0
+    empty_setting_test.go:165: ["registry" "list"]: exit 78, stderr "yo-human-hosted: registry list: YH_DB_PATH: is set but empty: write a path, or leave the setting out for /data/bus.db\n", want exit 0
+    empty_setting_test.go:165: ["check" "--db"]: exit 78, stderr "yo-human-hosted: check: YH_DB_PATH: is set but empty: write a path, or leave the setting out for /data/bus.db\n", want exit 0
+FAIL
+FAIL	github.com/Exploded-views/yo-human/internal/hosted/app	0.011s
+FAIL
+exit=1
+
+== U8 the program reads its environment without the guard: killed
+cmd/yo-human-hosted/main.go
+- app.Main(os.Args[1:], 
++ app.Run(os.Args[1:], os.Getenv, 
+$ go test -count=1 -run '^(TestTheProgramRefusesAnEmptyStrictSetting)$' ./cmd/yo-human-hosted
+--- FAIL: TestTheProgramRefusesAnEmptyStrictSetting (0.01s)
+    main_test.go:47: err = exit status 78, stderr "yo-human-hosted: serve: YH_WALLED_SWARMS: must be comma-separated swarm names\n", want exit 78 naming YH_CREW_SESSION_TOKENS
+FAIL
+FAIL	github.com/Exploded-views/yo-human/cmd/yo-human-hosted	0.020s
+FAIL
+exit=1
+

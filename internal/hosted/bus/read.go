@@ -66,7 +66,7 @@ func (b *Bus) Inbox(ctx context.Context, p Principal, since int64) (Inbox, error
 		return Inbox{}, e
 	}
 	in := newInbox(since)
-	err := b.s.Tx(ctx, func(x Tx) error {
+	err := b.s.Read(ctx, func(x Reader) error {
 		var err error
 		if in.Delivery, err = x.DeliveryState(b.now()); err != nil {
 			return err
@@ -116,7 +116,7 @@ func (in *Inbox) addOpen(it Item) {
 	in.Next = max(in.Next, it.LastSeq)
 }
 
-func (in *Inbox) addThread(x Tx, it Item) error {
+func (in *Inbox) addThread(x Reader, it Item) error {
 	msgs, err := x.Messages(it.ID)
 	if err != nil {
 		return err
@@ -133,7 +133,7 @@ func (in *Inbox) addThread(x Tx, it Item) error {
 // may see it. An item the caller can't see and one that doesn't exist give the same error.
 func (b *Bus) Item(ctx context.Context, p Principal, id string) (ItemView, error) {
 	var v ItemView
-	err := b.s.Tx(ctx, func(x Tx) error {
+	err := b.s.Read(ctx, func(x Reader) error {
 		it, found, err := x.ItemByID(id)
 		if err != nil {
 			return err
@@ -188,7 +188,7 @@ func (b *Bus) Ack(ctx context.Context, p Principal, id string, seenSeq int64) er
 // interrupt lane. A collapsed nudge reports it.
 func (b *Bus) Waiting(ctx context.Context) (int, error) {
 	in := newInbox(0)
-	err := b.s.Tx(ctx, func(x Tx) error {
+	err := b.s.Read(ctx, func(x Reader) error {
 		open, err := x.ListInboxItems(0)
 		for _, it := range open {
 			in.addOpen(it)

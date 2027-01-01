@@ -23,6 +23,19 @@ type fakeStore struct {
 	portal   *bus.DuetPortal // the one portal row, live or revoked
 	touches  []string
 	err      error
+
+	sessions map[string]bus.Registered // the registry, by session; a test fills it
+	regErr   error                     // when set, RegisteredSession fails with it
+	regCalls int                       // how many times RegisteredSession was called
+}
+
+func (f *fakeStore) RegisteredSession(session string) (bus.Registered, bool, error) {
+	f.regCalls++
+	if f.regErr != nil {
+		return bus.Registered{}, false, f.regErr
+	}
+	r, ok := f.sessions[session]
+	return r, ok, nil
 }
 
 func (f *fakeStore) LiveDuetPortal() (bus.DuetPortal, bool, error) {
@@ -41,7 +54,7 @@ func (f *fakeStore) TouchDuetPortal(name string, at time.Time) error {
 }
 
 func newStore() *fakeStore {
-	return &fakeStore{nodes: map[string]bus.Node{}, starters: map[string]bus.Starter{}, desks: map[string]bus.Desk{}, access: map[string]bus.Access{}}
+	return &fakeStore{nodes: map[string]bus.Node{}, starters: map[string]bus.Starter{}, desks: map[string]bus.Desk{}, access: map[string]bus.Access{}, sessions: map[string]bus.Registered{}}
 }
 
 func (f *fakeStore) NodeByHash(h string) (bus.Node, bool, error) {

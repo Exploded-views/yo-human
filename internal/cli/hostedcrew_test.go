@@ -85,8 +85,6 @@ func TestHostedSendLeavesValidationToTheBus(t *testing.T) {
 func TestHostedSendRefusals(t *testing.T) {
 	b := newFakeBus(t, structured(`{"v":1}`))
 	s := crewSandbox(t, b)
-	s.do("", "send", "--hosted", "--kind", "info").fails(t, "no session", ExitUsage, "--as")
-	s.do("", "send", "--hosted", "--kind", "info").fails(t, "no session names the env", ExitUsage, "YH_BUS_SESSION")
 	s.do("", "send", "--hosted", "--as", "me", "--kind", "info", "--rev", "x").fails(t, "rev text", ExitUsage, "error: ")
 	s.do("", "send", "--hosted", "--as", "me", "--kind", "info", "--rev", "1.5").fails(t, "rev fraction", ExitUsage, "error: ")
 	s.do("", "send", "--hosted", "--as", "me", "--kind", "info", "extra").fails(t, "positional", ExitUsage, "takes no arguments")
@@ -123,7 +121,6 @@ func TestHostedInboxMapsEveryFlag(t *testing.T) {
 func TestHostedInboxRefusals(t *testing.T) {
 	b := newFakeBus(t, structured(`{"v":1}`))
 	s := crewSandbox(t, b)
-	s.do("", "inbox", "--hosted").fails(t, "no session", ExitUsage, "YH_BUS_SESSION")
 	for _, bad := range [][]string{{"--wait", "26"}, {"--wait", "-1"}, {"--wait", "x"}, {"--since", "x"}, {"--ack", "x"}} {
 		s.do("", append([]string{"inbox", "--hosted", "--as", "me"}, bad...)...).fails(t, strings.Join(bad, " "), ExitUsage, "error: ")
 	}

@@ -27,6 +27,10 @@ func (f *faultStore) Tx(ctx context.Context, fn func(bus.Tx) error) error {
 	return f.Store.Tx(ctx, func(x bus.Tx) error { return fn(faultTx{x, f}) })
 }
 
+func (f *faultStore) Read(ctx context.Context, fn func(bus.Reader) error) error {
+	return f.Tx(ctx, func(x bus.Tx) error { return fn(x) })
+}
+
 type faultTx struct {
 	bus.Tx
 	f *faultStore

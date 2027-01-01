@@ -15,7 +15,7 @@ func (b *Bus) Threads(ctx context.Context, p Principal, id, scope string) ([]Cre
 		return nil, e
 	}
 	var out []CrewThread
-	err := b.s.Tx(ctx, func(x Tx) (err error) {
+	err := b.s.Read(ctx, func(x Reader) (err error) {
 		out, err = threads(x, p.Swarm, id, scope)
 		return err
 	})
@@ -37,7 +37,7 @@ func checkThreadArgs(id, scope string) *Error {
 	return nil
 }
 
-func threads(x Tx, crew, id, scope string) ([]CrewThread, error) {
+func threads(x Reader, crew, id, scope string) ([]CrewThread, error) {
 	roots, err := threadRoots(x, crew, id, scope)
 	if err != nil {
 		return nil, err
@@ -57,7 +57,7 @@ func threads(x Tx, crew, id, scope string) ([]CrewThread, error) {
 	return out, nil
 }
 
-func threadRoots(x Tx, crew, id, scope string) ([]CrewMessage, error) {
+func threadRoots(x Reader, crew, id, scope string) ([]CrewMessage, error) {
 	if id == "" {
 		return x.CrewByScope(crew, scope, MaxThreads)
 	}

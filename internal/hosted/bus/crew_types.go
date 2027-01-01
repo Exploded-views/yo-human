@@ -59,17 +59,20 @@ type CrewMessage struct {
 	State   RootState // a long kind's derived state; empty on a short kind
 
 	Writer, ID string
-	Rev        int
-	Kind       MsgKind
-	To, Scope  string
-	Needs      string
-	Class      string
-	Due, Eta   time.Time
-	Re, Dep    string
-	Sup, Model string
-	By, Via    string
-	Body       string
-	Detail     string
+	// WriterVerified is set by the bus: true when the writer was proven by a session token, false
+	// when only named.
+	WriterVerified bool
+	Rev            int
+	Kind           MsgKind
+	To, Scope      string
+	Needs          string
+	Class          string
+	Due, Eta       time.Time
+	Re, Dep        string
+	Sup, Model     string
+	By, Via        string
+	Body           string
+	Detail         string
 }
 
 // SendResult is the stored message and what the send did.

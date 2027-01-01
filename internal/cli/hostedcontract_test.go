@@ -59,6 +59,10 @@ func (nodeTokens) TouchDuetPortal(string, time.Time) error {
 	return nil
 }
 
+func (nodeTokens) RegisteredSession(string) (bus.Registered, bool, error) {
+	return bus.Registered{}, false, nil
+}
+
 // startRealBus serves the MCP handler on a loopback listener and returns its url, a node's token
 // and the bus, so a test can act as Duet.
 func startRealBus(t *testing.T) (url, token string, b *bus.Bus) {

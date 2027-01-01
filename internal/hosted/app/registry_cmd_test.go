@@ -21,7 +21,7 @@ func (a adminEnv) set(session, crew, prefix, role string) (int, string, string) 
 func TestRegistrySetAndList(t *testing.T) {
 	a := newAdmin(t)
 	for _, r := range [][4]string{{"b", "crew", "bb", "member"}, {"a", "crew", "aa", "lead"}} {
-		if code, out, errs := a.set(r[0], r[1], r[2], r[3]); code != ExitOK || out != "" || errs != "" {
+		if code, out, errs := a.run("registry", "set", "--crew", r[1], "--session", r[0], "--prefix", r[2], "--role", r[3]); code != ExitOK || out != "" || !onlyNewDatabase(errs, "registry set") {
 			t.Fatalf("set %v: code=%d out=%q err=%q", r, code, out, errs)
 		}
 	}

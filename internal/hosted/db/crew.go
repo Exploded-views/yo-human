@@ -14,18 +14,19 @@ import (
 // that filter is the one rule that keeps one crew's messages from another.
 
 const crewCols = `seq, crew, writer, id, rev, kind, to_session, scope, needs, class, due, eta, re, dep, sup, model,
-	by_name, via, body, detail, created, state`
+	by_name, via, body, detail, created, state, writer_auth`
 
 const selCrew = "SELECT " + crewCols + " FROM crew_messages "
 
 func scanCrew(r rowScanner) (bus.CrewMessage, error) {
 	var m bus.CrewMessage
-	var due, eta, created string
+	var due, eta, created, auth string
 	err := r.Scan(&m.Seq, &m.Crew, &m.Writer, &m.ID, &m.Rev, &m.Kind, &m.To, &m.Scope, &m.Needs, &m.Class, &due, &eta, &m.Re,
-		&m.Dep, &m.Sup, &m.Model, &m.By, &m.Via, &m.Body, &m.Detail, &created, &m.State)
+		&m.Dep, &m.Sup, &m.Model, &m.By, &m.Via, &m.Body, &m.Detail, &created, &m.State, &auth)
 	if err != nil {
 		return bus.CrewMessage{}, err
 	}
+	m.WriterVerified = auth == "token"
 	m.Due, m.Eta, m.Created, err = parseTimes(due, eta, created)
 	return m, err
 }
@@ -33,11 +34,15 @@ func scanCrew(r rowScanner) (bus.CrewMessage, error) {
 // CrewInsert stores m as a new row and returns its seq. A second (id, rev) is a conflict.
 func (x *txn) CrewInsert(m bus.CrewMessage) (int64, error) {
 	reID, _, _ := strings.Cut(m.Re, "@")
+	auth := "claimed"
+	if m.WriterVerified {
+		auth = "token"
+	}
 	res, err := x.tx.ExecContext(x.ctx, `INSERT INTO crew_messages (crew, writer, id, rev, kind, to_session, scope, needs, class,
-		due, eta, re, re_id, dep, sup, model, by_name, via, body, detail, created, state)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		due, eta, re, re_id, dep, sup, model, by_name, via, body, detail, created, state, writer_auth)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		m.Crew, m.Writer, m.ID, m.Rev, m.Kind, m.To, m.Scope, m.Needs, m.Class, fmtTime(m.Due), fmtTime(m.Eta), m.Re, reID,
-		m.Dep, m.Sup, m.Model, m.By, m.Via, m.Body, m.Detail, fmtTime(m.Created), m.State)
+		m.Dep, m.Sup, m.Model, m.By, m.Via, m.Body, m.Detail, fmtTime(m.Created), m.State, auth)
 	if err != nil {
 		return 0, fmt.Errorf("db: insert crew message: %w", err)
 	}
@@ -106,7 +111,7 @@ const inboxScanQuery = `SELECT COALESCE(MAX(seq), 0), COUNT(*) FROM
 	(SELECT seq FROM crew_messages WHERE crew = ? AND seq > ? ORDER BY seq LIMIT ?)`
 
 const inboxQuery = selCrew + `WHERE crew = ? AND seq > ? AND seq <= ? AND writer <> ?
-	AND (to_session = ? OR re_id IN (SELECT r.id FROM crew_messages r WHERE r.crew = ? AND r.writer = ? AND r.id <> ''))
+	AND (to_session = ? OR (writer <> 'watcher' AND re_id IN (SELECT r.id FROM crew_messages r WHERE r.crew = ? AND r.writer = ? AND r.id <> '')))
 	AND (? = '[]' OR kind IN (SELECT value FROM json_each(?)))
 	AND (? = '' OR scope = ?)
 	ORDER BY seq LIMIT ?`
@@ -122,7 +127,7 @@ func inboxArgs(q bus.InboxRead, bound int64) []any {
 }
 
 // CrewInbox lists the messages addressed to the reader, or naming a root the reader wrote in re,
-// after a seq, oldest first, never the reader's own. It looks at no more than q.Scan of the crew's
+// except the due watcher's lines to others, after a seq, oldest first, never the reader's own. It looks at no more than q.Scan of the crew's
 // messages, so a reader with nothing in a long history does not scan it all: Through is the last
 // seq looked at (or, with a full page, the last match), and Capped says the cap ended the look.
 func (x *txn) CrewInbox(q bus.InboxRead) (bus.InboxPage, error) {

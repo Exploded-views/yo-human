@@ -202,6 +202,10 @@ func (c cancelOnRead) Tx(ctx context.Context, fn func(bus.Tx) error) error {
 	return c.Store.Tx(ctx, func(x bus.Tx) error { return fn(cancelTx{x, c.cancel}) })
 }
 
+func (c cancelOnRead) Read(ctx context.Context, fn func(bus.Reader) error) error {
+	return c.Tx(ctx, func(x bus.Tx) error { return fn(x) })
+}
+
 type cancelTx struct {
 	bus.Tx
 	cancel context.CancelFunc

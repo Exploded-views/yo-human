@@ -10,7 +10,7 @@ import (
 
 func rawTemp(t *testing.T) *sql.DB {
 	t.Helper()
-	raw, err := sql.Open("sqlite", dsn(filepath.Join(t.TempDir(), "bus.db")))
+	raw, err := sql.Open("sqlite", dsn(filepath.Join(t.TempDir(), "bus.db"), lockWait))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func TestFreshMigrationCommitsOnce(t *testing.T) {
 	migrationCommitted = func() { commits++ }
 	t.Cleanup(func() { migrationCommitted = nil })
 	d := rawTemp(t)
-	if err := migrate(context.Background(), d); err != nil {
+	if _, err := migrate(context.Background(), d); err != nil {
 		t.Fatal(err)
 	}
 	if commits != 1 {
@@ -47,7 +47,7 @@ func TestFreshMigrationCommitsOnce(t *testing.T) {
 	if v := version(t, d); v != len(ms) {
 		t.Fatalf("user_version = %d, want %d", v, len(ms))
 	}
-	if err := migrate(context.Background(), d); err != nil || commits != 1 {
+	if _, err := migrate(context.Background(), d); err != nil || commits != 1 {
 		t.Fatalf("a second migrate of a current database: err=%v commits=%d, want no commit", err, commits)
 	}
 }
@@ -61,7 +61,7 @@ func TestFailingMigrationLeavesTheStartingVersion(t *testing.T) {
 		{version: 3, name: "0003_bad.sql", sql: "CREATE TABLE c (x INTEGER); NOT SQL AT ALL;"},
 	}
 	d := rawTemp(t)
-	if err := migrateWith(context.Background(), d, ms); err == nil {
+	if _, err := migrateWith(context.Background(), d, ms); err == nil {
 		t.Fatal("a failing migration was reported as success")
 	}
 	if v := version(t, d); v != 0 {
@@ -80,15 +80,15 @@ func TestFailingMigrationLeavesTheStartingVersion(t *testing.T) {
 // migrated under a write transaction, so a writer holding the lock does not stall the open.
 func TestCurrentDatabaseOpensWithoutTheWriteLock(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "bus.db")
-	first, err := sql.Open("sqlite", dsn(path))
+	first, err := sql.Open("sqlite", dsn(path, lockWait))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = first.Close() })
-	if err := migrate(context.Background(), first); err != nil {
+	if _, err := migrate(context.Background(), first); err != nil {
 		t.Fatal(err)
 	}
-	holder, err := sql.Open("sqlite", dsn(path))
+	holder, err := sql.Open("sqlite", dsn(path, lockWait))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,13 +98,13 @@ func TestCurrentDatabaseOpensWithoutTheWriteLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = tx.Rollback() })
-	second, err := sql.Open("sqlite", dsn(path))
+	second, err := sql.Open("sqlite", dsn(path, lockWait))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = second.Close() })
 	start := time.Now()
-	if err := migrate(context.Background(), second); err != nil {
+	if _, err := migrate(context.Background(), second); err != nil {
 		t.Fatalf("migrate of a current database behind a writer: %v", err)
 	}
 	if el := time.Since(start); el > time.Second {

@@ -8,7 +8,7 @@ import (
 )
 
 // crewNode is needNode for the crew tools, which a walled swarm may not use: the client wall allows
-// typed lines only, and these tools carry free text.
+// typed lines only, and these tools carry free text. In required mode they also refuse a crew token.
 func (b *Bus) crewNode(p Principal, to string) *Error {
 	if e := needNode(p, to); e != nil {
 		return e
@@ -17,7 +17,28 @@ func (b *Bus) crewNode(p Principal, to string) *Error {
 		return &Error{Code: CodeForbidden, What: "swarm", Valid: "a crew that is not behind the client wall",
 			Fix: "a walled swarm carries typed lines only; the crew message tools are not for it"}
 	}
+	if p.Session == "" && b.l.RequireSessionTokens {
+		return &Error{Code: CodeForbidden, What: "token", Valid: "a session token",
+			Fix: "use a session token instead of the crew's shared one; whoever runs the bus mints it: token create --session <name>"}
+	}
 	return nil
+}
+
+// bindSession decides who a send or inbox call speaks for. With a session token, an empty name is
+// the token's session and any other name is forbidden; the result is proven. With a crew token the
+// name must be given, and is only claimed. what is "writer" or "reader".
+func (b *Bus) bindSession(p Principal, name, what string) (string, bool, *Error) {
+	if p.Session == "" {
+		if name == "" {
+			return "", false, invalid(what, "a session registered in your crew; required with a crew token")
+		}
+		return name, false, nil
+	}
+	if name != "" && name != p.Session {
+		return "", false, &Error{Code: CodeForbidden, What: what, Valid: "the session your token is bound to",
+			Fix: "leave " + what + " out, or name your own session"}
+	}
+	return p.Session, true, nil
 }
 
 // Send stores a crew message for the node's crew (M3.5 slice s1). The crew is the token's swarm;
@@ -30,6 +51,12 @@ func (b *Bus) Send(ctx context.Context, p Principal, m CrewMessage) (SendResult,
 	if e := b.crewNode(p, "send crew messages"); e != nil {
 		return SendResult{}, e
 	}
+	var verified bool
+	var e *Error
+	if m.Writer, verified, e = b.bindSession(p, m.Writer, "writer"); e != nil {
+		return SendResult{}, e
+	}
+	m.WriterVerified = verified // never the caller's claim
 	if e := checkMessage(m); e != nil {
 		return SendResult{}, e
 	}
@@ -65,7 +92,7 @@ func (b *Bus) sendTx(x Tx, m CrewMessage) (SendResult, error) {
 
 // member is the registered session named, if it is registered in crew: a session of another crew
 // and one that does not exist are the same refusal.
-func member(x Tx, crew, session, what string) (Registered, error) {
+func member(x Reader, crew, session, what string) (Registered, error) {
 	r, found, err := x.Registered(session)
 	if err != nil {
 		return Registered{}, err

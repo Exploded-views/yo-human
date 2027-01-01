@@ -72,9 +72,10 @@ func (d *DB) LiveDuetPortal() (bus.DuetPortal, bool, error) {
 	return p, true, nil
 }
 
-// TouchDuetPortal records that the live portal token named name was used at at.
+// TouchDuetPortal records that the live portal token named name was used at at. It does not wait
+// for the write lock: while another writer holds it, it fails at once.
 func (d *DB) TouchDuetPortal(name string, at time.Time) error {
-	_, err := d.sql.ExecContext(context.Background(),
+	_, err := d.touch.ExecContext(context.Background(),
 		`UPDATE tokens SET last_used = ? WHERE name = ? AND kind = 'duet-portal' AND revoked = ''`, fmtTime(at), name)
 	if err != nil {
 		return fmt.Errorf("db: touch duet portal token: %w", err)
