@@ -51,15 +51,15 @@ func v7Database(t *testing.T) string {
 }
 
 // TestMigration0008KeepsEveryTokenRow: upgrading a live schema-7 database keeps each row with its
-// kind, swarm, hash and revoked state, recreates the indexes and lands on schema 9.
+// kind, swarm, hash and revoked state, recreates the indexes and lands on schema 10.
 func TestMigration0008KeepsEveryTokenRow(t *testing.T) {
 	path := v7Database(t)
 	d, err := db.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v := userVersion(t, path); v != 9 {
-		t.Fatalf("user_version = %d, want 9", v)
+	if v := userVersion(t, path); v != 10 {
+		t.Fatalf("user_version = %d, want 10", v)
 	}
 	checkUpgradedRows(t, d)
 	_ = d.Close()
@@ -155,22 +155,22 @@ func v8Database(t *testing.T) string {
 }
 
 // TestMigration0009KeepsTokens: upgrading a live schema-8 database keeps the node, the desk starter
-// and the Duet portal row, each with an empty session, and lands on schema 9.
+// and the Duet portal row, each with an empty session, and lands on schema 10.
 func TestMigration0009KeepsTokens(t *testing.T) {
 	path := v8Database(t)
 	d, err := db.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v := userVersion(t, path); v != 9 {
-		t.Fatalf("user_version = %d, want 9", v)
+	if v := userVersion(t, path); v != 10 {
+		t.Fatalf("user_version = %d, want 10", v)
 	}
 	checkV9Rows(t, d)
 	_ = d.Close()
 	checkAllSessionsEmpty(t, path)
 }
 
-// checkV9Node checks the live node after the 8 to 9 upgrade: its fields, an empty session and
+// checkV9Node checks the live node after the upgrade from schema 8: its fields, an empty session and
 // its last-used time.
 func checkV9Node(t *testing.T, d *db.DB) {
 	t.Helper()
@@ -181,7 +181,7 @@ func checkV9Node(t *testing.T, d *db.DB) {
 }
 
 // checkV9Rows checks the node, the desk starter, the Duet portal row and the row count after
-// the 8 to 9 upgrade.
+// the upgrade from schema 8.
 func checkV9Rows(t *testing.T, d *db.DB) {
 	t.Helper()
 	checkV9Node(t, d)

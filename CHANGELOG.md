@@ -27,15 +27,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one.
 - `YH_CREW_SESSION_TOKENS` (`optional`, the default, or `required`). With `required`, the crew message
   tools `send`, `inbox` and `thread` refuse a crew's shared token; the other node tools still take it.
+- `YH_DUE_NUDGE=on` (off by default, needs `YH_CREW_TOOLS=on`): when the due of a crew `task` or `ask`
+  has passed and the session it was sent to has not replied to its latest rev, the bus sends one
+  `info` line to that session and to the crew's leads, and to the message's author too when that
+  session is itself a lead, once per rev. `YH_DUE_NUDGE_GRACE` (default `5m`) is how long it waits
+  after the due. An answer that another session relays with its own session token does not count as
+  the reply.
 
 ### Changed
 
-- The bus database moves to schema 9 the first time this version opens it: with `serve`, or with any
+- The bus database moves to schema 10 the first time this version opens it: with `serve`, or with any
   admin command, also one that only reads, such as `check` or `token list`. This is one way: an
   earlier version refuses the upgraded database. So upgrade in this order:
-  1. Stop every older `serve`. One that keeps running does not notice the upgrade, and takes a
-     session token for a full crew token. Stop anything else that has the database open too, such as
-     Litestream.
+  1. Stop every older `serve`. One that keeps running does not notice the upgrade, and v0.4.0 or
+     older takes a session token for a full crew token. Stop anything else that has the database open
+     too, such as Litestream.
   2. Copy the database if you may want to go back: `bus.db` and, if it is there, `bus.db-wal`. A copy
      made while `serve` runs can miss the newest messages. To go back:
      - Stop `serve` and anything else that has the database open. Then run the new version's `token list`
@@ -45,11 +51,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
      - Move `bus.db`, `bus.db-wal` and `bus.db-shm` of the new version to another folder, and put a copy
        of your copy in their place. From here run only the earlier version.
      - Before you start `serve`, revoke again every token on your list: it is live in the copy.
-     - Start the earlier `serve`, and only then whatever else you stopped, such as Litestream. This
-       `serve` knows no session tokens, so every session needs a crew token and its name (`--as` or
-       `YH_BUS_SESSION`) again. Everything that changed after the copy is lost, such as messages,
-       answers, approvals, tokens and registry rows, and a push that was waiting when the copy was made
-       can be sent a second time.
+     - Start the earlier `serve`, and only then whatever else you stopped, such as Litestream. If it
+       is v0.4.0 or older, it knows no session tokens, so every session needs a crew token and its
+       name (`--as` or `YH_BUS_SESSION`) again. A later build knows the session tokens that are in the
+       copy; one made after it has to be made again. Everything that changed after the copy is lost,
+       such as messages, answers, approvals, tokens and registry rows, and a push that was waiting
+       when the copy was made can be sent a second time.
   3. Run the new version. Then start again whatever else you stopped, such as Litestream. Only now mint
      session tokens.
 - Every `yo-human-hosted` admin command now refuses an empty `--db` (exit 64). It used to mean
@@ -90,8 +97,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   left when it broke off. The line goes to stderr, so a first `token create` that succeeds is no longer
   silent there.
 - Calls that only read, and the `check` command, no longer wait for the database's write lock, so they
-  no longer fail with `database is locked` while something else writes. Sending, and an inbox call with
-  an `ack`, still wait for it, up to 5 seconds.
+  no longer fail with `database is locked` while something else writes. Calls that write, such as
+  sending or an inbox call with an `ack`, still wait for it, up to 5 seconds.
 - `LAST_USED` in `token list` can be older than a token's real last use: while the database is busy the
   time is not written, and the next call with that token tries again. Do not revoke a token because of
   that column alone.

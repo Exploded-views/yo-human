@@ -111,7 +111,7 @@ const inboxScanQuery = `SELECT COALESCE(MAX(seq), 0), COUNT(*) FROM
 	(SELECT seq FROM crew_messages WHERE crew = ? AND seq > ? ORDER BY seq LIMIT ?)`
 
 const inboxQuery = selCrew + `WHERE crew = ? AND seq > ? AND seq <= ? AND writer <> ?
-	AND (to_session = ? OR re_id IN (SELECT r.id FROM crew_messages r WHERE r.crew = ? AND r.writer = ? AND r.id <> ''))
+	AND (to_session = ? OR (writer <> 'watcher' AND re_id IN (SELECT r.id FROM crew_messages r WHERE r.crew = ? AND r.writer = ? AND r.id <> '')))
 	AND (? = '[]' OR kind IN (SELECT value FROM json_each(?)))
 	AND (? = '' OR scope = ?)
 	ORDER BY seq LIMIT ?`
@@ -127,7 +127,7 @@ func inboxArgs(q bus.InboxRead, bound int64) []any {
 }
 
 // CrewInbox lists the messages addressed to the reader, or naming a root the reader wrote in re,
-// after a seq, oldest first, never the reader's own. It looks at no more than q.Scan of the crew's
+// except the due watcher's lines to others, after a seq, oldest first, never the reader's own. It looks at no more than q.Scan of the crew's
 // messages, so a reader with nothing in a long history does not scan it all: Through is the last
 // seq looked at (or, with a full page, the last match), and Capped says the cap ended the look.
 func (x *txn) CrewInbox(q bus.InboxRead) (bus.InboxPage, error) {

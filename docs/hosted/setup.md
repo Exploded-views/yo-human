@@ -189,6 +189,8 @@ When it starts, `serve` says how many crews are walled (`walled crews: 2`, the n
 | `YH_TOOL_DEADLINE` | `5s` | The cap on a tool call, at most `10s`, so a call that may have committed is never cut off by the server's write timeout. |
 | `YH_CHALLENGE_TTL` | `5m` | How long a passkey challenge lives, at most `10m`; single use. |
 | `YH_DESK_TTL` | `15m` | The desk token's lifetime, at most `60m`: a lifted one dies quickly. |
+| `YH_DUE_NUDGE` | `off` | Set `on` to have the bus nudge the session a task or ask was sent to, when its due has passed with no reply from it to the latest rev, and the crew's leads; when that session is itself a lead, the message's author too. An answer relayed with a session token does not count as its reply. Needs `YH_CREW_TOOLS=on`; `serve` refuses to start otherwise. |
+| `YH_DUE_NUDGE_GRACE` | `5m` | How long after a due the bus waits before it nudges, from `0` to `24h`, so a reply sent on the minute is not raced. |
 
 The example `fly.toml` also sets `kill_timeout = 15` and `auto_stop_machines = 'off'`. `serve` drains requests for 10 s after a stop signal, then Litestream makes a last sync, so the platform must wait longer than the drain before it kills the machine: keep `kill_timeout` above 10. The machine is never stopped for idleness, because the tunnel and the nudge worker must stay up.
 
