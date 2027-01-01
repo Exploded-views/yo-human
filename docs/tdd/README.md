@@ -2,7 +2,7 @@
 
 Failing test runs recorded before the code that made them pass.
 
-The records here were redacted for the public export: commit and content hashes are `<sha>` or `<hex>`, userinfo in URLs is `<userinfo>`, and example addresses, ntfy URLs and home paths use the reserved `example` and `user` placeholders. A raw NUL byte in one record is written `\x00`.
+The records here were redacted for the public export: commit and content hashes are `<sha>` or `<hex>`, process ids are `<pid>`, userinfo in URLs is `<userinfo>`, and example addresses, ntfy URLs and home paths use the reserved `example` and `user` placeholders. A raw NUL byte in one record is written `\x00`.
 
 | File | What it shows |
 |------|---------------|
@@ -253,3 +253,4 @@ The records here were redacted for the public export: commit and content hashes 
 | [inbox-read-lock-check-red.txt](inbox-read-lock-check-red.txt) | The same for the `check` command, against code whose Delivery starts a write transaction only to read: with the write lock held it fails at its 2 s limit; the other tests of the review round (a read whose context ends, an inbox call beside an open send, a failed read in the log, the wider time limits) pass at once |
 | [inbox-read-lock-mutants.txt](inbox-read-lock-mutants.txt) | Mutation checks of the inbox read lock change: 23 deliberate mistakes, one at a time, each caught by the test it names. The checks ran at 916039e, whose files are those of 85ec0fb on main, and the tests they name passed there first on the unchanged code |
 | [due-sweep-lock-red.txt](due-sweep-lock-red.txt) | The due watcher's sweep, against code that starts a write transaction each time: with the write lock held, a sweep that has nothing to send (no overdue line, an answered one, nudges all sent) fails at its 2 s limit; the tests of what arrives between the sweep's first look and its transaction fail because there is no first look; the tests that pin what must stay pass |
+| [entrypoint-host-dash-red.txt](entrypoint-host-dash-red.txt) | `scripts/hosted_entrypoint_host_test.sh` on a host whose `/bin/sh` is dash 0.5.12, with a new assertion that `serve` is litestream's direct child, against the stub that ran `serve` through `sh -c` (dash forks the last command, so a wrapper sat between): 4 failures, exit 1 (the new assertion, then `kill-fwd`, `off` and `off-kill-fwd`, where serve outlived the stop); the stub now execs `serve`; the entrypoint itself is unchanged |
